@@ -45,6 +45,7 @@ import {
   Undo2,
   Wand2,
   ZoomIn,
+  Printer,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -256,6 +257,8 @@ interface Props {
   readonly acciones?: readonly Accion[];
   /** Girar y voltear el plano al verlo. */
   readonly vista?: readonly AccionDeVista[];
+  /** Abrir la ventana de las láminas constructivas de la hoja. */
+  readonly onLaminas?: () => void;
   readonly onAlternar: (clave: ClaveDeInterruptor) => void;
   readonly orientacion?: 'vertical' | 'horizontal';
   /** El tipo del concepto elegido: su bloque se resalta y los otros se atenúan (siguen usables). */
@@ -374,6 +377,7 @@ export function BarraDeFunciones({
   historial = [],
   acciones = [],
   vista = [],
+  onLaminas,
   onAlternar,
 }: Props) {
   const ctrlEscala = herramientas.includes('escala');
@@ -445,6 +449,12 @@ export function BarraDeFunciones({
               onClick={a.onClick}
             />
           ))}
+        </div>
+      )}
+      {onLaminas && (
+        <div className="barra-iconos__grupo" role="group" aria-label="Imprimir">
+          <span className="barra-iconos__sep" role="separator" />
+          <Boton etiqueta="Láminas" Icono={Printer} activo={false} titulo="Láminas constructivas de la hoja, en PDF a escala" onClick={onLaminas} />
         </div>
       )}
       {acciones.length > 0 && (

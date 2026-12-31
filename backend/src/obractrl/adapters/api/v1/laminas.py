@@ -138,6 +138,7 @@ class LaminasRespuesta(BaseModel):
     trazos_de_muro: list[UUID] = Field(default_factory=list, description="Todos los muros de la hoja, con y sin artefacto: los que se dibujan.")
     piezas: list[PiezaDeLaTabla] = Field(default_factory=list, description="Castillos y cadenas.")
     castillos: list[CastilloEnPlanta] = Field(default_factory=list)
+    castillo_sin_clave: str | None = Field(default=None, description="El castillo que la planta dibuja sin clave: el que más se repite.")
     vanos: list[VanoDeLaTabla] = Field(default_factory=list)
     cuartos: list[CuartoDeLamina] = Field(default_factory=list)
     corte: CorteDelMuro | None = None

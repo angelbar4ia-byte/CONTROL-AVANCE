@@ -76,6 +76,8 @@ async def test_cada_total_de_la_lamina_es_el_del_cuantificador(control: httpx.As
         for fila in lamina["muros"]:
             assert _d(fila["m2"]) == sum((del_rastro[t] for t in fila["trazo_ids"]), Decimal(0))
     assert [f["clave"] for f in pb["muros"]] == [f"M-{i + 1}" for i in range(len(pb["muros"]))]
+    # El material es el del artefacto (con él se achura el muro), no el tipo de plantilla.
+    assert {f["material"] for f in pb["muros"]} <= {"tabique_rojo", "tabique rojo", "block"} and pb["muros"][0]["material"]
 
     # Cadenas: los metros de las dos hojas son los que el rastro suma al concepto de la cadena.
     cadenas = sum((_d(p["metros"]) for lamina in (pb, pa) for p in lamina["piezas"] if p["clase"] == "cadena"), Decimal(0))
@@ -97,6 +99,8 @@ async def test_cada_total_de_la_lamina_es_el_del_cuantificador(control: httpx.As
         assert puestos and sum(_d(p["piezas"]) for p in filas) == len(puestos)
         assert len(lamina["castillos"]) == len(puestos)
         assert {p["elemento"]["seccion"] for p in filas} == {"15 × 15 cm"}
+        assert [p["donde"] for p in filas if not p["estimado"]] == [["Todos los marcados"]]
+        assert lamina["castillo_sin_clave"] == filas[0]["clave"]
 
     # Vanos: clave, medidas y piezas, los de la hoja.
     vanos = await ok(await control.get(f"{API}/planos/{casa.hoja['pb']}/vanos"))

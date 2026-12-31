@@ -88918,6 +88918,18 @@
             "type": "array",
             "title": "Castillos"
           },
+          "castillo_sin_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Castillo Sin Clave",
+            "description": "El castillo que la planta dibuja sin clave: el que más se repite."
+          },
           "vanos": {
             "items": {
               "$ref": "#/components/schemas/VanoDeLaTabla"

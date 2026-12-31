@@ -540,7 +540,7 @@ class RepositorioElementosParametricosSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select t.id as trazo_id, mp.elementos, mp.tipo as tipo_de_plantilla, t.muro_castillos_m2, t.muro_ubicacion as ubicacion,
+                    select t.id as trazo_id, mp.elementos, mp.tipo as tipo_de_plantilla, to_jsonb(mp)->>'material' as plantilla_material, t.muro_castillos_m2, t.muro_ubicacion as ubicacion,
                            mp.id as plantilla_id, mp.raiz_id as plantilla_raiz_id, to_jsonb(mp)->>'clave' as plantilla_clave, mp.nombre as plantilla_nombre,
                            mp.version as plantilla_version, mp.validacion as plantilla_validacion,
                            p.id as plano_id, p.nombre as hoja, t.rotulo, t.created_at, n.descripcion as nivel_nombre,

@@ -18,6 +18,7 @@ from obractrl.application.casos_uso.cuantificar import (
     altura_del_muro,
     area_de_muro,
 )
+from obractrl.application.lecturas_recordadas import leer_de_una_vez, recordando_lecturas
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.domain.cuantificacion.ejes_de_plano import (
     Eje,
@@ -36,6 +37,7 @@ from obractrl.domain.cuantificacion.laminas import (
     PiezaDeLamina,
     VanoDeLamina,
     avisos_de_la_hoja,
+    donde_van_los_castillos,
     elemento_de_lamina,
     filas_de_muros,
     filas_de_piezas,
@@ -139,11 +141,21 @@ class ArmarLaminas:
             return {**base, "motivo_sin_laminas": MOTIVO_SIN_ESCALA}
         m = float(escala)
 
+        # Todo lo de abajo solo lee: lo que se repite muro por muro se lee una vez.
+        with recordando_lecturas(self._elementos):
+            return await self._de_la_hoja_calibrada(plano, obra_id, m, cajetin, norte, base)
+
+    async def _de_la_hoja_calibrada(
+        self, plano: dict[str, Any], obra_id: UUID, m: float, cajetin: dict[str, Any], norte: Any, base: dict[str, Any],
+    ) -> dict[str, Any]:
+        plano_id = UUID(str(plano["id"]))
         lineas = await self._laminas.trazos_de_la_hoja(plano_id)
         por_trazo = {str(t["trazo_id"]): t for t in lineas}
         ejes, propuestos, diagonales = await self._ejes(plano, m, lineas)
 
         con_artefacto = [f for f in await self._tomas.muros_con_plantilla(obra_id) if str(f["plano_id"]) == str(plano_id)]
+        # Lo que se mide de cada muro (largo, altura, vanos), en una consulta por dato para todos a la vez: las mismas funciones que el rastro, sin un viaje por muro.
+        await leer_de_una_vez(self._trazos, "leer_muros_de_una_vez", [f["trazo_id"] for f in con_artefacto])
         medidos = [await self._muro(f, por_trazo) for f in con_artefacto]
         muros = filas_de_muros(medidos)
         marca = {t: fila.clave for fila in muros for t in fila.trazo_ids}
@@ -153,7 +165,7 @@ class ArmarLaminas:
         piezas, dibujados, elementos, sin_altura = await self._piezas(plano, m, lineas, marca, ejes, instancias)
         vanos = await self._vanos(plano_id)
         cuartos, por_confirmar = await self._cuartos(plano_id, int(plano["version"]), m)
-        renglones = filas_de_piezas(piezas, elementos)
+        renglones, sin_clave = donde_van_los_castillos(filas_de_piezas(piezas, elementos), dibujados)
 
         sin_validar = {
             str(f["plantilla_id"]) for f in con_artefacto if f["plantilla_validacion"] != "validada" or not f["plantilla_clave"]
@@ -179,6 +191,7 @@ class ArmarLaminas:
             "trazos_de_muro": [str(t["trazo_id"]) for t in lineas if t["es_muro"]],
             "piezas": renglones,
             "castillos": dibujados,
+            "castillo_sin_clave": sin_clave,
             "vanos": filas_de_vanos(vanos),
             "cuartos": cuartos,
             "corte": await self._corte(obra_id, muros, instancias, elementos, cajetin.get("espesor_losa_m")),
@@ -197,7 +210,7 @@ class ArmarLaminas:
         nombre = f"{f['plantilla_clave']} · {f['plantilla_nombre']}" if f["plantilla_clave"] else str(f["plantilla_nombre"])
         return MuroDeLamina(
             trazo_id=str(trazo_id), orden=int(linea.get("numero") or 0), artefacto_id=str(f["plantilla_raiz_id"]), artefacto=nombre,
-            material=linea.get("muro_material") or f.get("tipo_de_plantilla"),
+            material=linea.get("muro_material") or f.get("plantilla_material"),
             grosor_m=Decimal(str(linea["grosor_m"])) if linea.get("grosor_m") else None, altura_m=altura, m2=m2,
         )
 
@@ -252,9 +265,11 @@ class ArmarLaminas:
             # La letra primero, como se lee un plano («B-2»).
             return "-".join(sorted((a, b), key=lambda r: (r.isdigit(), r)))
 
-        def lugar(trazo_id: Any, x: float | None = None, y: float | None = None) -> str:
-            en_ejes = cruce(x, y) if x is not None and y is not None else None
-            return en_ejes or marca.get(str(trazo_id)) or "muro sin artefacto"
+        def en_ejes(x: float | None, y: float | None) -> str:
+            return (cruce(x, y) if x is not None and y is not None else None) or ""
+
+        def lugar(trazo_id: Any) -> str:
+            return marca.get(str(trazo_id)) or "muro sin artefacto"
 
         def en_planta(clave: str, x: float, y: float, angulo: float) -> CastilloDeLamina | None:
             e = elementos.get(clave)
@@ -276,13 +291,13 @@ class ArmarLaminas:
         for c in de_la_red:
             clave = str(c["elemento_ref"])
             sin_altura += c["alto_m"] is None
-            piezas.append(PiezaDeLamina(clave, "castillo", lugar(c["cargo_tramo_id"], c["x"], c["y"]), piezas=Decimal(1)))
+            piezas.append(PiezaDeLamina(clave, "castillo", en_ejes(c["x"], c["y"]), piezas=Decimal(1)))
             if c["x"] is not None:
                 dibujar(clave, c["x"], c["y"], _angulo_en(por_trazo.get(str(c["cargo_tramo_id"])), c["x"], c["y"]), float(c["ancho_m"]) / m)
         for v in vanos_castillo:
             clave = instancia_de_vano.get(str(v["id"])) or str(v["elemento_uid"] or v["clave"])
             x, y = float(v["x"]), float(v["y"])
-            piezas.append(PiezaDeLamina(clave, "castillo", lugar(v["trazo_id"], x, y), piezas=Decimal(int(v["piezas"]))))
+            piezas.append(PiezaDeLamina(clave, "castillo", en_ejes(x, y), piezas=Decimal(int(v["piezas"]))))
             dibujar(clave, x, y, float(v["angulo"] or 0), float(v["ancho_plano"]))
 
         cantidades = {str(t["id"]): t["cantidad"] for t in await self._elementos.trazos_de_la_obra(obra_id)} if colocados else {}
@@ -293,7 +308,7 @@ class ArmarLaminas:
             cantidad = Decimal(str(cantidades[str(c["trazo_id"])]))
             if c["tipo"] == "castillo":
                 x, y = c["x"], c["y"]
-                piezas.append(PiezaDeLamina(clave, "castillo", cruce(x, y) or "en planta", piezas=cantidad))
+                piezas.append(PiezaDeLamina(clave, "castillo", en_ejes(x, y), piezas=cantidad))
                 dibujar(clave, x, y, 0.0)
             else:
                 piezas.append(PiezaDeLamina(clave, "cadena", "trazada en planta", metros=cantidad))

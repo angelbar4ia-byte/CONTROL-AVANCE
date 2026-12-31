@@ -13,6 +13,7 @@ import type { EjeDeLamina } from "./ejeDeLamina";
 import type { MuroDeLaTabla } from "./muroDeLaTabla";
 import type { PiezaDeLaTabla } from "./piezaDeLaTabla";
 import type { CastilloEnPlanta } from "./castilloEnPlanta";
+import type { LaminasRespuestaCastilloSinClave } from "./laminasRespuestaCastilloSinClave";
 import type { VanoDeLaTabla } from "./vanoDeLaTabla";
 import type { CuartoDeLamina } from "./cuartoDeLamina";
 import type { LaminasRespuestaCorte } from "./laminasRespuestaCorte";
@@ -37,6 +38,8 @@ export interface LaminasRespuesta {
   /** Castillos y cadenas. */
   piezas?: PiezaDeLaTabla[];
   castillos?: CastilloEnPlanta[];
+  /** El castillo que la planta dibuja sin clave: el que más se repite. */
+  castillo_sin_clave?: LaminasRespuestaCastilloSinClave;
   vanos?: VanoDeLaTabla[];
   cuartos?: CuartoDeLamina[];
   corte?: LaminasRespuestaCorte;

@@ -10,8 +10,10 @@ Función pura, sin base de datos.
 from __future__ import annotations
 
 import math
+import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 
@@ -25,6 +27,7 @@ __all__ = [
     "PiezaDeLamina",
     "VanoDeLamina",
     "avisos_de_la_hoja",
+    "donde_van_los_castillos",
     "elemento_de_lamina",
     "filas_de_muros",
     "filas_de_piezas",
@@ -105,7 +108,8 @@ class ElementoDeLamina:
 
 
 def _cm(metros: float) -> str:
-    return f"{metros * 100:g}"
+    """Centímetros con un decimal como mucho: «15.4», «20»."""
+    return f"{round(metros * 100, 1):g}"
 
 
 def _decimal(valor: float) -> Decimal:
@@ -179,6 +183,32 @@ class CastilloDeLamina:
     angulo: float = 0.0
 
 
+def _en_orden(donde: str) -> list[tuple[int, int, str]]:
+    """«A-2» antes de «A-10»: los números se comparan como números."""
+    return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.findall(r"\d+|\D+", donde)]
+
+
+def donde_van_los_castillos(filas: Sequence[FilaDePieza], castillos: Sequence[CastilloDeLamina]) -> tuple[list[FilaDePieza], str | None]:
+    """El «dónde va» de los castillos colocados y la clave que la planta omite: la que más se repite. Con un solo tipo son todos los marcados; con
+    varios, los demás llevan su clave en la planta y aquí sus cruces de ejes. Lo estimado (no está en la planta) conserva la clave de su muro."""
+    cuantos = Counter(c.clave for c in castillos)
+    if not cuantos:
+        return list(filas), None
+    sin_clave = min(cuantos, key=lambda c: (-cuantos[c], c))
+    salida = []
+    for f in filas:
+        if f.clase == "castillo" and not f.estimado:
+            if len(cuantos) == 1:
+                donde: tuple[str, ...] = ("Todos los marcados",)
+            elif f.clave == sin_clave:
+                donde = ("Los marcados sin clave",)
+            else:
+                donde = f.donde or ("Marcados en la planta",)
+            f = replace(f, donde=donde)
+        salida.append(f)
+    return salida, sin_clave
+
+
 def filas_de_piezas(piezas: Sequence[PiezaDeLamina], elementos: Mapping[str, ElementoDeLamina]) -> list[FilaDePieza]:
     """Primero los castillos y después las cadenas; un renglón por clave (y, en las cadenas, por altura). Lo estimado por un artefacto va aparte de lo
     colocado en el plano: es otra cuenta."""
@@ -189,7 +219,7 @@ def filas_de_piezas(piezas: Sequence[PiezaDeLamina], elementos: Mapping[str, Ele
     for llave in sorted(grupos, key=lambda k: (k[0], k[1], k[2] or Decimal(0), k[3] or "", k[4])):
         grupo = grupos[llave]
         primero = grupo[0]
-        donde = tuple(dict.fromkeys(p.donde for p in grupo if p.donde))
+        donde = tuple(sorted({p.donde for p in grupo if p.donde}, key=_en_orden))
         castillo = primero.clase == "castillo"
         salida.append(
             FilaDePieza(

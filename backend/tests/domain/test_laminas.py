@@ -5,11 +5,13 @@ from __future__ import annotations
 from decimal import Decimal
 
 from obractrl.domain.cuantificacion.laminas import (
+    CastilloDeLamina,
     ElementoDeLamina,
     MuroDeLamina,
     PiezaDeLamina,
     VanoDeLamina,
     avisos_de_la_hoja,
+    donde_van_los_castillos,
     elemento_de_lamina,
     filas_de_muros,
     filas_de_piezas,
@@ -61,6 +63,40 @@ def test_castillos_por_clave_y_cadenas_por_altura_lo_estimado_aparte() -> None:
         ("CE-1", False, Decimal("2.3"), None, Decimal("4.500000"), ("M-1", "M-2")),
     ]
     assert filas[0].elemento is k1 and filas[2].elemento.seccion is None
+
+
+def _puesto(clave: str, x: float) -> CastilloDeLamina:
+    return CastilloDeLamina(clave=clave, x=x, y=0, ancho=0.15, alto=0.15, angulo=0)
+
+
+def test_con_un_solo_tipo_de_castillo_van_todos_los_marcados() -> None:
+    filas = filas_de_piezas(
+        [PiezaDeLamina("K-1", "castillo", "A-1", piezas=Decimal(1)), PiezaDeLamina("K-1", "castillo", "M-2", piezas=Decimal(2), estimado=True)], {},
+    )
+    salida, sin_clave = donde_van_los_castillos(filas, [_puesto("K-1", 0)])
+    assert sin_clave == "K-1"
+    # Lo estimado no está en la planta: conserva la clave de su muro.
+    assert [(f.estimado, f.donde) for f in salida] == [(False, ("Todos los marcados",)), (True, ("M-2",))]
+
+
+def test_con_varios_tipos_el_que_mas_se_repite_va_sin_clave_y_los_demas_dicen_sus_cruces() -> None:
+    filas = filas_de_piezas(
+        [
+            PiezaDeLamina("K-1", "castillo", "A-1", piezas=Decimal(1)),
+            PiezaDeLamina("K-2", "castillo", "B-10", piezas=Decimal(1)),
+            PiezaDeLamina("K-2", "castillo", "B-2", piezas=Decimal(1)),
+            PiezaDeLamina("K-3", "castillo", "", piezas=Decimal(1)),
+        ],
+        {},
+    )
+    salida, sin_clave = donde_van_los_castillos(filas, [_puesto("K-1", 0), _puesto("K-1", 1), _puesto("K-1", 2), _puesto("K-2", 3), _puesto("K-2", 4), _puesto("K-3", 5)])
+    assert sin_clave == "K-1"
+    assert [(f.clave, f.donde) for f in salida] == [("K-1", ("Los marcados sin clave",)), ("K-2", ("B-2", "B-10")), ("K-3", ("Marcados en la planta",))]
+
+
+def test_la_seccion_se_dice_con_un_decimal_como_mucho() -> None:
+    e = elemento_de_lamina("CE", None, "lineal", {"ancho": 0.154317, "alto": 0.200936, "n_sup": 2, "no_sup": 3, "n_inf": 2, "no_inf": 3, "no_est": 2, "sep": 0.2})
+    assert e.seccion == "15.4 × 20.1 cm"
 
 
 def test_la_seccion_y_el_armado_salen_del_elemento_y_con_armex_no_se_inventan_varillas() -> None:

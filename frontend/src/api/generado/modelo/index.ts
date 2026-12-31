@@ -2681,6 +2681,7 @@ export type * from "./ladoDelTramoRotuloDelPunto";
 export type * from "./ladoDelTramoZona";
 export type * from "./ladoDelTramoZonaId";
 export type * from "./laminasRespuesta";
+export type * from "./laminasRespuestaCastilloSinClave";
 export type * from "./laminasRespuestaCorte";
 export type * from "./laminasRespuestaMPorUnidad";
 export type * from "./laminasRespuestaMotivoSinLaminas";
