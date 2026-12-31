@@ -121,6 +121,7 @@ from obractrl.adapters.api.v1.insumos import router as router_insumos
 from obractrl.adapters.api.v1.insumos_de_elemento import (
     router as router_insumos_de_elemento,
 )
+from obractrl.adapters.api.v1.laminas import router as router_laminas
 from obractrl.adapters.api.v1.losas import router as router_losas
 from obractrl.adapters.api.v1.materiales import router as router_materiales
 from obractrl.adapters.api.v1.mediciones import router as router_mediciones
@@ -197,6 +198,7 @@ api_v1.include_router(router_cotizaciones_de_hoja)
 api_v1.include_router(router_programa_de_hoja)
 api_v1.include_router(router_indirectos_de_hoja)
 api_v1.include_router(router_rastro_de_artefactos)
+api_v1.include_router(router_laminas)
 api_v1.include_router(router_ensambles)
 api_v1.include_router(router_obras)
 api_v1.include_router(router_organizacion)

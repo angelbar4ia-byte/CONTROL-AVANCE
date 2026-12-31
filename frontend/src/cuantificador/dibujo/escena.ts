@@ -85,14 +85,14 @@ export interface Escena {
 /** El lado más chico de la zona que se toca, en píxeles. */
 const LADO_MINIMO = 12;
 
-interface Tramo {
+export interface Tramo {
   readonly a: Punto;
   readonly b: Punto;
   readonly e: number;
 }
 
 /** ¿El extremo `p` toca el cuerpo de otro tramo? Entonces el cuerpo se alarga medio grosor para cerrar la esquina. */
-function toca(p: Punto, o: Tramo): boolean {
+export function toca(p: Punto, o: Tramo): boolean {
   const dx = o.b[0] - o.a[0];
   const dy = o.b[1] - o.a[1];
   const l2 = dx * dx + dy * dy || 1;

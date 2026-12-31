@@ -36,11 +36,23 @@ export interface VanoDeLamina {
   readonly marco: readonly number[];
   readonly boquilla: boolean;
   readonly sellado: boolean;
+  /** La hoja se ve en espejo (volteada en un solo eje): la bisagra queda del otro lado. */
+  readonly espejo?: boolean;
 }
 
 export interface Lamina {
   readonly nodos: readonly Nodo[];
   readonly alto: number;
+  /** Los píxeles por metro y lo que ocupa la vista de frente: el vano, con su marco si lo lleva, y la línea del piso. */
+  readonly k: number;
+  readonly frente: { readonly x1: number; readonly x2: number; readonly y1: number; readonly piso: number };
+}
+
+export interface OpcionesDeLamina {
+  /** Píxeles por metro; sin él, la escala que quepa en el panel. */
+  readonly k?: number;
+  /** Solo la vista de frente, sin el muro de fondo, la planta ni los letreros (la lámina impresa los pone aparte). */
+  readonly soloFrente?: boolean;
 }
 
 const SIN_LAMINA = ['domo', 'castillo'];
@@ -76,13 +88,21 @@ function cristal(x: number, y: number, ancho: number, alto: number): Nodo[] {
 
 const flecha = (x: number, y: number, d: number): Nodo => trazo(`M${n(x - d * 13)} ${n(y)}h${n(26 * d)}m${n(-6 * d)} -5l${n(6 * d)} 5l${n(-6 * d)} 5`, 'lam-trazo');
 
+/** Las punteadas que apuntan a la bisagra, a un lado (`1` izquierda, `-1` derecha). */
+function haciaLaBisagra(x: number, y: number, ancho: number, alto: number, bisagra: number): Nodo {
+  const [chapa, eje] = bisagra > 0 ? [x + ancho, x] : [x, x + ancho];
+  return trazo(`M${n(chapa)} ${n(y)}L${n(eje)} ${n(y + alto / 2)}L${n(chapa)} ${n(y + alto)}`, 'lam-abre');
+}
+
 /** Los píxeles que necesita «antepecho» bajo el vano. */
 const ALTO_DE_LA_PALABRA = 16;
 
-export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
-  const v = desdeLaFachada(original);
+export function laminaVano(original: VanoDeLamina, idDeTramas: string, o: OpcionesDeLamina = {}): Lamina {
+  const orientado = desdeLaFachada(original);
+  // El espejo va después de orientar la vista: primero se escoge desde dónde se mira.
+  const v = orientado.espejo ? { ...orientado, bisagra: -orientado.bisagra || 1 } : orientado;
   // Cabe a lo ancho (con sus cotas a la izquierda) y a lo alto.
-  const k = Math.min(104, 196 / v.ancho, 262 / (v.alto + v.antepecho));
+  const k = o.k ?? Math.min(104, 196 / v.ancho, 262 / (v.alto + v.antepecho));
   const x1 = ANCHO_DE_LAMINA / 2 - (v.ancho * k) / 2 + 16;
   const x2 = x1 + v.ancho * k;
   const y2 = PISO - v.antepecho * k;
@@ -92,12 +112,15 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
   const r = Math.min(0.075 * k, (x2 - x1) / 6);
   const [i1, i2, j1] = [x1 + r, x2 - r, y1 + r];
   const j2 = v.llegaAlPiso ? PISO - 4 : y2 - r;
-  const s: Nodo[] = [rect(0, 0, ANCHO_DE_LAMINA, PISO, 'lam-muro')];
+  const s: Nodo[] = o.soloFrente ? [] : [rect(0, 0, ANCHO_DE_LAMINA, PISO, 'lam-muro')];
+  const frente = { x1: x1 - a, x2: x2 + a, y1: y1 - a, piso: PISO };
 
   if (conMarco) {
     s.push(rect(x1 - a + 3, y1 - a + 4, x2 - x1 + 2 * a, (v.llegaAlPiso ? PISO : Math.min(PISO, y2 + a)) - y1 + a - 4, 'lam-sombra'));
     const pieza = (x: number, y: number, w: number, h: number) => {
-      s.push(rect(x, y, w, h, 'lam-cantera'), { e: 'rect', a: { className: 'lam-grano', x: n(x), y: n(y), width: n(w), height: n(h), fill: `url(#${idDeTramas}-cantera)` } });
+      s.push(rect(x, y, w, h, 'lam-cantera'));
+      // El grano es un patrón de pantalla: en la lámina impresa la cantera va lisa.
+      if (!o.soloFrente) s.push({ e: 'rect', a: { className: 'lam-grano', x: n(x), y: n(y), width: n(w), height: n(h), fill: `url(#${idDeTramas}-cantera)` } });
     };
     const alto = (v.llegaAlPiso ? PISO : y2) - y1;
     const jambas = Math.max(2, Math.round(alto / 62));
@@ -134,6 +157,8 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
       const cy = PISO - k;
       const mitad = alto * 0.5 - t * 1.4;
       s.push(rect(x, hy, an, alto, 'lam-hoja'), rect(x + t, hy + t, an - 2 * t, mitad, 'lam-hoja'), rect(x + t, hy + alto * 0.5 + t * 0.4, an - 2 * t, mitad, 'lam-hoja'));
+      // Solo en papel: en pantalla el panel tiene su planta, que ya lo dice.
+      if (o.soloFrente && (v.comoAbre === 'una_hoja' || v.comoAbre === 'dos_hojas')) s.push(haciaLaBisagra(x, hy, an, alto, bisagra));
       if (v.comoAbre === 'corrediza') s.push(rect(cx - 2.4, cy - 14, 4.8, 28, 'lam-metal', 2), flecha(x + an / 2, cy - 40, v.bisagra));
       else s.push(rect(cx - 2.4, cy - 9, 4.8, 18, 'lam-metal', 2), trazo(`M${n(cx)} ${n(cy - 2)}h${n(-bisagra * 11)}`, 'lam-trazo'));
     }
@@ -156,6 +181,10 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
           const d = i % 2 ? -1 : 1;
           s.push(flecha(x + an / 2, hy + alto * 0.78, d), rect(d > 0 ? x + 0.6 : x + an - 3, hy + alto / 2 - 9, 2.4, 18, 'lam-metal'));
         }
+        if (!o.soloFrente) continue;
+        if (abre === 'una_hoja' || abre === 'dos_hojas') s.push(haciaLaBisagra(x + t, hy + t, an - 2 * t, alto - 2 * t, abre === 'dos_hojas' ? (i ? -1 : 1) : v.bisagra));
+        if (abre === 'proyeccion') s.push(trazo(`M${n(x + t)} ${n(hy + alto - t)}L${n(x + an / 2)} ${n(hy + t)}L${n(x + an - t)} ${n(hy + alto - t)}`, 'lam-abre'));
+        if (abre === 'fija') s.push(texto(x + an / 2, hy + alto / 2, 'F', { textAnchor: 'middle' }));
       }
     }
     s.push(rect(i1, j1, i2 - i1, 5, 'lam-caida'));
@@ -168,7 +197,11 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
     const y = Math.min((y2 + PISO) / 2, PISO - 10);
     s.push(...cotaV(xc, y2, PISO, v.antepecho.toFixed(2), y));
     // La palabra solo si cabe entre el vano (con su marco) y el piso; si no, queda la medida.
-    if (PISO - (y2 + a) >= ALTO_DE_LA_PALABRA) s.push(nota(xc + 8, y, 'antepecho'));
+    if (!o.soloFrente && PISO - (y2 + a) >= ALTO_DE_LA_PALABRA) s.push(nota(xc + 8, y, 'antepecho'));
+  }
+  if (o.soloFrente) {
+    s.push(trazo(`M${n(xc - 20)} ${PISO}H${n(x2 + a + 20)}`, 'lam-suelo'));
+    return { nodos: s, alto: PISO, k, frente };
   }
   s.push(trazo(`M0 ${PISO}H${ANCHO_DE_LAMINA}`, 'lam-suelo'));
 
@@ -201,7 +234,7 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
   const nombre = (c: 'fachada' | 'interior') => (c === 'fachada' ? 'Fachada' : 'Interior');
   if (v.caraIzquierda) s.push(nota(ANCHO_DE_LAMINA - 10, centro - h - 14, nombre(v.caraIzquierda), 'end'));
   if (v.caraDerecha) s.push(nota(ANCHO_DE_LAMINA - 10, centro + h + 16, nombre(v.caraDerecha), 'end'));
-  return { nodos: s, alto: n(alto) };
+  return { nodos: s, alto: n(alto), k, frente };
 }
 
 const RENGLONES = [

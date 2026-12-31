@@ -23,7 +23,7 @@
 import { useEspaciosDeLaObra } from './EspaciosDeLaObra';
 import { PanelLeft, PanelRight, Upload } from 'lucide-react';
 import { useIsMutating, useQueries } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import {
@@ -352,6 +352,8 @@ import {
 import { useImagenDePdf } from './pdf';
 import { etiquetaMedida } from './reglas';
 
+const VentanaDeLaminas = lazy(() => import('./laminas/VentanaDeLaminas'));
+
 /** El color de las marcas de la solicitud: distinto al de cualquier concepto, para que no se confundan con trazos del proyecto. */
 const COLOR_DE_MARCA_DE_SOLICITUD = '#d6336c';
 /** El grosor con que se arma el muro al elegir un artefacto en el catálogo si aún no se eligió uno (uno de los usuales del panel de opciones). */
@@ -667,6 +669,8 @@ export function EspacioDeTrazo({
   }, [obraId, elegidos]);
   const [soloElegidos, setSoloElegidos] = useState(false);
   const [volumenAbierto, setVolumenAbierto] = useState(false);
+  /** La hoja cuyas láminas se están viendo. */
+  const [laminasDe, setLaminasDe] = useState<string | null>(null);
   const [arbolAbierto, setArbolAbierto] = useAjuste('arbol', !compacto);
   // La segunda pestaña del panel lateral: el navegador de planos (el presupuesto es la primera).
   const [pestana, setPestana] = useState<Pestana>(
@@ -3663,7 +3667,7 @@ export function EspacioDeTrazo({
             }
             lamina={
               // Mientras llega lo que lleva, no se dice «No lleva».
-              !colocacion.cargando && <LaminaDelVano vano={vanoElegido} colocado={colocadoDelVano} muro={dibujo?.muros.find((m) => m.id === vanoElegido.trazo_id) ?? null} />
+              !colocacion.cargando && <LaminaDelVano vano={vanoElegido} colocado={colocadoDelVano} muro={dibujo?.muros.find((m) => m.id === vanoElegido.trazo_id) ?? null} espejo={vistaDelPlano.volteoH !== vistaDelPlano.volteoV} />
             }
             vano={vanoElegido}
             colocadoEn={nombreDeTrazoPorId(vanoElegido.trazo_id)}
@@ -4443,6 +4447,7 @@ export function EspacioDeTrazo({
                 onClick: () => cambiarVista({ ...vistaDelPlano, volteoV: !vistaDelPlano.volteoV }),
               },
             ]}
+            onLaminas={() => setLaminasDe(planoElegido)}
             onAlternar={alternar}
             orientacion={compacto ? 'horizontal' : 'vertical'}
       />
@@ -5682,6 +5687,11 @@ export function EspacioDeTrazo({
             });
           }}
         />
+      )}
+      {laminasDe !== null && laminasDe === planoElegido && (
+        <Suspense fallback={null}>
+          <VentanaDeLaminas planoId={laminasDe} vista={vistaDelPlano} puedeEditar={puedeTrazarArtefactos} onCerrar={() => setLaminasDe(null)} />
+        </Suspense>
       )}
     </div>
   );

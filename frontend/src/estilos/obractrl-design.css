@@ -3765,6 +3765,42 @@ svg.visor { will-change: transform; }
 .instalaciones__carga ul { margin: 4px 0 0; padding-left: 16px; }
 @media (max-width: 720px) { .instalaciones__mueble { min-height: 44px; } .instalaciones__quitar { min-width: 44px; } }
 
+/* ── Láminas constructivas (cuantificador/laminas) ───────────────────────── */
+.modal.laminas { width: min(1400px, 96vw); max-width: none; height: min(900px, 94vh); max-height: 94vh; }
+.laminas__cuerpo { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; overflow: hidden; min-height: 0; }
+.laminas__opciones { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; padding-right: 4px; }
+.laminas__vista { overflow-y: auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.laminas__vista > .btn { align-self: flex-end; flex-shrink: 0; }
+.laminas__previa { margin: 0; flex-shrink: 0; }
+.laminas__previa figcaption { font-size: var(--fs-sm); margin-bottom: 4px; }
+.laminas__marco { overflow: auto; border: 1px solid var(--c-line-strong); }
+/* Una lámina siempre es blanca, también con el tema oscuro. */
+.laminas__hoja { background: #fff; width: 100%; }
+.laminas__hoja.is-acercada { width: 300%; }
+.laminas__hoja svg { display: block; width: 100%; height: auto; }
+.laminas__grupo { border: 1px solid var(--c-line); border-radius: 6px; padding: 8px; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.laminas__grupo legend { font-size: var(--fs-sm); padding: 0 4px; }
+.laminas__casilla { display: flex; align-items: center; gap: 8px; }
+.laminas__eje { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.laminas__eje .input { width: 100%; min-width: 0; }
+.laminas__ejes { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--c-line); padding-top: 8px; }
+.laminas__ejes h3 { margin: 0; font-size: var(--fs-base); }
+.laminas__botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.laminas__nota { margin: 0; font-size: var(--fs-sm); }
+.laminas__avisos { margin: 0; padding-left: 18px; font-size: var(--fs-sm); }
+.laminas__motivo { margin: 24px 0; text-align: center; font-weight: 600; }
+
+@media (max-width: 880px) {
+  .modal.laminas { width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .laminas__cuerpo { display: flex; flex-direction: column; overflow-y: auto; }
+  /* En angosto, la vista previa va antes que los ejes. */
+  .laminas__opciones { display: contents; }
+  .laminas__cuerpo > .laminas__opciones > * { flex-shrink: 0; }
+  .laminas__vista { order: 1; overflow: visible; flex-shrink: 0; }
+  .laminas__ejes { order: 2; }
+}
+.laminas__opciones > .btn { align-self: flex-start; flex-shrink: 0; }
+
 /* «Mostrar» del plano: muros y vanos apagados se atenúan; el menú cae debajo de su botón. */
 .visor__tenue { opacity: 0.28; }
 .mostrar { position: relative; }

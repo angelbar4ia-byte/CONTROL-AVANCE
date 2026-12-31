@@ -17,9 +17,11 @@ interface Props {
   readonly vano: VanoEnPlanoRespuesta;
   readonly colocado: ArtefactoColocado | null;
   readonly muro: MuroADibujar | null;
+  /** La hoja está volteada en un solo eje. */
+  readonly espejo?: boolean;
 }
 
-export function LaminaDelVano({ vano, colocado, muro }: Props) {
+export function LaminaDelVano({ vano, colocado, muro, espejo = false }: Props) {
   const id = `lamina-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   if (!llevaLamina(vano.tipo)) return null;
   const antepecho = Number(vano.antepecho_m ?? 0);
@@ -33,7 +35,7 @@ export function LaminaDelVano({ vano, colocado, muro }: Props) {
       comoAbre: vano.como_abre ?? null, bisagra: vano.bisagra ?? 1, ladoHoja: vano.lado_hoja ?? 1, apertura: vano.apertura_grados ?? 90,
       grosor: muro?.grosor ?? GROSOR_DE_DIBUJO, material: muro?.material ?? null,
       caraIzquierda: colocado?.cara_izquierda ?? null, caraDerecha: colocado?.cara_derecha ?? null,
-      marco: colocado ? marcoDelVano(colocado).marco : [], boquilla: lleva('boquilla'), sellado: lleva('sellado'),
+      marco: colocado ? marcoDelVano(colocado).marco : [], boquilla: lleva('boquilla'), sellado: lleva('sellado'), espejo,
     },
     id,
   );
