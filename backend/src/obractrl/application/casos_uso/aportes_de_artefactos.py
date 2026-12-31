@@ -187,7 +187,9 @@ async def aportes_de_artefactos(
     # A qué cara da cada puerta o ventana: se calcula solo si algún elemento lo pregunta o quien llama lo va a decir.
     con_cara = {i for i, suyos in elementos.items() if any(e.cara is not None for e in suyos)}
     preguntar = [str(c["vano_id"]) for c in colocados if c["vano_id"] is not None and (de_los_vanos is not None or str(c["artefacto_id"]) in con_cara)]
-    caras_de = await medidor.caras_de_los_vanos(obra_id, preguntar) if medidor is not None and preguntar else {}
+    # Para dibujar (marco y vuelo) se pide además la cara de cada lado del muro; no entra en ninguna cuenta.
+    por_lado: dict[str, dict[str, str | None]] | None = None if de_los_vanos is None else {}
+    caras_de = await medidor.caras_de_los_vanos(obra_id, preguntar, por_lado=por_lado) if medidor is not None and preguntar else {}
 
     grupos: dict[tuple[str, Lugar, str, UUID | None], dict[str, Any]] = {}
     for c in colocados:
@@ -206,7 +208,11 @@ async def aportes_de_artefactos(
         renglones, _ = cantidades_del_colocado(str(ficha["forma"]), elementos[artefacto_id], medida, c["tipo"], c["opciones"], caras)
         dicho = None
         if vano and de_los_vanos is not None:
-            dicho = de_los_vanos[str(c["id"])] = {"caras": sorted(caras, reverse=True) if caras is not None else None, "medidas": []}
+            lados = (por_lado or {}).get(str(c["vano_id"]), {})
+            dicho = de_los_vanos[str(c["id"])] = {
+                "caras": sorted(caras, reverse=True) if caras is not None else None, "medidas": [],
+                "cara_izquierda": lados.get("a"), "cara_derecha": lados.get("b"),
+            }
         cosa_id = UUID(str(c["vano_id"] if vano else c["trazo_id"]))
         cual, ya = puertas.get(str(c["vano_id"]), ("", set())) if vano else ("", set())
         for r in renglones:

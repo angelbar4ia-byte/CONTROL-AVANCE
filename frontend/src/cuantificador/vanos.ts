@@ -3,6 +3,7 @@
  * descuento real lo calcula el servidor al medir: aquí solo se muestra.
  */
 
+import type { ComoAbre } from './dibujo/vanos';
 import { ALTURA_DE_HERRAMIENTA_M } from './alturaDeHerramienta';
 
 /** Lo que se va a colocar: el tipo y sus medidas, sin la clave (esa la da el consecutivo al colocarlo). */
@@ -66,3 +67,19 @@ export function claveSiguiente(tipo: TipoDeVano, existentes: readonly string[]):
 export function descuentoDelVano(ancho: number, alto: number, piezas: number, caras: number): number {
   return ancho * alto * piezas * caras;
 }
+
+/** Las formas de abrir que admite cada tipo (las mismas que valida el servidor); los demás tipos no la piden. Solo sirve para dibujar. */
+export const FORMAS_DE_ABRIR_POR_TIPO: Partial<Record<TipoDeVano, readonly ComoAbre[]>> = {
+  puerta: ['una_hoja', 'dos_hojas', 'corrediza'],
+  ventana: ['corrediza', 'fija', 'proyeccion', 'una_hoja', 'dos_hojas'],
+  ventanal: ['corrediza', 'fija', 'una_hoja', 'dos_hojas'],
+  cancel: ['corrediza', 'fija', 'una_hoja', 'dos_hojas'],
+};
+
+export const NOMBRE_DE_COMO_ABRE: Readonly<Record<ComoAbre, string>> = {
+  una_hoja: 'Una hoja',
+  dos_hojas: 'Dos hojas',
+  corrediza: 'Corrediza',
+  fija: 'Fija',
+  proyeccion: 'De proyección',
+};

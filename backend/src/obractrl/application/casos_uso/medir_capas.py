@@ -31,6 +31,7 @@ from obractrl.domain.cuantificacion.capas_de_muro import (
     capas_que_aplican,
     cara_en_la_base,
     caras_del_hueco,
+    caras_del_hueco_por_lado,
     caras_por_ubicacion,
     intervalos_frente_a,
     partida_de_capa,
@@ -443,8 +444,11 @@ class MedidorDeCapas:
 
     # ── Medir un muro ────────────────────────────────────────────────────────────────────────────
 
-    async def caras_de_los_vanos(self, obra_id: UUID, vano_ids: Sequence[Any]) -> dict[str, frozenset[str]]:
-        """``vano → a qué caras da`` (A3): la misma clasificación que las capas, mirando solo los pedazos que su rectángulo toca. No se guarda."""
+    async def caras_de_los_vanos(
+        self, obra_id: UUID, vano_ids: Sequence[Any], *, por_lado: dict[str, dict[str, str | None]] | None = None
+    ) -> dict[str, frozenset[str]]:
+        """``vano → a qué caras da`` (A3): la misma clasificación que las capas, mirando solo los pedazos que su rectángulo toca. No se guarda.
+        En ``por_lado`` queda además, en la misma pasada, la cara de cada lado del muro (``a`` izquierda, ``b`` derecha)."""
         vanos = await self._repo.vanos_por_id(vano_ids)
         if not vanos:
             return {}
@@ -465,10 +469,15 @@ class MedidorDeCapas:
             if muro is None:  # no se puede medir: lo que diga su ubicación
                 ubicacion = caras_por_ubicacion(str(f["ubicacion"] or "personalizada"), f["muro_partes"] or f["partes_de_plantilla"] or [])
                 a_mano = f["muro_capas"] or {}
-                salida[str(v["id"])] = frozenset((a_mano.get(lado) or {}).get("cara") or ubicacion[lado] for lado in LADOS_DE_MURO)
+                lados = {lado: (a_mano.get(lado) or {}).get("cara") or ubicacion[lado] for lado in LADOS_DE_MURO}
+                salida[str(v["id"])] = frozenset(lados.values())
+                if por_lado is not None:
+                    por_lado[str(v["id"])] = dict(lados)
                 continue
             (hueco,) = self._vanos([v], muro.tramos, muro.largo)
             salida[str(v["id"])] = caras_del_hueco(muro.pedazos, hueco.s0, hueco.s1, hueco.z0, hueco.z1)
+            if por_lado is not None:
+                por_lado[str(v["id"])] = caras_del_hueco_por_lado(muro.pedazos, hueco.s0, hueco.s1, hueco.z0, hueco.z1)
         return salida
 
     async def _del_muro(self, f: Mapping[str, Any], geo: _Geometria) -> _DelMuro:

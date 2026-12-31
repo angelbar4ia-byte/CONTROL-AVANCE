@@ -354,6 +354,10 @@ class ArtefactoColocado(BaseModel):
     ya_contados: dict[str, str] = Field(default_factory=dict, description="Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta.")
     caras: list[Literal["interior", "fachada"]] | None = Field(default=None, description="En una puerta o ventana: a qué caras da; los elementos de otra cara no cuentan.")
     medidas: list[MedidaDeElemento] = Field(default_factory=list, description="En una puerta o ventana: lo que mide cada elemento que le aplica.")
+    cara_izquierda: Literal["interior", "fachada"] | None = Field(
+        default=None, description="En una puerta o ventana: a qué da el lado izquierdo del muro, según como corre su línea en la hoja. Para dibujarla."
+    )
+    cara_derecha: Literal["interior", "fachada"] | None = Field(default=None, description="Lo mismo del lado derecho.")
 
 
 class ActualizacionDeColocados(BaseModel):

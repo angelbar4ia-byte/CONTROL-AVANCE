@@ -437,6 +437,36 @@ export function trazoEnPunto(
 }
 
 /**
+ * La pieza dibujada bajo el punto `p`: primero el punto de un artefacto dentro de la tolerancia (el más cercano) y luego la huella de un mueble que lo
+ * contenga (la más chica si hay dos). `null` si no hay ninguna: decide `trazoEnPunto`.
+ */
+export function piezaEnPunto(
+  p: Punto,
+  puntos: readonly { readonly trazoId: string; readonly punto: Punto }[],
+  huellas: ReadonlyMap<string, readonly Punto[]>,
+  tolerancia: number,
+): string | null {
+  let elegido: string | null = null;
+  let mejor = tolerancia;
+  for (const x of puntos) {
+    const d = Math.hypot(p[0] - x.punto[0], p[1] - x.punto[1]);
+    if (d > mejor) continue;
+    elegido = x.trazoId;
+    mejor = d;
+  }
+  if (elegido !== null) return elegido;
+  let area = Infinity;
+  for (const [trazoId, huella] of huellas) {
+    const suya = areaLocal(huella);
+    if (suya < area && distanciaA(p, { type: 'Polygon', coordinates: [[...huella, huella[0]]] }) === 0) {
+      elegido = trazoId;
+      area = suya;
+    }
+  }
+  return elegido;
+}
+
+/**
  * La herramienta con la que se habría dibujado una geometría del servidor, para
  * saber qué medidas tienen sentido sobre ella al enlazarla. `null` si no es una
  * de las tres formas que el visor sabe capturar.

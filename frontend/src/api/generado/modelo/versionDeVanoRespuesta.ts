@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VersionDeVanoRespuestaTipo } from "./versionDeVanoRespuestaTipo";
+import type { VersionDeVanoRespuestaComoAbre } from "./versionDeVanoRespuestaComoAbre";
 import type { VersionDeVanoRespuestaConceptoId } from "./versionDeVanoRespuestaConceptoId";
 import type { VersionDeVanoRespuestaConceptoClave } from "./versionDeVanoRespuestaConceptoClave";
 import type { VersionDeVanoRespuestaConceptoDescripcion } from "./versionDeVanoRespuestaConceptoDescripcion";
@@ -32,6 +33,8 @@ export interface VersionDeVanoRespuesta {
   antepecho_m: string;
   /** Si los vanos de este tipo llevan castillos a los lados (por la regla de colocación de la hoja). */
   jambas?: boolean;
+  /** Cómo abre, para dibujarlo en el plano; vacío: sin elegir. No entra en ninguna cuenta. */
+  como_abre?: VersionDeVanoRespuestaComoAbre;
   /** El concepto por pieza del tipo (carpintería o cancelería). Sin él, el vano no suma ninguna pieza. */
   concepto_id?: VersionDeVanoRespuestaConceptoId;
   concepto_clave?: VersionDeVanoRespuestaConceptoClave;

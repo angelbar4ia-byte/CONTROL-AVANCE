@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VanoEnPlanoRespuestaVersionId } from "./vanoEnPlanoRespuestaVersionId";
+import type { VanoEnPlanoRespuestaComoAbre } from "./vanoEnPlanoRespuestaComoAbre";
 import type { VanoEnPlanoRespuestaConcepto } from "./vanoEnPlanoRespuestaConcepto";
 import type { VanoEnPlanoRespuestaConceptoPropioId } from "./vanoEnPlanoRespuestaConceptoPropioId";
 import type { VanoEnPlanoRespuestaSubcontrato } from "./vanoEnPlanoRespuestaSubcontrato";
@@ -18,6 +19,8 @@ import type { VanoEnPlanoRespuestaElementoUid } from "./vanoEnPlanoRespuestaElem
 
 export interface VanoEnPlanoRespuesta {
   version_id?: VanoEnPlanoRespuestaVersionId;
+  /** Cómo abre, según su tipo de vano; vacío: sin elegir. Solo para dibujarlo. */
+  como_abre?: VanoEnPlanoRespuestaComoAbre;
   concepto?: VanoEnPlanoRespuestaConcepto;
   concepto_propio_id?: VanoEnPlanoRespuestaConceptoPropioId;
   concepto_propuesto?: boolean;

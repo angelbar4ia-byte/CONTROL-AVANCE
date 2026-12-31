@@ -136,6 +136,16 @@ COLUMNAS_DEL_CONCEPTO_DEL_VANO_SQL = """
   (cs.id is null and vv.propuesta_subcontrato_clave is not null) as subcontrato_propuesto
 """
 
+_RECORRIDOS_DEL_PLANO_SQL = " union all ".join(
+    f"select z.trazo_id, z.elemento_clave, {agua} as servicio_de_agua from {tabla} z join trazo t on t.id = z.trazo_id "  # noqa: S608
+    "where t.plano_id = :plano_id and z.elemento_clave like 'REC-%'"
+    for tabla, agua in (
+        ("instalacion_hidrosanitaria_zona", "z.servicio_de_agua"),
+        ("instalacion_electrica_zona", "null::text"),
+        ("instalacion_gas_zona", "null::text"),
+    )
+)
+
 ESCALA_DE_CANTIDAD_MEDIDA = Decimal("0.000001")
 """La escala de `actividad_matriz.cantidad_medida`, `numeric(18,6)` (0085): la base redondea a ella lo que recibe."""
 
@@ -736,16 +746,16 @@ class RepositorioTrazosSQL:
         lado_v = "v.lado_muro" if await _hay_columna(self._sesion, "vano", "lado_muro") else "0 as lado_muro"
         lado_v += ", v.elemento_uid" if await _hay_columna(self._sesion, "vano", "elemento_uid") else ", null as elemento_uid"
         if await _hay_columna(self._sesion, "vano", "version_id"):
-            lado_v += ", " + COLUMNAS_DEL_CONCEPTO_DEL_VANO_SQL
+            lado_v += ", vv.como_abre, " + COLUMNAS_DEL_CONCEPTO_DEL_VANO_SQL
             union = UNIR_CONCEPTO_DEL_VANO_SQL
             columnas_concepto = (
-                "version_id, concepto_propio_id, jambas_propias, con_jambas, concepto_id, concepto_clave, concepto_descripcion, concepto_unidad, concepto_origen, concepto_propuesto, "
+                "como_abre, version_id, concepto_propio_id, jambas_propias, con_jambas, concepto_id, concepto_clave, concepto_descripcion, concepto_unidad, concepto_origen, concepto_propuesto, "
                 "subcontrato_id, subcontrato_clave, subcontrato_descripcion, subcontrato_unidad, subcontrato_propuesto"
             )
         else:
             union = ""
             columnas_concepto = (
-                "null::uuid as version_id, null::uuid as concepto_propio_id, null::boolean as jambas_propias, false as con_jambas, null::uuid as concepto_id, "
+                "null::text as como_abre, null::uuid as version_id, null::uuid as concepto_propio_id, null::boolean as jambas_propias, false as con_jambas, null::uuid as concepto_id, "
                 "null::text as concepto_clave, null::text as concepto_descripcion, null::text as concepto_unidad, null::text as concepto_origen, false as concepto_propuesto, "
                 "null::uuid as subcontrato_id, null::text as subcontrato_clave, null::text as subcontrato_descripcion, null::text as subcontrato_unidad, false as subcontrato_propuesto"
             )
@@ -862,9 +872,9 @@ class RepositorioTrazosSQL:
             existente = (
                 await self._sesion.execute(
                     text(
-                        "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, propuesta_clave, jambas, concepto_subcontrato_id, propuesta_subcontrato_clave, artefacto_raiz_id) "
+                        "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, propuesta_clave, jambas, concepto_subcontrato_id, propuesta_subcontrato_clave, artefacto_raiz_id, como_abre) "
                         "select cast(current_setting('app.org_id') as uuid), :t, :c, :a, :h, :s, :autor, o.concepto_id, o.propuesta_clave, coalesce(o.jambas, false), "
-                        "o.concepto_subcontrato_id, o.propuesta_subcontrato_clave, o.artefacto_raiz_id "
+                        "o.concepto_subcontrato_id, o.propuesta_subcontrato_clave, o.artefacto_raiz_id, o.como_abre "
                         "from (select 1) x left join vano_version o on o.id = cast(:origen as uuid) returning id, clave"
                     ),
                     {**medidas, "c": clave, "autor": str(autor_id), "origen": str(v["version_id"]) if v.get("version_id") else None},
@@ -1730,12 +1740,19 @@ class RepositorioTrazosSQL:
                     {"extremo": u["extremo"], "con_trazo_id": u["con_trazo_id"]}
                 )
 
+        # Qué trazos son recorridos de una instalación, en una sola consulta: qué servicio es cada uno lo dice el dominio.
+        recorridos = {
+            r["trazo_id"]: (r["elemento_clave"], r["servicio_de_agua"])
+            for r in (await self._sesion.execute(text(_RECORRIDOS_DEL_PLANO_SQL), {"plano_id": str(plano_id)})).mappings().all()
+        }
+
         return [
             {
                 **{k: v for k, v in trazo.items() if k != "geojson"},
                 "geometria": json.loads(trazo["geojson"]),
                 "enlaces": por_trazo.get(trazo["id"], []),
                 "conexiones": conexiones.get(trazo["id"], []),
+                "recorrido": recorridos.get(trazo["id"]),
             }
             for trazo in trazos
         ]

@@ -1,0 +1,151 @@
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
+
+import { entrarComo, expect, llamarApi, planoQuieto, test } from '../infraestructura';
+
+/**
+ * El dibujo del plano, de punta a punta: un muro, una puerta, un WC y un contacto se ven dibujados; se eligen y se mueven como antes; y «Dos hojas» en el tipo
+ * de la puerta cambia el dibujo de la ya puesta, no lo que mide.
+ *
+ * Rango de alto de castillo reservado: 47.0 (no crea castillos).
+ * Con `E2E_CAPTURAS=<carpeta>` guarda las pantallas en 1440, 720 y 390, en claro y oscuro.
+ */
+
+async function prepararPlano(request: APIRequestContext) {
+  const sufijo = (Date.now().toString(36) + Math.floor(Math.random() * 100)).toUpperCase();
+  const clusters = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/clusters');
+  const prototipos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/prototipos');
+  const usuarios = await llamarApi<{ id: string; nombre: string }[]>(request, 'control', 'GET', '/usuarios');
+  const unidades = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/unidades');
+  const obra = await llamarApi<{ id: string }>(request, 'control', 'POST', '/obras', {
+    cluster_id: clusters.find((c) => c.clave === 'CLU-E2E')!.id,
+    prototipo_id: prototipos.find((p) => p.clave === 'CAS-E2E')!.id,
+    residente_id: usuarios.find((u) => u.nombre === 'Rosa Residente')!.id,
+    clave: `DIB-${sufijo}`.slice(0, 20),
+  });
+  await llamarApi(request, 'control', 'POST', `/obras/${obra.id}/arbol/propio`);
+  const plano = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, { nombre: `PB ${sufijo}`, archivo_url: `planos/dib-${sufijo}.dwg` });
+  await llamarApi(request, 'control', 'POST', `/planos/${plano.id}/zonas-de-losa`, { nombre: 'Losa PB', altura_libre_m: '2.50', espesor_m: '0.14' });
+  // 100 unidades de plano = 2 m.
+  await llamarApi(request, 'control', 'PUT', `/planos/${plano.id}/escala`, { punto_a: [0, 0], punto_b: [100, 0], distancia_m: '2' });
+
+  const concepto = await llamarApi<{ id: string }>(request, 'control', 'POST', '/conceptos', {
+    tipo: 'concepto', clave: `DIB-${sufijo}`, descripcion: `Pieza del dibujo ${sufijo}`, unidad_id: unidades.find((u) => u.clave === 'pza')!.id,
+  });
+  const { trazo_id: muro } = await llamarApi<{ trazo_id: string }>(request, 'control', 'POST', `/planos/${plano.id}/red-de-muros/tramos`, {
+    version_plano: 1, grosor_m: '0.15', alineacion: 'centro', enlaces: [], desde: { x: 100, y: 300 }, hasta: { x: 500, y: 300 },
+  });
+  /** Un artefacto propio con el símbolo que se dibuja, puesto en un punto. */
+  const poner = async (nombre: string, simbolo: string, punto: string) => {
+    const a = await llamarApi<{ id: string }>(request, 'control', 'POST', '/artefactos', {
+      nombre: `${nombre} ${sufijo}`, forma: 'punto', clave: `DIB-${simbolo}-${sufijo}`, simbolo,
+      elementos: [{ nombre: 'Pieza', regla: 'por_pieza', cantidad: '1', conceptos: [{ concepto_id: concepto.id }] }],
+    });
+    await llamarApi(request, 'control', 'POST', `/artefactos/${a.id}/validacion`, { aceptar_avisos: true });
+    await llamarApi(request, 'control', 'POST', `/planos/${plano.id}/artefactos`, { artefacto_id: a.id, version_plano: 1, instancias: [{ geometria_wkt: punto }] });
+  };
+  await poner('Inodoro', 'WC', 'POINT(180 330)');
+  await poner('Toma', 'CON', 'POINT(420 310)');
+
+  const version = await llamarApi<{ id: string }>(request, 'control', 'POST', '/vanos-version', { tipo: 'puerta' });
+  const clave = `PD-${sufijo.slice(-8)}`;
+  await llamarApi(request, 'control', 'PATCH', `/vanos-version/${version.id}`, { clave, ancho_m: '0.9', alto_m: '2.1' });
+  const { vano_id: puerta } = await llamarApi<{ vano_id: string }>(request, 'control', 'POST', `/trazos/${muro}/vanos`, {
+    clave, tipo: 'puerta', version_id: version.id, ancho_m: '0.9', alto_m: '2.1', posicion_m: '5',
+  });
+  return { obraId: obra.id, planoId: plano.id, muro, puerta, clave };
+}
+
+/** Las pantallas en los tres anchos y los dos temas, solo si se piden; nunca se salen a lo ancho. */
+async function capturar(page: Page, que: string, mirar: Locator): Promise<void> {
+  const carpeta = process.env.E2E_CAPTURAS;
+  if (!carpeta) return;
+  const antes = page.viewportSize()!;
+  for (const ancho of [1440, 720, 390]) {
+    await page.setViewportSize({ width: ancho, height: 1000 });
+    for (const tema of ['claro', 'oscuro']) {
+      await page.evaluate((t) => (document.documentElement.dataset.theme = t), tema);
+      await mirar.scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${que} ${ancho}`).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: `${carpeta}/${que}-${ancho}-${tema}.png`, animations: 'disabled' });
+    }
+  }
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'claro'));
+  await page.setViewportSize(antes);
+}
+
+test.use({ deviceScaleFactor: 2 });
+
+test.describe('Cuantificador · el dibujo del plano', () => {
+  test.setTimeout(90_000);
+
+  test('muro, puerta, WC y contacto dibujados; se eligen, se mueven y «Dos hojas» no cambia la medida', async ({ page, request }) => {
+    const e = await prepararPlano(request);
+    const vanos = () => llamarApi<Record<string, unknown>[]>(request, 'control', 'GET', `/planos/${e.planoId}/vanos`);
+    const puntos = async () =>
+      (await llamarApi<{ features: { geometry: { type: string; coordinates: number[] } }[] }>(request, 'control', 'GET', `/planos/${e.planoId}/trazos`)).features
+        .filter((f) => f.geometry.type === 'Point')
+        .map((f) => f.geometry.coordinates.map(Math.round).join(','))
+        .sort();
+
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await entrarComo(page, 'control');
+    await page.goto(`/cuantificador?obra=${e.obraId}&plano=${e.planoId}`);
+    const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
+    await expect(lienzo).toBeVisible();
+    await planoQuieto(page, lienzo);
+
+    const dibujo = page.getByTestId('dibujo-del-plano');
+    const puerta = dibujo.locator(`[data-dibujo="${e.puerta}"]`);
+    await expect(dibujo.locator(`[data-dibujo="${e.muro}"] .m-borde`)).toHaveCount(1);
+    await expect(dibujo.locator('g.mueble')).toHaveCount(1);
+    await expect(dibujo.locator('.salida, .punto')).toHaveCount(1);
+    await expect(puerta.locator('.v-hoja')).toHaveCount(1);
+    await capturar(page, '1-dibujado', lienzo);
+
+    // El muro se elige tocándolo, como antes.
+    const muro = lienzo.locator(`[data-trazo-id="${e.muro}"]`);
+    const caja = (await muro.locator('path').first().boundingBox())!;
+    await page.mouse.click(caja.x + caja.width * 0.1, caja.y + caja.height / 2);
+    await expect(muro).toHaveClass(/is-selected/);
+    await expect(dibujo.locator(`[data-dibujo="${e.muro}"] .e-halo`)).toHaveCount(1);
+    await capturar(page, '2-muro-elegido', lienzo);
+    await page.keyboard.press('Escape');
+
+    // Tocando el WC en el centro de su dibujo se elige él, no la losa de abajo.
+    const zona = page.getByTestId('zona-de-mueble');
+    const delMueble = (await dibujo.locator('g.mueble').boundingBox())!;
+    await page.mouse.click(delMueble.x + delMueble.width / 2, delMueble.y + delMueble.height / 2);
+    await expect(lienzo.locator('[data-trazo-id].is-selected')).toHaveAttribute('data-trazo-id', (await zona.getAttribute('data-zona-de'))!);
+    await page.keyboard.press('Escape');
+
+    // Con otra herramienta los castillos siguen dibujados (si la hoja los tiene) y la hoja no cambia.
+    const conCastillos = await dibujo.locator('.k-pieza').count();
+    await page.getByRole('button', { name: 'Mano', exact: true }).click();
+    await expect(dibujo.locator('.k-pieza')).toHaveCount(conCastillos);
+    await page.getByRole('button', { name: 'Seleccionar', exact: true }).click();
+
+    // El WC se arrastra por su marca, como antes.
+    const antes = await puntos();
+    const marca = page.getByTestId('marca-de-artefacto').filter({ hasText: 'WC' }).locator('circle');
+    const circulo = (await marca.boundingBox())!;
+    await page.mouse.move(circulo.x + circulo.width / 2, circulo.y + circulo.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(circulo.x + circulo.width / 2 + 60, circulo.y + circulo.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(puntos).not.toEqual(antes);
+    await page.keyboard.press('Escape');
+
+    // «Dos hojas» en el tipo: la puerta puesta cambia de dibujo y no de medida.
+    const sinComoAbre = async () => (await vanos()).map(({ como_abre: _como, ...resto }) => resto);
+    const medidas = await sinComoAbre();
+    await page.keyboard.press('g');
+    const opciones = page.getByRole('region', { name: 'Opciones del vano' });
+    await opciones.getByRole('button', { name: new RegExp(`^${e.clave} `) }).click();
+    await expect(opciones.getByText('Cómo abre · Sin elegir')).toBeVisible();
+    await opciones.getByRole('button', { name: 'Dos hojas' }).click();
+    await expect(opciones.getByRole('button', { name: 'Dos hojas' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(puerta.locator('.v-hoja')).toHaveCount(2);
+    expect(await sinComoAbre()).toEqual(medidas);
+    await capturar(page, '3-dos-hojas', lienzo);
+  });
+});

@@ -233,6 +233,7 @@ import {
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
 import { ALTURA_DE_HERRAMIENTA_M, alturaBaseDeLaPlantilla } from './alturaDeHerramienta';
 import { useListarPlantillasApiV1MuroPlantillasGet } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
+import { useOrigenesDeLaHojaApiV1PlanosPlanoIdOrigenesDeInstalacionGet } from '@/api/generado/instalaciones-autotrazadas/instalaciones-autotrazadas';
 import {
   getVerRedApiV1PlanosPlanoIdRedDeMurosGetQueryKey,
   useMoverNodoApiV1RedDeMurosNodosNodoIdPatch,
@@ -320,6 +321,8 @@ import { resumenDePantalla, type TrazoParaResumen } from './resumen';
 import { confirmarSiYaEsSalida, puntosDeSalida } from './salidas/unaSolaVez';
 import { ReemplazarEnlace } from './ReemplazarEnlace';
 import { Visor, type NotaVisible, type Seleccion, type TrazoVisible } from './Visor';
+import { datosDelDibujo, type TrazoDeDatos } from './dibujo/datos';
+import { esperaLaPrimera } from './dibujo/espera';
 import {
   PUNTOS_MINIMOS_DE_HUECO,
   aWkt,
@@ -997,6 +1000,7 @@ export function EspacioDeTrazo({
         porRevisar: f.properties.por_revisar,
         aprobado: f.properties.aprobado_en != null,
         resaltado: trazosDeLaMedicion.has(f.id),
+        conColor: filtrando,
         // El color de su medición; sin medición, el de su concepto (para distinguir los trazos de cada concepto).
         ...(() => {
           const deMedicion = f.properties.medicion_id ? coloresDeMedicion.get(f.properties.medicion_id) : undefined;
@@ -1019,7 +1023,7 @@ export function EspacioDeTrazo({
               )
             : undefined,
       })),
-    [featuresVisibles, unidadesPorMetro, trazosDeLaMedicion, coloresDeMedicion],
+    [featuresVisibles, unidadesPorMetro, trazosDeLaMedicion, coloresDeMedicion, filtrando],
   );
   // Las marcas de la solicitud se pintan como una capa propia con su color: no son trazos del proyecto.
   const lineasDelPlano = useMemo(() => trazosDeLineas(colocacion.colocados), [colocacion.colocados]);
@@ -1039,6 +1043,22 @@ export function EspacioDeTrazo({
       })),
     ],
     [trazosVisibles, marcasDelPlanoSolicitud, lineasDelPlano],
+  );
+  // El dibujo del plano (muros, muebles, salidas, tuberías…). Sin escala calibrada no hay metros con qué dibujarlo: se ve como siempre.
+  const origenesDeLaHoja = useOrigenesDeLaHojaApiV1PlanosPlanoIdOrigenesDeInstalacionGet(planoElegido, { query: { enabled: planoElegido !== '' } });
+  // El muro sin material propio toma el de su plantilla (la misma consulta de arriba, que aquí se pide si algún muro la necesita).
+  const plantillasDelDibujo = useListarPlantillasApiV1MuroPlantillasGet({
+    query: { enabled: features.some((f) => f.properties.muro_plantilla_id != null && !f.properties.muro_material) },
+  });
+  const materialDePlantilla = useMemo(() => new Map((plantillasDelDibujo.data ?? []).map((p) => [p.id, p.material])), [plantillasDelDibujo.data]);
+  const dibujo = useMemo(
+    () =>
+      escalaDelPlano !== null && escalaDelPlano > 0
+        ? datosDelDibujo(featuresVisibles as unknown as readonly TrazoDeDatos[], colocacion.colocados, {
+            unidadesPorMetro, materialDePlantilla, origenes: origenesDeLaHoja.data,
+          })
+        : null,
+    [escalaDelPlano, featuresVisibles, colocacion.colocados, unidadesPorMetro, materialDePlantilla, origenesDeLaHoja.data],
   );
   const notasConsulta = useNotasDePlanoApiV1PlanosPlanoIdNotasGet<
     NotaPlanoDetalleRespuesta[],
@@ -1143,9 +1163,9 @@ export function EspacioDeTrazo({
   const trazarTramo = useTrazarTramoApiV1PlanosPlanoIdRedDeMurosTramosPost<ErrorApi>();
   const moverNodoDeRed = useMoverNodoApiV1RedDeMurosNodosNodoIdPatch<ErrorApi>();
   const trazarDivisoria = useTrazarDivisoriaApiV1PlanosPlanoIdLineasDivisoriasPost<ErrorApi>();
-  // La red de muros del plano (2.1): los nodos que se enganchan al trazar y se mueven. Solo se pide con la herramienta «Trazar muro».
+  // La red de muros del plano (2.1): los nodos que se enganchan al trazar y se mueven. Se pide con cualquier herramienta: el dibujo pone los castillos sobre sus tramos.
   const redDeMuros = useVerRedApiV1PlanosPlanoIdRedDeMurosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
-    query: { enabled: planoElegido !== '' && plano !== undefined && (herramienta === 'muro' || herramienta === 'vano' || herramienta === 'seleccionar') },
+    query: { enabled: planoElegido !== '' && plano !== undefined },
   });
   const nodosDeLaRed = useMemo(() => redDeMuros.data?.nodos ?? [], [redDeMuros.data]);
   const tramosDeLaRed = useMemo(() => redDeMuros.data?.tramos ?? [], [redDeMuros.data]);
@@ -1154,15 +1174,15 @@ export function EspacioDeTrazo({
     query: { enabled: planoElegido !== '' && plano !== undefined },
   });
   const enCimentacion = cimentacionDeRed.data?.es_cimentacion === true;
-  // Castillos de la red (2.2): se piden con «Trazar muro», igual que la red.
+  // Castillos de la red (2.2): como la red, con cualquier herramienta.
   const castillosDeLaRed = useVerCastillosApiV1PlanosPlanoIdCastillosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
-    query: { enabled: planoElegido !== '' && plano !== undefined && (herramienta === 'muro' || herramienta === 'seleccionar' || seleccion?.tipo === 'trazo') },
+    query: { enabled: planoElegido !== '' && plano !== undefined },
   });
   const partirTramoDeRed = usePartirTramoApiV1RedDeMurosTramosTrazoIdPartirPost<ErrorApi>();
   const colocarCastillo = useColocarCastilloApiV1PlanosPlanoIdCastillosPost<ErrorApi>();
   const moverCastillo = useMoverCastilloApiV1CastillosCastilloIdPatch<ErrorApi>();
   const [partirAlColocar, setPartirAlColocar] = useState(false);
-  // Los castillos a escala sobre su muro: se ven con «Seleccionar» y con «Trazar muro».
+  // Los castillos a escala sobre su muro: el dibujo los lleva siempre; se tocan con «Seleccionar» y con «Trazar muro».
   const tramoElegidoDeLaRed = useMemo(
     () => (seleccion?.tipo === 'trazo' ? tramosDeLaRed.find((t) => t.trazo_id === seleccion.id) : undefined),
     [seleccion, tramosDeLaRed],
@@ -1178,9 +1198,13 @@ export function EspacioDeTrazo({
     const fin = nodosDeLaRed.find((n) => n.id === tramoElegidoDeLaRed.nodo_fin_id);
     return ini && fin ? { ini: [ini.x, ini.y] as const, fin: [fin.x, fin.y] as const, largoM: Number(tramoElegidoDeLaRed.largo_m) } : undefined;
   }, [nodosDeLaRed, tramoElegidoDeLaRed]);
+  const castillosDelDibujo = useMemo(
+    () => castillosEnPlanta(castillosDeLaRed.data?.castillos ?? [], nodosDeLaRed, tramosDeLaRed),
+    [castillosDeLaRed.data, nodosDeLaRed, tramosDeLaRed],
+  );
   const castillosEnLaPlanta = useMemo(
-    () => (herramienta === 'muro' || herramienta === 'seleccionar' ? castillosEnPlanta(castillosDeLaRed.data?.castillos ?? [], nodosDeLaRed, tramosDeLaRed) : []),
-    [herramienta, castillosDeLaRed.data, nodosDeLaRed, tramosDeLaRed],
+    () => (herramienta === 'muro' || herramienta === 'seleccionar' ? castillosDelDibujo : []),
+    [herramienta, castillosDelDibujo],
   );
   /** El castillo elegido en la planta: sobre él se cambia el tipo, se mueve, se elimina o se restaura. */
   const [castilloElegido, setCastilloElegido] = useState<string | null>(null);
@@ -1243,22 +1267,29 @@ export function EspacioDeTrazo({
     query: { enabled: planoElegido !== '', retry: false },
   });
   /** Los vanos del plano ya listos para dibujar: el ancho viene en unidades de plano. */
-  const vanosVisibles = (vanosConsulta.data ?? []).map((v) => ({
-    id: v.id,
-    trazoId: v.trazo_id,
-    x: v.x,
-    y: v.y,
-    angulo: v.angulo,
-    anchoPlano: v.ancho_plano,
-    clave: v.clave,
-    tipo: v.tipo,
-    piezas: v.piezas,
-    bisagra: v.bisagra,
-    ladoHoja: v.lado_hoja,
-    aperturaGrados: v.apertura_grados,
-    ladoMuro: v.lado_muro,
-    grosorPlano: v.grosor_plano,
-  }));
+  const vanosVisibles = useMemo(
+    () =>
+      (vanosConsulta.data ?? []).map((v) => ({
+        id: v.id,
+        trazoId: v.trazo_id,
+        x: v.x,
+        y: v.y,
+        angulo: v.angulo,
+        anchoPlano: v.ancho_plano,
+        clave: v.clave,
+        tipo: v.tipo,
+        piezas: v.piezas,
+        bisagra: v.bisagra,
+        ladoHoja: v.lado_hoja,
+        aperturaGrados: v.apertura_grados,
+        ladoMuro: v.lado_muro,
+        grosorPlano: v.grosor_plano,
+        anchoM: Number(v.ancho_m),
+        altoM: Number(v.alto_m),
+        comoAbre: v.como_abre,
+      })),
+    [vanosConsulta.data],
+  );
   const [anguloLibre, setAnguloLibre] = useState('15');
 
   const refrescarHistorial = () => setVersionHistorial((v) => v + 1);
@@ -3303,9 +3334,10 @@ export function EspacioDeTrazo({
   const etiquetasConZonas = useMemo(
     () => [
       ...etiquetas,
-      ...etiquetasDeZonas(featuresVisibles, zonasDelPlano.data?.zonas ?? []),
+      // Con el plano dibujado, el nombre de la losa va en una esquina y deja ver lo que hay adentro.
+      ...etiquetasDeZonas(featuresVisibles, zonasDelPlano.data?.zonas ?? [], dibujo !== null),
     ],
-    [etiquetas, featuresVisibles, zonasDelPlano.data],
+    [etiquetas, featuresVisibles, zonasDelPlano.data, dibujo],
   );
   const cotas = useMemo(
     () => (mostrarCotas ? featuresVisibles.flatMap((f) => cotasDe(f.geometry, escalaDelPlano, f.properties.pendiente_pct)) : []),
@@ -4686,6 +4718,8 @@ export function EspacioDeTrazo({
                 claveDePlano={planoElegido}
                 vistaDelPlano={vistaDelPlano}
                 fondoUrl={fondoUrl}
+                // Al abrir se arma una sola vez, con todo ya en la mano, y no una por cada respuesta que llega.
+                dibujo={colocacion.esperando || esperaLaPrimera(vanosConsulta) || esperaLaPrimera(castillosDeLaRed) || esperaLaPrimera(origenesDeLaHoja) ? null : dibujo}
                 trazos={trazosConMarcas}
                 caraMarcada={trazoDeLaCaraMarcada}
                 empalme={empalmeAbierto ? fantasmasPorTraer.map((f) => ({ id: f.id, geometry: f.geometry })) : undefined}
@@ -4752,6 +4786,7 @@ export function EspacioDeTrazo({
                 onCoordenadas={ponerCoordenadas}
                 onMenu={abrirMenuDelTrazo}
                 castillos={castillosEnLaPlanta}
+                castillosDibujados={castillosDelDibujo}
                 castilloElegidoId={castilloElegido}
                 muroDeCastillosId={seleccion?.tipo === 'trazo' ? seleccion.id : null}
                 castillosInteractivos={herramienta === 'seleccionar' || (herramienta === 'muro' && muros.cadena.length === 0)}
