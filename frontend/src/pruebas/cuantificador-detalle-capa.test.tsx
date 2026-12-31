@@ -118,6 +118,20 @@ describe('La capa del detalle', () => {
     expect(liberadas).toEqual(['blob:uno']);
   });
 
+  it.each([
+    ['con puntero fino el detalle llega a 12 millones de píxeles', false, 6_000_000, 12_000_000],
+    ['en una pantalla táctil no pasa de 6 millones', true, 4_000_000, 6_000_000],
+  ])('%s', async (_nombre, tactil, desde, hasta) => {
+    vi.stubGlobal('devicePixelRatio', 3);
+    vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: tactil && consulta === '(pointer: coarse)' }));
+    const dibujar = vi.fn((_pedazo: Parameters<HojaPdf['dibujar']>[0]) => ({ imagen: Promise.resolve('blob:uno'), cancelar: () => {} }));
+    montar(dibujar);
+    await esperar();
+    const { pxAncho, pxAlto } = dibujar.mock.calls[0]![0];
+    expect(pxAncho * pxAlto).toBeGreaterThan(desde);
+    expect(pxAncho * pxAlto).toBeLessThanOrEqual(hasta);
+  });
+
   it('al salir libera la imagen puesta', async () => {
     const capa = montar(dibujoQue(() => Promise.resolve('blob:uno')));
     await esperar();

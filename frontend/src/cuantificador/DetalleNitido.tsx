@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
-import { ESPERA_DEL_DETALLE_MS, pedazoDeDetalle, type Pedazo, type Tamano } from './detalle';
+import { ESPERA_DEL_DETALLE_MS, pedazoDeDetalle, topeDelDetalle, type Pedazo, type Tamano } from './detalle';
 import type { Vista } from './geometria';
 import type { DibujoDePedazo, HojaPdf } from './pdf';
 import type { Transformacion } from './vista';
@@ -76,7 +76,8 @@ export function DetalleNitido({ hoja, vista, T, lienzo, ocupado }: Props) {
       // Dónde cae el (0, 0) del plano: el giro y el espejo son alrededor de él, así que es el origen de la vista.
       const matriz = lienzo.current?.getScreenCTM?.();
       const origen: [number, number] = matriz ? [matriz.e * dpr, matriz.f * dpr] : [0, 0];
-      const pedazo = pedazoDeDetalle({ vista, pantalla, T, hoja, escalaBase: hoja.escalaBase, dpr, origen });
+      const tope = topeDelDetalle(window.matchMedia?.('(pointer: coarse)').matches === true);
+      const pedazo = pedazoDeDetalle({ vista, pantalla, T, hoja, escalaBase: hoja.escalaBase, dpr, tope, origen });
       if (!pedazo) {
         soltar();
         return;

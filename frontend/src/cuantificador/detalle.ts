@@ -13,6 +13,8 @@ export const ESPERA_DEL_DETALLE_MS = 180;
 /** Margen de cada lado de lo visible, como parte de su ancho o alto. */
 export const MARGEN_DEL_DETALLE = 0.25;
 export const TOPE_DE_PIXELES = 12_000_000;
+/** En pantallas táctiles la memoria de más sí cierra la pestaña: el detalle es la mitad. */
+export const TOPE_DE_PIXELES_TACTIL = 6_000_000;
 /** Lo más grande que pinta un iPhone o iPad con iOS 17 o anterior. */
 export const LIMITE_DE_LIENZO = 16_777_216;
 
@@ -32,6 +34,11 @@ export interface Pedazo {
   /** El lienzo en que se dibuja. */
   readonly pxAncho: number;
   readonly pxAlto: number;
+}
+
+/** El tope de píxeles del detalle según el aparato: `tactil` es «el puntero principal es grueso». */
+export function topeDelDetalle(tactil: boolean): number {
+  return tactil ? TOPE_DE_PIXELES_TACTIL : TOPE_DE_PIXELES;
 }
 
 /** Píxeles de CSS por unidad de vista, como reparte `preserveAspectRatio="xMidYMid meet"`. */
@@ -106,10 +113,12 @@ export function pedazoDeDetalle(datos: {
   /** Píxeles de la imagen base por unidad de plano. */
   readonly escalaBase: number;
   readonly dpr: number;
+  /** Lo más que puede medir el lienzo del detalle, en píxeles. */
+  readonly tope: number;
   /** Dónde cae el (0, 0) del plano, en píxeles del aparato. */
   readonly origen?: Punto;
 }): Pedazo | null {
-  const { vista, pantalla, T, hoja, escalaBase, dpr, origen = [0, 0] } = datos;
+  const { vista, pantalla, T, hoja, escalaBase, dpr, tope, origen = [0, 0] } = datos;
   const fase = faseDe(origen, T);
   if (!(pantalla.ancho > 0 && pantalla.alto > 0 && vista.ancho > 0 && vista.alto > 0)) return null;
   const suficiente = escalaBase * 1.001;
@@ -123,7 +132,7 @@ export function pedazoDeDetalle(datos: {
   const justo = recortar(visible, 0, hoja);
   if (justo.maxX <= justo.minX || justo.maxY <= justo.minY) return null;
 
-  const cabe = (p: Pedazo) => p.pxAncho * p.pxAlto <= TOPE_DE_PIXELES;
+  const cabe = (p: Pedazo) => p.pxAncho * p.pxAlto <= tope;
   let pedazo = enPixeles(recortar(visible, MARGEN_DEL_DETALLE, hoja), escala, fase);
   if (cabe(pedazo)) return pedazo;
 
@@ -140,7 +149,7 @@ export function pedazoDeDetalle(datos: {
     return pedazo;
   }
 
-  escala = Math.sqrt(TOPE_DE_PIXELES / ((justo.maxX - justo.minX) * (justo.maxY - justo.minY)));
+  escala = Math.sqrt(tope / ((justo.maxX - justo.minX) * (justo.maxY - justo.minY)));
   pedazo = enPixeles(justo, escala, fase);
   while (!cabe(pedazo)) {
     escala *= 0.999;

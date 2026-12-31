@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cajaVisible, LIMITE_DE_LIENZO, pedazoDeDetalle, tamanoDeLaBase, TOPE_DE_PIXELES } from '@/cuantificador/detalle';
+import { cajaVisible, LIMITE_DE_LIENZO, pedazoDeDetalle, tamanoDeLaBase, TOPE_DE_PIXELES, TOPE_DE_PIXELES_TACTIL, topeDelDetalle } from '@/cuantificador/detalle';
 import { transformacionDeVista, VISTA_NORMAL, type VistaDelPlano } from '@/cuantificador/vista';
 
 /** Una hoja de 90 × 60 cm a `ESCALA_PDF`, en una pantalla de 1000 × 600. */
@@ -9,7 +9,7 @@ const PANTALLA = { ancho: 1000, alto: 600 };
 const derecha = transformacionDeVista(VISTA_NORMAL);
 const con = (v: Partial<VistaDelPlano>) => transformacionDeVista({ ...VISTA_NORMAL, ...v });
 const pedir = (vista: { x: number; y: number; ancho: number; alto: number }, extra: Partial<Parameters<typeof pedazoDeDetalle>[0]> = {}) =>
-  pedazoDeDetalle({ vista, pantalla: PANTALLA, T: derecha, hoja: HOJA, escalaBase: 1, dpr: 1, ...extra });
+  pedazoDeDetalle({ vista, pantalla: PANTALLA, T: derecha, hoja: HOJA, escalaBase: 1, dpr: 1, tope: TOPE_DE_PIXELES, ...extra });
 
 describe('Lo que se ve del plano', () => {
   const vista = { x: 1000, y: 500, ancho: 500, alto: 300 };
@@ -114,6 +114,23 @@ describe('Qué parte y a qué escala', () => {
     expect(p.pxAncho * p.pxAlto).toBeGreaterThan(TOPE_DE_PIXELES * 0.98);
     expect(p.escala).toBeLessThan(4);
     expect(p.ancho).toBeCloseTo(1500, 0);
+  });
+
+  it('el tope es de 12 millones, y de 6 en pantallas táctiles', () => {
+    expect(topeDelDetalle(false)).toBe(12_000_000);
+    expect(topeDelDetalle(true)).toBe(6_000_000);
+  });
+
+  it('en un iPad de 1024 × 1366 a dos píxeles por punto, lo visible cabe en el tope táctil sin bajar la escala', () => {
+    const pantalla = { ancho: 1024, alto: 1366 };
+    const vista = { x: 1000, y: 800, ancho: 512, alto: 683 };
+    const tactil = pedir(vista, { pantalla, dpr: 2, tope: TOPE_DE_PIXELES_TACTIL })!;
+    const escritorio = pedir(vista, { pantalla, dpr: 2 })!;
+    expect(tactil.escala).toBe(4);
+    expect(tactil.pxAncho * tactil.pxAlto).toBeLessThanOrEqual(TOPE_DE_PIXELES_TACTIL);
+    expect(tactil.pxAncho * tactil.pxAlto).toBeGreaterThan(1024 * 1366 * 4);
+    // Se paga en margen: el de escritorio es más grande.
+    expect(escritorio.pxAncho * escritorio.pxAlto).toBeGreaterThan(TOPE_DE_PIXELES_TACTIL);
   });
 
   it('si al bajarla ya no gana nada sobre la base, no se dibuja', () => {
