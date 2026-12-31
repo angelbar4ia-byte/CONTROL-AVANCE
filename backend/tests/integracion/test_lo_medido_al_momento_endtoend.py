@@ -382,7 +382,7 @@ async def test_al_calibrar_lo_guardado_sigue_a_la_escala(
     despues = await metros(casa)
     assert despues["Cuarto"] == (62.30, 64.80, 62.30)  # (10.8 − 0.15) × (6 − 0.15) a paño
     assert despues["Dibujado"] == (17.28, None, 17.28)
-    assert despues["Ajustado"] == (7.5, None, 12.0)  # los 7.5 los escribió una persona: la fila no se toca
+    assert despues["Ajustado"] == (7.5, None, 17.28)  # los 7.5 los escribió una persona; el paño sigue a la escala
     assert await de_subzonas(casa) == [2.88]
     assert await del_piso(casa) == 80.70  # 62.30 + (17.28 − 2.88) + 4 de la hoja sin muros
     await ok(await calibrar(control, hoja, "12"))
@@ -398,9 +398,13 @@ async def test_al_calibrar_lo_guardado_sigue_a_la_escala(
     async with _cliente(contexto) as costos:
         await ok(await calibrar(costos, casa.hoja["pb"], "15"))
     despues = await metros(casa)
-    assert despues["Cuarto"] == (98.12, 101.25, 98.12) and despues["Dibujado"] == (27.0, None, 27.0) and despues["Ajustado"] == (7.5, None, 12.0)
+    assert despues["Cuarto"] == (98.12, 101.25, 98.12) and despues["Dibujado"] == (27.0, None, 27.0) and despues["Ajustado"] == (7.5, None, 27.0)
     assert await de_subzonas(casa) == [4.5]
     assert await del_piso(casa) == 126.38  # 98.12 + (27 − 4.5) + 5.76
     guardado = await medido(casa)
     await _sincronizar(control, escenario)
     assert await medido(casa) == guardado
+    # Al guardarlo sin sus m², toma los del paño de la escala de hoy y deja de estar ajustado.
+    await ok(await control.put(f"{API}/espacios/{ajustado}", json={"nombre": "Ajustado", "tipo": "recamara"}))
+    assert (await metros(casa))["Ajustado"] == (27.0, None, 27.0)
+    assert not (await _sql("select area_ajustada from espacio where id = :e", e=ajustado))[0]["area_ajustada"]

@@ -1,7 +1,7 @@
 -- ============================================================
 -- ObraCtrl · Volver a medir lo dibujado al calibrar (migración 0239)
 -- Se prueba: un residente de la obra recalcula el contorno dibujado y la subzona sin ser Control de obra; otra organización y un residente sin esa obra no cambian nada;
--- el cuarto de la red y el de m² ajustados no se tocan, ni el polígono.
+-- el de m² ajustados conserva su area_m2 y su paño sigue a la escala; el cuarto de la red y el polígono no se tocan.
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_reescalar_dibujados.sql
 -- ============================================================
 \set ON_ERROR_STOP on
@@ -66,11 +66,11 @@ select pg_temp.esperar('Nada cambió', (select count(*) from espacio where area_
 -- 2 · El residente de la obra recalcula sin editar espacios
 set local role obractrl_api;
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'residente');
-select pg_temp.esperar('El residente de la obra recalcula el dibujado y la subzona', app.plano_reescalar_dibujados('a7000000-0000-0000-0000-000000000001'), 2);
+select pg_temp.esperar('El residente de la obra recalcula los dos dibujados y la subzona', app.plano_reescalar_dibujados('a7000000-0000-0000-0000-000000000001'), 3);
 select pg_temp.esperar('El dibujado mide 48 m²', count(*), 1) from espacio where nombre = 'Dibujado' and area_m2 = 48 and area_pano_m2 = 48
   and ST_Equals(geometria_pano, ST_GeomFromText('POLYGON((0 0, 4 0, 4 3, 0 3, 0 0))', 0));
 select pg_temp.esperar('La subzona mide 8 m²', count(*), 1) from espacio_subzona where area_m2 = 8;
-select pg_temp.esperar('El de m² ajustados no se toca', count(*), 1) from espacio where nombre = 'Ajustado' and area_m2 = 7.5 and area_pano_m2 = 12;
+select pg_temp.esperar('El de m² ajustados los conserva y su paño mide 48 m²', count(*), 1) from espacio where nombre = 'Ajustado' and area_m2 = 7.5 and area_pano_m2 = 48;
 select pg_temp.esperar('El de la red no se toca', count(*), 1) from espacio where nombre = 'De la red' and area_m2 = 12 and area_pano_m2 = 12;
 
 rollback;

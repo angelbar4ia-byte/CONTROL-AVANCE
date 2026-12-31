@@ -1,6 +1,7 @@
 -- Al calibrar, lo que se dibujó a mano sobre la hoja se vuelve a medir desde su polígono: el contorno dibujado y las subzonas guardan m² y la escala los cambia.
 -- Calibra quien traza (residente, supervisor, costos…), que no edita espacios: por eso es `security definer`, como `app.espacio_fijar_recinto` (0167). No recibe cifras:
--- lee la escala de la hoja y la geometría guardada. No toca el contorno, los cuartos de la red (los rehace `SincronizarRecintos`) ni los de m² escritos a mano (`area_ajustada`).
+-- lee la escala de la hoja y la geometría guardada.
+-- No toca el contorno ni los cuartos de la red (los rehace `SincronizarRecintos`); en los de m² escritos a mano (`area_ajustada`) el paño sigue a la escala y `area_m2` se conserva.
 create or replace function app.plano_reescalar_dibujados(p_plano uuid) returns integer
 language plpgsql
 security definer
@@ -20,10 +21,9 @@ begin
 
   update espacio e set
     area_pano_m2 = round(cast(ST_Area(e.geometria_pano) as numeric) * v_escala * v_escala, 2),
-    area_m2      = round(cast(ST_Area(e.geometria_pano) as numeric) * v_escala * v_escala, 2)
+    area_m2      = case when e.area_ajustada then e.area_m2 else round(cast(ST_Area(e.geometria_pano) as numeric) * v_escala * v_escala, 2) end
   where e.plano_id = p_plano
     and e.contorno_origen = 'dibujado'
-    and not e.area_ajustada
     and e.geometria_pano is not null
     and round(cast(ST_Area(e.geometria_pano) as numeric) * v_escala * v_escala, 2) > 0
     and e.org_id = app.current_org_id()
@@ -43,4 +43,4 @@ $$;
 revoke all on function app.plano_reescalar_dibujados(uuid) from public;
 grant execute on function app.plano_reescalar_dibujados(uuid) to authenticated, obractrl_api;
 comment on function app.plano_reescalar_dibujados(uuid) is
-  'Vuelve a medir, con la escala de la hoja, los contornos dibujados sin m² ajustados y las subzonas; solo de la organización y las obras visibles (0239).';
+  'Vuelve a medir, con la escala de la hoja, los contornos dibujados (los m² ajustados se conservan) y las subzonas; solo de la organización y las obras visibles (0239).';
