@@ -1,5 +1,6 @@
 /**
- * Lo que se mueve al guardar una fecha: las actividades que dependen de ella (0218).
+ * Lo que se mueve al guardar una fecha o una duración: las actividades que dependen de
+ * ella (0218).
  *
  * Se enseña **antes** de guardar porque ahí se decide: cada una se recorre, o se refuerza
  * con más cuadrillas para que termine cuando ya estaba programada. Las fechas las calcula
@@ -35,16 +36,17 @@ export function DependientesAfectadas({
   onConfirmar,
   onCancelar,
 }: Props) {
+  const seMueven = afectadas.filter((s) => !s.motivo).length;
   return (
     <section className="card" aria-label="Actividades que dependen de esta">
       <div className="card__header">
         <div>
-          <h3 className="card__title">Este cambio mueve {afectadas.length} actividad(es)</h3>
-          <div className="card__sub">
-            {puedeReforzar
-              ? 'Se recorren, salvo las que refuerces con más cuadrillas: duran menos y, si alcanza, terminan en su fecha.'
-              : 'Se recorren al guardar. Si conviene reforzarlas con más cuadrillas, eso lo captura Control de obra o el supervisor.'}
-          </div>
+          <h3 className="card__title">
+            {seMueven > 0
+              ? `Este cambio mueve ${seMueven} actividad(es)`
+              : 'Este cambio no mueve a las que dependen'}
+          </h3>
+          <div className="card__sub">{queLesPasa(seMueven, puedeReforzar)}</div>
         </div>
       </div>
       <div className="card__body col gap-12">
@@ -53,8 +55,11 @@ export function DependientesAfectadas({
             <strong className="text-sm">{nombreDe(s.actividad_id)}</strong>
             {s.motivo ? (
               <span className="text-sm">
-                <span className="badge badge--warn">No se mueve</span> {porqueNoSeMovio(s.motivo)};
-                el cambio la empujaría al {fmtFecha(s.inicio_nuevo)}.
+                <span className="badge badge--warn">No se mueve</span> {porqueNoSeMovio(s.motivo)};{' '}
+                {s.inicio_nuevo < s.inicio_anterior
+                  ? 'ahora podría empezar el'
+                  : 'el cambio la empujaría al'}{' '}
+                {fmtFecha(s.inicio_nuevo)}.
               </span>
             ) : (
               <>
@@ -96,6 +101,13 @@ export function DependientesAfectadas({
       </div>
     </section>
   );
+}
+
+function queLesPasa(seMueven: number, puedeReforzar: boolean): string {
+  if (seMueven === 0) return 'No se recorren solas: abajo dice por qué.';
+  return puedeReforzar
+    ? 'Se recorren, salvo las que refuerces con más cuadrillas: duran menos y, si alcanza, terminan en su fecha.'
+    : 'Se recorren al guardar. Si conviene reforzarlas con más cuadrillas, eso lo captura Control de obra o el supervisor.';
 }
 
 function Refuerzo({
@@ -150,7 +162,7 @@ function Refuerzo({
           ? `Reforzada a ${puestas} cuadrillas.`
           : sugeridas !== null
             ? `Tiene ${sucesora.cuadrillas}; con ${sugeridas} termina en su fecha.`
-            : sucesora.termino_anterior !== sucesora.termino_nuevo
+            : (sucesora.termino_nuevo ?? '') > (sucesora.termino_anterior ?? '')
               ? `Tiene ${sucesora.cuadrillas}. Reforzarla no alcanza para absorber todo el atraso.`
               : `Tiene ${sucesora.cuadrillas}.`}
       </span>

@@ -11,6 +11,7 @@ import {
  * Las herramientas del programa de una obra y la cascada de una reprogramación (0215).
  *
  *  1. Control de obra acerca, ajusta, filtra y exporta sin cambiar el programa.
+ *     Al mover una fecha o cambiar una duración, lo que depende se recorre o se refuerza.
  *  2. Aplaza y parte una actividad desde el panel: llena el formulario y al guardar queda.
  *  3. Al realizarse una reprogramación, la sucesora libre se recorre sola.
  *
@@ -91,9 +92,29 @@ test('las herramientas del programa de obra y las sucesoras que se recorren', as
   await expect(caja.getByText('Programación ajustada')).toBeVisible();
   await caja.getByRole('button', { name: 'Cerrar' }).first().click();
   // Vuelve a su lugar para lo que sigue.
-  await programar(excavacion, { fecha_inicio: '2031-03-03', fecha_termino: '2031-03-07' });
-  await control.reload();
-  await control.getByLabel('Obra', { exact: true }).selectOption({ label: clave });
+  const reponer = async () => {
+    await programar(excavacion, {
+      duracion_dias: '4',
+      fecha_inicio: '2031-03-03',
+      fecha_termino: '2031-03-07',
+    });
+    await control.reload();
+    await control.getByLabel('Obra', { exact: true }).selectOption({ label: clave });
+  };
+  await reponer();
+
+  // --- 1c. Cambiar solo la duración también: el término la sigue ------------------
+  await control.getByRole('button', { name: /Excavaci/ }).first().click();
+  await caja.getByLabel('Duración (días)').fill('7');
+  await expect(caja.getByText('el término se ajusta a la duración')).toBeVisible();
+  await caja.getByRole('button', { name: 'Guardar y recalcular' }).click();
+  await expect(dependiente).toContainText('07 mar 31 → 10 mar 31');
+  await caja.getByRole('button', { name: 'Confirmar y guardar' }).click();
+  await expect(caja.getByLabel('Término')).toHaveValue('2031-03-10');
+  // El formulario quedó con lo guardado: no hay un término viejo que regresar.
+  await expect(caja.getByRole('button', { name: 'Guardar y recalcular' })).toBeDisabled();
+  await caja.getByRole('button', { name: 'Cerrar' }).first().click();
+  await reponer();
 
   // --- 2. Aplazar y partir --------------------------------------------------
   await control.getByRole('button', { name: /Plantilla/ }).first().click();

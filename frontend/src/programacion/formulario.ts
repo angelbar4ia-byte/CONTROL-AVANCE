@@ -214,7 +214,29 @@ export function conRefuerzos(
 
 /** ¿Este cambio puede mover a las que dependen? Entonces se pregunta antes de guardar. */
 export function mueveDependientes(cambios: ProgramacionActividadPeticion): boolean {
-  return Boolean(cambios.fecha_inicio ?? cambios.fecha_termino ?? cambios.refuerzos);
+  return Boolean(
+    cambios.fecha_inicio ??
+      cambios.fecha_termino ??
+      cambios.duracion_dias ??
+      cambios.tramos ??
+      cambios.refuerzos,
+  );
+}
+
+/**
+ * Qué hará el servidor con el término si se guarda otra duración sin tocarlo (§6).
+ * `null` = nada que decir, o no se sabe si está asignada.
+ */
+export function avisoDelTermino(
+  fila: FilaGantt,
+  cambios: ProgramacionActividadPeticion,
+): string | null {
+  const duraDistinto = cambios.duracion_dias !== undefined || cambios.tramos !== undefined;
+  if (!duraDistinto || cambios.fecha_termino !== undefined) return null;
+  if (fila.contratista === null) return 'Al guardar, el término se ajusta a la duración.';
+  return fila.contratista !== undefined && fila.origenFechas === 'programa'
+    ? `Asignada a ${fila.contratista}: su término no cambia con la duración; para moverlo hace falta una reprogramación.`
+    : null;
 }
 
 /**

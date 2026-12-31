@@ -3964,9 +3964,9 @@ export const useRecalcularRutaCriticaApiV1ObrasObraIdRutaCriticaRecalcularPost =
   };
 /**
  * Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,
-solo las fechas. Al mover una fecha se recorren las que dependen de ella, salvo
-las asignadas y las que se refuercen. Cada edición queda en la bitácora del programa. El recálculo
-de la ruta va en la misma transacción.
+solo las fechas. Al mover una fecha o cambiar la duración se recorren las que
+dependen de ella, salvo las asignadas y las que se refuercen. Cada edición queda en
+la bitácora del programa. El recálculo de la ruta va en la misma transacción.
  * @summary Ajustar fechas, duración y dependencias de una actividad
  */
 export const editarProgramacionActividadApiV1ActividadesActividadIdProgramacionPatch =

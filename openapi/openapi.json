@@ -8675,7 +8675,7 @@
           "programacion"
         ],
         "summary": "Ajustar fechas, duración y dependencias de una actividad",
-        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Al mover una fecha se recorren las que dependen de ella, salvo\nlas asignadas y las que se refuercen. Cada edición queda en la bitácora del programa. El recálculo\nde la ruta va en la misma transacción.",
+        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Al mover una fecha o cambiar la duración se recorren las que\ndependen de ella, salvo las asignadas y las que se refuercen. Cada edición queda en\nla bitácora del programa. El recálculo de la ruta va en la misma transacción.",
         "operationId": "editar_programacion_actividad_api_v1_actividades__actividad_id__programacion_patch",
         "security": [
           {
@@ -43076,6 +43076,18 @@
             "title": "Cuadrillas",
             "description": "Con cuántas se calculó la duración (0218).",
             "default": 1
+          },
+          "contratista": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contratista",
+            "description": "Quién la tiene asignada en esta obra: sus fechas cambian con una reprogramación. Vacío = nadie."
           },
           "sucesoras": {
             "items": {
@@ -102936,7 +102948,8 @@
                 "type": "null"
               }
             ],
-            "title": "Duracion Dias"
+            "title": "Duracion Dias",
+            "description": "Días de trabajo. Si la actividad tiene capturado el término y no se manda otro, pasa a ser el inicio más esta duración; el de una asignada a un contratista se queda, porque cambia con una reprogramación."
           },
           "dependencias": {
             "anyOf": [

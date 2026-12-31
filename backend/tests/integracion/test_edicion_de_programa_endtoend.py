@@ -289,6 +289,46 @@ async def test_mover_una_fecha_a_mano_recorre_las_que_dependen(
     }
 
 
+async def test_cambiar_solo_la_duracion_recorre_las_que_dependen(
+    escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    segunda, tercera = await _con_sucesoras(escenario)
+    fechas = {"fecha_inicio": "2026-03-02", "fecha_termino": "2026-03-07"}
+    assert (await _editar(control, escenario, fechas)).status_code == 200
+    ruta = f"/api/v1/actividades/{segunda}/programacion"
+    fechas = {"fecha_inicio": "2026-03-07", "fecha_termino": "2026-03-13"}
+    assert (await control.patch(ruta, json=fechas)).status_code == 200
+    ya_estaban = len(await _bitacora(control, escenario))
+
+    # La previa dice a cuáles mueve y no escribe nada.
+    cuerpo = {"duracion_dias": "8"}
+    ruta = f"/api/v1/actividades/{escenario.actividad_id}/programacion/previa"
+    previa = (await control.post(ruta, json=cuerpo)).json()
+    assert [(s["actividad_id"], s["inicio_anterior"], s["inicio_nuevo"]) for s in previa] == [
+        (segunda, "2026-03-07", "2026-03-10"),
+        (tercera, "2026-03-13", "2026-03-16"),
+    ]
+    assert len(await _bitacora(control, escenario)) == ya_estaban
+
+    respuesta = await _editar(control, escenario, cuerpo)
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["sucesoras"] == previa
+    assert respuesta.json()["fecha_inicio"] == "2026-03-02"
+    assert respuesta.json()["fecha_termino"] == "2026-03-10"
+    obra = (await control.get(f"/api/v1/obras/{escenario.obra_id}/ruta-critica")).json()
+    por_id = {a["actividad_id"]: a for a in obra["actividades"]}
+    # La pantalla dibuja la capturada: ya no se queda atrás de la ruta.
+    assert por_id[segunda]["fecha_inicio"] == por_id[segunda]["inicio_temprano"] == "2026-03-10"
+    assert por_id[segunda]["fecha_termino"] == por_id[segunda]["fin_temprano"] == "2026-03-16"
+    assert por_id[tercera]["inicio_temprano"] == "2026-03-16"
+
+    nuevas = (await _bitacora(control, escenario))[: -ya_estaban or None]
+    assert {e["actividad_id"]: (e["tipo"], set(e["despues"])) for e in nuevas} == {
+        str(escenario.actividad_id): ("estructura", {"duracion_dias", "fecha_termino"}),
+        segunda: ("fechas", {"fecha_inicio", "fecha_termino"}),
+    }
+
+
 async def test_con_mas_cuadrillas_lo_que_sigue_no_se_recorre(
     escenario: Escenario, residente: httpx.AsyncClient, control: httpx.AsyncClient
 ) -> None:

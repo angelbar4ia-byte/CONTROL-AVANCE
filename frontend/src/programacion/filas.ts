@@ -70,6 +70,8 @@ export interface FilaGantt {
   readonly tramos: readonly Tramo[];
   /** Con cuántas se calculó la duración (0218). Sin dato, una. */
   readonly cuadrillas?: number;
+  /** Quién la tiene asignada; `null` = nadie. Solo lo sabe la ruta: sin ella, no se dice. */
+  readonly contratista?: string | null;
 }
 
 /**
@@ -149,7 +151,14 @@ function filaDeRuta(actividad: ActividadEnRutaRespuesta): FilaGantt {
     finTardio: actividad.fin_tardio,
     tramos: aTramos(actividad.tramos),
     cuadrillas: actividad.cuadrillas ?? 1,
+    contratista: actividad.contratista ?? null,
   };
+}
+
+/** La fila como quedó al guardar. Lo que solo sabe el programa sigue siendo lo de antes. */
+export function filaGuardada(antes: FilaGantt, guardada: ActividadEnRutaRespuesta): FilaGantt {
+  const { frenteDeEtapaId, etapaId, nivelId, estatus } = antes;
+  return { ...filaDeRuta(guardada), frenteDeEtapaId, etapaId, nivelId, estatus };
 }
 
 /**
@@ -197,6 +206,7 @@ export function construirFilas(
       inicioTardio: calculada.inicioTardio,
       finTardio: calculada.finTardio,
       cuadrillas: calculada.cuadrillas ?? 1,
+      contratista: calculada.contratista,
     });
   }
 
