@@ -46,6 +46,23 @@ class RepositorioRedDeMurosSQL:
         ).scalars().all())
         return [UUID(str(i)) for i in filas]
 
+    async def reescalar_lo_colocado(self, plano_id: UUID, factor: Decimal) -> None:
+        parametros = {"p": str(plano_id), "f": factor}
+        await self._sesion.execute(
+            text(
+                "update vano v set posicion_m = round(v.posicion_m * cast(:f as numeric), 3) from trazo t "
+                "where t.id = v.trazo_id and t.plano_id = :p and v.posicion_m is not null"
+            ),
+            parametros,
+        )
+        await self._sesion.execute(
+            text(
+                "update muro_castillo set distancia_m = round(distancia_m * cast(:f as numeric), 3) "
+                "where plano_id = :p and distancia_m is not null and (origen = 'manual' or movido)"
+            ),
+            parametros,
+        )
+
     @recordada
     async def red(self, plano_id: UUID, version_plano: int) -> dict[str, Any]:
         nodos = (

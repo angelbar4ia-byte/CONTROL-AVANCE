@@ -291,6 +291,10 @@ class GestionarRedDeMuros:
         dominio = red_de_dominio(await self._red.red(plano_id, version))
         return await rehacer_castillos(self._castillos, plano_id, version, dominio, _escala(plano))
 
+    async def reescalar_lo_colocado(self, plano_id: UUID, factor: Decimal) -> None:
+        """La escala de la hoja cambió: los vanos y los castillos puestos o movidos a mano se quedan en su lugar del dibujo. Antes de reponer los castillos por regla."""
+        await self._red.reescalar_lo_colocado(plano_id, factor)
+
     async def reponer_castillos_de_la_hoja(self, plano_id: UUID) -> list[UUID]:
         """Cambió algo de lo que depende la separación (la escala): deja los castillos de cada versión de la hoja como dicen sus reglas, con la misma cuenta que al
         guardarlas. Los movidos, quitados y hechos a mano se conservan. Devuelve los tramos cuyo ancho cargado cambió. Dentro de la transacción de quien llama."""

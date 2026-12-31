@@ -1407,12 +1407,15 @@ def obtener_calibrar_escala(sesion: SesionRLS, ctx: ContextoActual) -> CalibrarE
     )
 
 
-def _medir_de_nuevo(sesion: SesionRLS, ctx: ContextoActual) -> Callable[[UUID], Awaitable[None]]:
-    """Lo guardado en metros que sigue a la escala de una hoja: los m² de sus espacios y subzonas, y sus castillos por regla."""
+def _medir_de_nuevo(sesion: SesionRLS, ctx: ContextoActual) -> Callable[[UUID, Decimal], Awaitable[None]]:
+    """Lo guardado en metros que sigue a la escala de una hoja: dónde van sus vanos y castillos a mano, los m² de sus espacios y subzonas, y sus castillos por regla."""
     recintos = SincronizarRecintos(recintos=RepositorioRecintosSQL(sesion))
     red = _red_de_muros(sesion, ctx)
 
-    async def medir(plano_id: UUID) -> None:
+    async def medir(plano_id: UUID, factor: Decimal) -> None:
+        # Primero lo colocado: las jambas y la separación se colocan alrededor de los vanos y de los castillos a mano.
+        if factor != 1:
+            await red.reescalar_lo_colocado(plano_id, factor)
         await recintos.al_calibrar(plano_id)
         await red.reponer_castillos_de_la_hoja(plano_id)
 

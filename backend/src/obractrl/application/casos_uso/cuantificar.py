@@ -1267,7 +1267,7 @@ class CalibrarEscalaDePlano:
         uow: UnidadDeTrabajo,
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
-        al_cambiar_la_escala: Callable[[UUID], Awaitable[None]] | None = None,
+        al_cambiar_la_escala: Callable[[UUID, Decimal], Awaitable[None]] | None = None,
     ) -> None:
         self._planos = planos
         self._enlaces = enlaces
@@ -1278,16 +1278,19 @@ class CalibrarEscalaDePlano:
         self._matrices = matrices
         # Lo que un artefacto colocado mide (su largo, su área) cambia con esto: se rehace (0231).
         self._tomas = tomas
-        # Lo guardado en metros que sale del dibujo (m² de cuartos y subzonas, castillos por regla) se vuelve a medir con la escala nueva.
+        # Lo guardado en metros que sale del dibujo sigue a la escala nueva: lo colocado sobre un muro se queda en su lugar y los m² y castillos por regla se vuelven a medir.
         self._al_cambiar_la_escala = al_cambiar_la_escala
 
     async def ejecutar(
         self, cmd: ComandoCalibrarEscala, *, detectada_en: datetime
     ) -> EscalaCalibrada:
-        if await self._planos.obtener(cmd.plano_id) is None:
+        plano = await self._planos.obtener(cmd.plano_id)
+        if plano is None:
             raise PlanoNoEncontrado(
                 f"El plano {cmd.plano_id} no existe o está fuera de tu alcance."
             )
+        # Sin escala se dibuja como 1 (0069).
+        anterior = Decimal(str(plano["escala_m_por_unidad"] or 1))
 
         escala = escala_desde_referencia(cmd.punto_a, cmd.punto_b, cmd.distancia_m)
 
@@ -1315,7 +1318,7 @@ class CalibrarEscalaDePlano:
             )
             # Antes de recalcular y de rehacer las tomas: las dos leen lo que aquí se vuelve a medir.
             if self._al_cambiar_la_escala is not None:
-                await self._al_cambiar_la_escala(cmd.plano_id)
+                await self._al_cambiar_la_escala(cmd.plano_id, escala / anterior)
             recalculos = tuple(
                 [
                     await _recalcular_nodo(

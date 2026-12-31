@@ -27,6 +27,11 @@ class RepositorioRedDeMuros(Protocol):
         """Las hojas de la obra que tienen nodos de la red."""
         ...
 
+    async def reescalar_lo_colocado(self, plano_id: UUID, factor: Decimal) -> None:
+        """Multiplica por `factor`, a 3 decimales, lo que guarda en metros dónde va sobre su muro: la posición de los vanos de la hoja (todas sus versiones) y la distancia
+        de los castillos manuales y movidos."""
+        ...
+
     async def nodo(self, nodo_id: UUID) -> dict[str, Any] | None:
         """`{id, plano_id, version_plano, x, y}` del nodo; `None` si no existe o no es visible."""
         ...

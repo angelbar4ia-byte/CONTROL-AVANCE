@@ -318,6 +318,19 @@ async def test_al_calibrar_lo_guardado_sigue_a_la_escala(
     await muro_suelto(casa, -20)  # sin artefacto: manda la regla de la hoja
     await muro_suelto(casa, -25, con_separacion)  # manda la separación de la obra
     a_mano = await muro_suelto(casa, -30)
+    # Una puerta a 3 m: corregir la escala no la mueve del dibujo.
+    con_puerta = await muro_suelto(casa, -45)
+    cuerpo_de_puerta = {
+        "clave": "P-1", "tipo": "puerta", "ancho_m": "0.9", "alto_m": "2.1", "antepecho_m": "0", "piezas": 1, "posicion_m": "3", "concepto_id": casa.ids["CAR-02020"],
+    }
+    await ok(await control.post(f"{API}/trazos/{con_puerta}/vanos", json=cuerpo_de_puerta), 201)
+
+    async def puerta(plano: str = casa.hoja["pb"], trazo: str = con_puerta) -> tuple[float, float]:
+        """``(x en el dibujo, posicion_m guardada)`` de la puerta."""
+        v = next(v for v in await ok(await control.get(f"{API}/planos/{plano}/vanos")) if v["trazo_id"] == trazo)
+        return round(v["x"], 3), float(v["posicion_m"])
+
+    assert await puerta() == (3.0, 3.0)
     reglas = f"{API}/planos/{casa.hoja['pb']}/castillos/reglas"
     await ok(await control.put(reglas, params={"version_plano": 1}, json={"separacion_max_m": "3"}))
     await ok(await control.put(f"{API}/obras/{escenario.obra_id}/drivers/separacion_castillos", json={"valor": "3"}))
@@ -332,11 +345,18 @@ async def test_al_calibrar_lo_guardado_sigue_a_la_escala(
     async def piezas() -> tuple[int, int]:
         return len(await castillos(casa, -20)), len(await castillos(casa, -25))
 
+    async def de_la_mano() -> list[dict[str, Any]]:
+        return [c for c in await castillos(casa, -30) if c["origen"] == "manual" or c["movido"]]
+
     async def conservados() -> list[tuple[str, float]]:
-        return sorted((c["id"], float(c["distancia_m"])) for c in await castillos(casa, -30) if c["origen"] == "manual" or c["movido"])
+        """Dónde están en el dibujo los movidos y los puestos a mano."""
+        return sorted((c["id"], round(c["x"], 3)) for c in await de_la_mano())
+
+    async def distancias() -> list[float]:
+        return sorted(float(c["distancia_m"]) for c in await de_la_mano())
 
     hechos = await conservados()
-    assert [d for _, d in sorted(hechos, key=lambda h: h[1])] == [2.5, 4.0]
+    assert [x for _, x in sorted(hechos, key=lambda h: h[1])] == [2.5, 4.0] and await distancias() == [2.5, 4.0]
     veces: list[Any] = []
     original = SincronizarTomas.de_la_obra
 
@@ -371,6 +391,14 @@ async def test_al_calibrar_lo_guardado_sigue_a_la_escala(
     await _sincronizar(control, escenario)
     assert await del_piso(casa) == 56.92
 
+    # Otra hoja que todavía no tiene escala, con una puerta ya puesta.
+    nueva = str((await ok(await control.post(f"{API}/obras/{escenario.obra_id}/planos", json={"nombre": "SIN ESCALA", "archivo_url": "e2e/p.pdf"}), 201))["id"])
+    tramo = {"version_plano": 1, "grosor_m": "0.15", "alineacion": "centro", "enlaces": [], "desde": {"x": 0, "y": 0}, "hasta": {"x": 9, "y": 0}}
+    muro = str((await ok(await control.post(f"{API}/planos/{nueva}/red-de-muros/tramos", json=tramo), 201))["trazo_id"])
+    await ok(await control.post(f"{API}/trazos/{muro}/vanos", json=cuerpo_de_puerta), 201)
+    await _sql("update plano set escala_m_por_unidad = null, escala_referencia = null, escala_calibrada_por = null, escala_calibrada_en = null where id = :p", p=nueva)
+    assert await puerta(nueva, muro) == (3.0, 3.0)
+
     def calibrar(cliente: httpx.AsyncClient, plano: str, metros_de_10: str) -> Awaitable[Any]:
         return cliente.put(f"{API}/planos/{plano}/escala", json={"punto_a": [0, 0], "punto_b": [10, 0], "distancia_m": metros_de_10})
 
@@ -379,6 +407,7 @@ async def test_al_calibrar_lo_guardado_sigue_a_la_escala(
     async with _cliente(contexto_residente) as residente:
         await gesto(calibrar(residente, casa.hoja["pb"], "12"), (5, 22))
 
+    assert await puerta() == (3.0, 3.6) and await distancias() == [3.0, 4.8]
     despues = await metros(casa)
     assert despues["Cuarto"] == (62.30, 64.80, 62.30)  # (10.8 − 0.15) × (6 − 0.15) a paño
     assert despues["Dibujado"] == (17.28, None, 17.28)
@@ -387,6 +416,8 @@ async def test_al_calibrar_lo_guardado_sigue_a_la_escala(
     assert await del_piso(casa) == 80.70  # 62.30 + (17.28 − 2.88) + 4 de la hoja sin muros
     await ok(await calibrar(control, hoja, "12"))
     assert (await metros(casa))["Suelto"] == (5.76, None, 5.76)
+    await ok(await calibrar(control, nueva, "12"))
+    assert await puerta(nueva, muro) == (3.0, 3.6)
     assert await del_piso(casa) == 82.46
 
     # Recalibra Costos, que tampoco edita espacios: 10 unidades son 15 m, los m² son 2.25 veces los del dibujo.
@@ -397,6 +428,7 @@ async def test_al_calibrar_lo_guardado_sigue_a_la_escala(
     contexto = ContextoSesion(org_id=escenario.org_id, usuario_id=usuario[0]["id"], rol="costos")
     async with _cliente(contexto) as costos:
         await ok(await calibrar(costos, casa.hoja["pb"], "15"))
+    assert await puerta() == (3.0, 4.5) and await distancias() == [3.75, 6.0] and await conservados() == hechos
     despues = await metros(casa)
     assert despues["Cuarto"] == (98.12, 101.25, 98.12) and despues["Dibujado"] == (27.0, None, 27.0) and despues["Ajustado"] == (7.5, None, 27.0)
     assert await de_subzonas(casa) == [4.5]
