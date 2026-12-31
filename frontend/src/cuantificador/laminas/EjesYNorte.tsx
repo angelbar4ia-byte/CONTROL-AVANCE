@@ -6,7 +6,7 @@ import type { EjeAGuardar, LaminasRespuesta } from '@/api/generado/modelo';
 
 import type { VistaDelPlano } from '../vista';
 
-import { conDistancia, conUnoMas, ejesParaEditar, ejesParaGuardar, norteDelPlano, type EjeEditado } from './ejes';
+import { conDistancia, conUnoMas, distanciaAlAnterior, ejesParaEditar, ejesParaGuardar, norteDelPlano, type EjeEditado } from './ejes';
 
 interface Props {
   readonly datos: LaminasRespuesta;
@@ -28,7 +28,9 @@ export function EjesYNorte({ datos, vista, norte, puedeEditar, guardando, onGuar
   const mpu = datos.m_por_unidad ?? 1;
   const cambiado = JSON.stringify(ejes) !== JSON.stringify(originales);
   const sinRotulo = ejes.some((e) => e.rotulo.trim() === '');
-  const gradosValidos = grados.trim() === '' || (Number.isFinite(Number(grados)) && Math.abs(Number(grados)) <= 360);
+  // Con punto o con coma, como la distancia; `null`: sin capturar.
+  const tecleado = grados.trim() === '' ? null : Number(grados.trim().replace(',', '.'));
+  const gradosValidos = tecleado === null || (Number.isFinite(tecleado) && Math.abs(tecleado) <= 360);
 
   const grupo = (vertical: boolean, titulo: string) => {
     const suyos = ejes.filter((e) => e.vertical === vertical);
@@ -50,7 +52,7 @@ export function EjesYNorte({ datos, vista, norte, puedeEditar, guardando, onGuar
             ) : (
               <Distancia
                 etiqueta={`Distancia del eje ${e.rotulo} al anterior, en metros`}
-                metros={(e.en - suyos[i - 1]!.en) * mpu}
+                metros={distanciaAlAnterior(suyos, i, mpu)}
                 onCambio={(m) => setEjes(conDistancia(ejes, e.llave, m, mpu))}
               />
             )}
@@ -99,8 +101,8 @@ export function EjesYNorte({ datos, vista, norte, puedeEditar, guardando, onGuar
           <button
             type="button"
             className="btn btn--sm"
-            disabled={guardando || !gradosValidos || grados === (norte === null ? '' : String(norte))}
-            onClick={() => onGuardarNorte(grados.trim() === '' ? null : norteDelPlano(Number(grados), vista))}
+            disabled={guardando || !gradosValidos || tecleado === norte}
+            onClick={() => onGuardarNorte(tecleado === null ? null : norteDelPlano(tecleado, vista))}
           >
             Guardar norte
           </button>
@@ -112,10 +114,12 @@ export function EjesYNorte({ datos, vista, norte, puedeEditar, guardando, onGuar
 
 /** Deja escribir «2.» sin que se reformatee a media captura: el eje se mueve al salir del campo o con Entrar. */
 function Distancia({ etiqueta, metros, onCambio }: { etiqueta: string; metros: number; onCambio: (m: number) => void }) {
-  const dado = metros.toFixed(3).replace(/0$/, '');
+  const dado = metros.toFixed(2);
   const [texto, setTexto] = useState(dado);
   useEffect(() => setTexto(dado), [dado]);
   const aplicar = () => {
+    // Salir del campo sin tocarlo no mueve el eje al centímetro que se lee.
+    if (texto === dado) return;
     const m = Number(texto.replace(',', '.'));
     if (texto.trim() !== '' && Number.isFinite(m) && m > 0) onCambio(m);
     else setTexto(dado);

@@ -140,3 +140,15 @@ def test_los_textos() -> None:
         muros_sin_artefacto=2, muros_sin_altura=0, castillos_sin_altura=1, prototipo=False, nivel=True, cota=False, norte=False, cuartos=False,
         secciones_sin_datos=["K-9"],
     ) == ["artefacto de 2 muros", "altura de 1 castillo", "sección de K-9", "cuartos", "prototipo", "cota del piso terminado", "norte"]
+
+
+def test_un_castillo_con_clave_que_no_cae_siempre_en_un_cruce_lo_dice() -> None:
+    piezas = [
+        PiezaDeLamina("K-1", "castillo", "A-1", piezas=Decimal(1)), PiezaDeLamina("K-1", "castillo", "", piezas=Decimal(1)),
+        PiezaDeLamina("K-2", "castillo", "", piezas=Decimal(3)),
+    ]
+    dibujados = [CastilloDeLamina("K-1", 0, 0, 0.15, 0.15)] * 2 + [CastilloDeLamina("K-2", 0, 0, 0.15, 0.15)] * 3
+    filas, sin_clave = donde_van_los_castillos(filas_de_piezas(piezas, {}), dibujados)
+    assert sin_clave == "K-2"
+    assert {f.clave: f.donde for f in filas} == {"K-1": ("A-1 y los demás con su clave",), "K-2": ("Los marcados sin clave",)}
+

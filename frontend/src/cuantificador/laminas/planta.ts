@@ -118,11 +118,14 @@ interface VanoVisto {
   readonly ancho: number;
   /** Hacia dónde abre, en la hoja: -1 arriba o izquierda, 1 abajo o derecha. */
   readonly abre: number;
+  /** Su muro va a escuadra con la hoja. En diagonal no lleva cota: su ancho sobre un eje horizontal o vertical no sería el suyo. */
+  readonly derecho: boolean;
   /** En qué orilla de la casa está; `null`: interior. */
   readonly lado: 'arriba' | 'abajo' | 'izquierda' | 'derecha' | null;
 }
 
 const ORILLA_M = 0.35;
+const ESCUADRA_GRADOS = 2;
 
 function vanosVistos(d: DatosDePlanta, p: ReturnType<typeof medirPlanta>): VanoVisto[] {
   return d.vanos.map((v) => {
@@ -134,12 +137,19 @@ function vanosVistos(d: DatosDePlanta, p: ReturnType<typeof medirPlanta>): VanoV
     const lado = v.ladoHoja === 1 ? 1 : -1;
     const abre = Math.sign((acostado ? derecha[1] : derecha[0]) * lado) || 1;
     const cerca = (a: number, b: number | undefined) => b !== undefined && Math.abs(a - b) <= ORILLA_M;
-    const orilla = acostado
+    const inclinacion = (Math.atan2(Math.abs(u[1]), Math.abs(u[0])) * 180) / Math.PI;
+    const derecho = Math.min(inclinacion, 90 - inclinacion) <= ESCUADRA_GRADOS;
+    const orilla = !derecho
+      ? null
+      : acostado
       ? cerca(cy, p.ejesY[0]) ? 'arriba' : cerca(cy, p.ejesY.at(-1)) ? 'abajo' : null
       : cerca(cx, p.ejesX[0]) ? 'izquierda' : cerca(cx, p.ejesX.at(-1)) ? 'derecha' : null;
-    return { v, centro: [cx, cy] as const, acostado, ancho: v.anchoPlano * d.metrosPorUnidad, abre, lado: orilla };
+    return { v, centro: [cx, cy] as const, acostado, ancho: v.anchoPlano * d.metrosPorUnidad, abre, derecho, lado: orilla };
   });
 }
+
+/** Si hay algún vano que se queda sin cota por ir en diagonal. */
+export const hayVanosEnDiagonal = (d: DatosDePlanta): boolean => vanosVistos(d, medirPlanta(d)).some((v) => !v.derecho);
 
 /** Las cadenas de una orilla: la de sus vanos y, arriba y a la izquierda, la de ejes y la total. */
 export function cadenasDeLaOrilla(ejes: readonly number[], vanos: readonly { readonly en: number; readonly ancho: number }[]) {
@@ -316,7 +326,7 @@ export function dibujaPlanta(d: DatosDePlanta, escala: number, origen: Punto): N
 
   // ── Cotas interiores: cada recta con vanos que no es de orilla, de eje a eje ──────────────────
   const rectas = new Map<string, VanoVisto[]>();
-  for (const v of vanos.filter((x) => x.lado === null)) {
+  for (const v of vanos.filter((x) => x.derecho && x.lado === null)) {
     const llave = `${v.acostado} ${Math.round(v.centro[v.acostado ? 1 : 0] * 5)}`;
     rectas.set(llave, [...(rectas.get(llave) ?? []), v]);
   }

@@ -27,11 +27,14 @@ export interface LaminaArmada extends LaminaSinCajetin {
 
 export const claveDeLamina = (tipo: TipoDeLamina, datos: LaminasRespuesta): string => `${tipo}-${String(datos.cajetin.hoja_numero).padStart(2, '0')}`;
 
+/** Entre 0 y 359.9, con un decimal (el que se guarda). */
+export const gradosALaDecima = (grados: number): number => (Math.round((((grados % 360) + 360) % 360) * 10) / 10) % 360;
+
 /** El norte como se ve en la hoja: la dirección del plano pasada por su vista, en grados desde arriba. */
 export function norteComoSeVe(grados: number, aplicar: (p: readonly [number, number]) => readonly [number, number]): number {
   const r = (grados * Math.PI) / 180;
   const [x, y] = aplicar([Math.sin(r), -Math.cos(r)]);
-  return (Math.round((Math.atan2(x, -y) * 180) / Math.PI) + 360) % 360;
+  return gradosALaDecima((Math.atan2(x, -y) * 180) / Math.PI);
 }
 
 export function armarJuego(

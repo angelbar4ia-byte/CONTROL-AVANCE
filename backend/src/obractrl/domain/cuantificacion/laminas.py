@@ -169,6 +169,7 @@ class FilaDePieza:
     z_m: Decimal | None
     posicion: str | None
     estimado: bool
+    hay_sin_cruce: bool = False  # alguna de sus piezas no cae en un cruce de ejes: `donde` no las cuenta a todas
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +205,8 @@ def donde_van_los_castillos(filas: Sequence[FilaDePieza], castillos: Sequence[Ca
                 donde = ("Los marcados sin clave",)
             else:
                 donde = f.donde or ("Marcados en la planta",)
+                if f.donde and f.hay_sin_cruce:
+                    donde = (*donde[:-1], f"{donde[-1]} y los demás con su clave")
             f = replace(f, donde=donde)
         salida.append(f)
     return salida, sin_clave
@@ -226,7 +229,7 @@ def filas_de_piezas(piezas: Sequence[PiezaDeLamina], elementos: Mapping[str, Ele
                 clave=primero.clave, clase=primero.clase, elemento=elementos.get(primero.clave) or ElementoDeLamina(clave=primero.clave), donde=donde,
                 piezas=sum((p.piezas for p in grupo), Decimal(0)) if castillo else None,
                 metros=None if castillo else sum((p.metros or Decimal(0) for p in grupo), Decimal(0)).quantize(_SEIS),
-                z_m=primero.z_m, posicion=primero.posicion, estimado=primero.estimado,
+                z_m=primero.z_m, posicion=primero.posicion, estimado=primero.estimado, hay_sin_cruce=any(not p.donde for p in grupo),
             )
         )
     return salida

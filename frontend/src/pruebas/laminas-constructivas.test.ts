@@ -5,7 +5,8 @@ import { datosDelDibujo, type TrazoDeDatos } from '@/cuantificador/dibujo/datos'
 import type { Nodo } from '@/cuantificador/dibujo/nodo';
 import { laminaDeAlbanileria, tablasDeAlbanileria, type EntradaDeLamina } from '@/cuantificador/laminas/alb';
 import { cadena, comoCota } from '@/cuantificador/laminas/cotas';
-import { conDistancia, ejesParaEditar, ejesParaGuardar, norteDelPlano } from '@/cuantificador/laminas/ejes';
+import { cadenasDeLaOrilla } from '@/cuantificador/laminas/planta';
+import { conDistancia, distanciaAlAnterior, ejesParaEditar, ejesParaGuardar, norteDelPlano } from '@/cuantificador/laminas/ejes';
 import { anchosDe, dibujaTabla } from '@/cuantificador/laminas/hoja';
 import { armarJuego, norteComoSeVe } from '@/cuantificador/laminas/lamina';
 import { anchoDe, LETRA_MINIMA, partir } from '@/cuantificador/laminas/letra';
@@ -242,6 +243,12 @@ describe('la planta', () => {
   });
 });
 
+/** Las cifras de cotas que salieron en la planta. */
+function cifrasDeLaPlanta(e: EntradaDeLamina): string[] {
+  const planta = todos({ e: 'g', a: {}, h: [...juego(e)[0]!.nodos] }).find((x) => x.a.className === 'planta')!;
+  return (planta.h ?? []).filter((x) => x.a.className === 'cota').map((x) => x.h![1]!.texto!);
+}
+
 describe('textos', () => {
   it('ninguno baja de 2 mm', () => {
     for (const t of juego(entrada()).flatMap((l) => l.nodos.flatMap(textos))) expect(t.tam).toBeGreaterThanOrEqual(LETRA_MINIMA);
@@ -293,3 +300,100 @@ describe('ejes y norte con la hoja girada', () => {
     }
   });
 });
+
+describe('cotas de un plano trazado a mano', () => {
+  const M = 0.0127;
+  /** Metros a unidades del plano, con un error de milímetros. */
+  const u = (m: number, mm = 0) => (m + mm / 1000) / M;
+  const aMano: TrazoDeDatos[] = [
+    [[u(0, 2), u(0, -3)], [u(8, -2), u(0, 1)]],
+    [[u(8, 3), u(0, -1)], [u(8, -3), u(11, 2)]],
+    [[u(8, 1), u(11, -2)], [u(0, -3), u(11, 3)]],
+    [[u(0, -1), u(11, 1)], [u(0, 2), u(0, -2)]],
+  ].map((coordinates, i) => ({
+    id: `t${i}`,
+    geometry: { type: 'LineString', coordinates },
+    properties: { grosor_m: '0.15', alineacion: 'centro', muro_material: 'tabique_rojo' },
+  }) as unknown as TrazoDeDatos);
+  const chueca = (): EntradaDeLamina => ({
+    ...entrada(),
+    datos: {
+      ...datos,
+      m_por_unidad: M,
+      ejes: [
+        ...[u(0, 1), u(3, 4), u(8, -2)].map((posicion, i) => ({ sentido: 'x' as const, rotulo: 'ABC'[i]!, posicion, vertical: true, distancia_m: null })),
+        ...[u(0, -2), u(11, 3)].map((posicion, i) => ({ sentido: 'y' as const, rotulo: String(i + 1), posicion, vertical: false, distancia_m: null })),
+      ],
+    },
+    dibujo: datosDelDibujo(aMano, [], { unidadesPorMetro: 1 / M }),
+    vanos: [{ id: 'v1', trazoId: 't0', x: u(2.125, 3), y: u(0), angulo: 0, anchoPlano: u(1.5), grosorPlano: u(0.15), tipo: 'ventana', clave: 'x', piezas: 1 }],
+  });
+
+  it('todas salen al centímetro', () => {
+    const cifras = cifrasDeLaPlanta(chueca());
+    expect(cifras.length).toBeGreaterThanOrEqual(7);
+    for (const c of cifras) expect(c).toMatch(/^\d+\.\d\d$/);
+  });
+
+  it('las parciales suman la total y el ancho del vano sale exacto', () => {
+    const c = cadenasDeLaOrilla([0.0012, 3.0041, 7.9979], [{ en: 2.1283, ancho: 1.5 }]);
+    const suma = (x: NonNullable<typeof c.vanos>) => x.tramos.reduce((s, t) => s + Math.round(Number(t.texto) * 100), 0);
+    for (const x of [c.vanos!, c.ejes]) expect(suma(x)).toBe(Math.round(Number(c.total.tramos[0]!.texto) * 100));
+    expect(c.vanos!.tramos.map((t) => t.texto)).toContain('1.50');
+  });
+
+  it('una puerta de 0.95 a 3.925 del eje: 3.93 + 0.95 + 3.12 = 8.00', () => {
+    const c = cadenasDeLaOrilla([0, 8], [{ en: 3.925 + 0.475, ancho: 0.95 }]);
+    expect(c.vanos!.tramos.map((t) => t.texto)).toEqual(['3.93', '0.95', '3.12']);
+    expect(c.total.tramos[0]!.texto).toBe('8.00');
+  });
+
+  it('la distancia entre ejes se lee como la cota', () => {
+    const suyos = ejesParaEditar(chueca().datos.ejes!, VISTA_NORMAL).filter((e) => e.vertical);
+    expect([distanciaAlAnterior(suyos, 1, M), distanciaAlAnterior(suyos, 2, M)]).toEqual([3, 5]);
+  });
+});
+
+describe('vanos en diagonal', () => {
+  const inclinado = { id: 'd1', geometry: { type: 'LineString', coordinates: [[1, 1], [5, 5]] }, properties: { grosor_m: '0.15', alineacion: 'centro', muro_material: 'tabique_rojo' } } as unknown as TrazoDeDatos;
+  const conDiagonal = (conVentana: boolean): EntradaDeLamina => ({
+    ...entrada({ datos: { ...datos, trazos_de_muro: [...datos.trazos_de_muro!, 'd1'], vanos: [{ ...datos.vanos![0]!, piezas: 2, vano_ids: ['v1', 'v2'] }] } }),
+    dibujo: datosDelDibujo([...trazos, inclinado], [], { unidadesPorMetro: 1 }),
+    vanos: conVentana ? [...entrada().vanos, { id: 'v2', trazoId: 'd1', x: 3, y: 3, angulo: 45, anchoPlano: 1.1, grosorPlano: 0.15, tipo: 'ventana', clave: 'x', piezas: 1 }] : entrada().vanos,
+  });
+
+  it('el vano de un muro a 45° no entra en ninguna cadena y se dice', () => {
+    expect(cifrasDeLaPlanta(conDiagonal(true)).sort()).toEqual(cifrasDeLaPlanta(conDiagonal(false)).sort());
+    expect(escrito(conDiagonal(true))).toContain('Los vanos en muros en diagonal van sin cota.');
+    expect(escrito(conDiagonal(false))).not.toContain('muros en diagonal');
+  });
+});
+
+describe('secciones que no caben', () => {
+  const conElementos = (cuantos: number): EntradaDeLamina => {
+    const piezas = Array.from({ length: cuantos }, (_, i) => ({
+      clave: `K-${i + 1}`, clase: 'castillo' as const, donde: ['Todos los marcados'], estimado: false, piezas: '1',
+      elemento: { clave: `K-${i + 1}`, ancho_m: '0.15', alto_m: '0.15', varillas: 4, armado: '4 varillas del 3, estribos del 2 a cada 20 cm' },
+    }));
+    return entrada({ datos: { ...datos, piezas } });
+  };
+  const porHoja = (e: EntradaDeLamina) => juego(e).map((l) => l.nodos.flatMap(textos).map((t) => t.texto));
+
+  it('pasan completas a otra hoja, sin decir que falta un dato', () => {
+    const hojas = porHoja(conElementos(24));
+    expect(hojas.length).toBeGreaterThan(1);
+    const conSecciones = hojas.filter((h) => h.includes('Secciones'));
+    expect(conSecciones).toHaveLength(1);
+    expect(hojas.indexOf(conSecciones[0]!)).toBeGreaterThan(0);
+    // Cada clave sale en su renglón de la tabla y, además, bajo su sección.
+    for (let i = 1; i <= 24; i += 1) expect(hojas.flat().filter((t) => t === `K-${i}`)).toHaveLength(2);
+    expect(hojas.flat().join(' ')).not.toMatch(/lugar para|No cup/);
+  });
+
+  it('si ni solas caben, se dice en una nota aparte', () => {
+    const texto = porHoja(conElementos(150)).flat().join(' ');
+    expect(texto).toMatch(/No cupieron las secciones de/);
+    expect(texto).not.toContain('lugar para');
+  });
+});
+

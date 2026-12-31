@@ -14,7 +14,7 @@ import { altoDeNotas, dibujaNotas, dibujaTabla, medidasDeLaHoja, t, type Caja, t
 import { partir } from './letra';
 import { claveDeLamina, type LaminaSinCajetin } from './lamina';
 import { escalaQueCabe, unidadesPorMetroEn, type Papel } from './papel';
-import { ALREDEDOR, dibujaPlanta, medirPlanta, type DatosDePlanta } from './planta';
+import { ALREDEDOR, dibujaPlanta, hayVanosEnDiagonal, medirPlanta, type DatosDePlanta } from './planta';
 import { dibujaCorte, dibujaSecciones, ESCALA_DE_SECCION, ESCALA_DEL_CORTE } from './secciones';
 
 export interface EntradaDeLamina {
@@ -93,15 +93,25 @@ export function tablasDeAlbanileria(datos: LaminasRespuesta, cantidades: boolean
   ];
 }
 
-function notasDe(datos: LaminasRespuesta, sinDibujar: readonly string[]): string[] {
+/** Lo que no cupo ni en una hoja para ello solo; no es un dato que falte. */
+interface NoCupo {
+  readonly corte?: boolean;
+  readonly secciones?: readonly string[];
+}
+
+function notasDe(datos: LaminasRespuesta, enDiagonal: boolean, sinDibujar: readonly string[] = [], noCupo: NoCupo = {}): string[] {
+  const secciones = noCupo.secciones ?? [];
   const sin = [...new Set([...(datos.sin_capturar ?? []), ...sinDibujar])];
   return [
     'Las cotas mandan sobre el dibujo. No midas con escalímetro.',
     ...(datos.castillo_sin_clave ? [`Los castillos sin clave son ${datos.castillo_sin_clave}.`] : []),
     'Cotas en metros, de eje a eje y de eje a vano.' + ((datos.cuartos ?? []).length ? ' Las medidas de los cuartos son a paño de muro sin acabado.' : ''),
+    ...(enDiagonal ? ['Los vanos en muros en diagonal van sin cota.'] : []),
     ...(datos.ejes_propuestos ? ['Ejes propuestos: revísalos antes de usar la lámina.'] : []),
     ...(datos.avisos ?? []),
     ...(sin.length ? [`Sin capturar: ${sin.join(', ')}.`] : []),
+    ...(noCupo.corte ? ['No cupo el corte del muro.'] : []),
+    ...(secciones.length === 1 ? [`No cupo la sección de ${secciones[0]}.`] : secciones.length ? [`No cupieron las secciones de ${secciones.join(', ')}.`] : []),
     'Revisa en obra antes de construir y avisa a Control de obra si algo no coincide.',
   ];
 }
@@ -128,8 +138,11 @@ function rotulo(x: number, y: number, datos: LaminasRespuesta, escala: number): 
   return s;
 }
 
-/** Los bloques de abajo de las tablas (corte, secciones y notas) dentro de la caja; `null`: no caben. */
-function detalles(e: EntradaDeLamina, caja: Caja): { nodos: Nodo[] } | null {
+/**
+ * Los bloques de abajo de las tablas (corte, secciones y notas) dentro de la caja; `null`: no caben completos. Con `loQueQuepa` salen las secciones
+ * que entren y las demás se anotan.
+ */
+function detalles(e: EntradaDeLamina, enDiagonal: boolean, caja: Caja, loQueQuepa = false): { nodos: Nodo[] } | null {
   const corte = e.datos.corte;
   const nodos: Nodo[] = [linea(caja.x, caja.y, caja.x + caja.ancho, caja.y, 'p25')];
   const anchoDelCorte = corte ? Math.min(620, caja.ancho * 0.45) : 0;
@@ -148,14 +161,19 @@ function detalles(e: EntradaDeLamina, caja: Caja): { nodos: Nodo[] } | null {
   const ancho = caja.x + caja.ancho - x;
   const elementos = [...new Map((e.datos.piezas ?? []).map((p) => [p.clave, p.elemento])).values()];
   let y = caja.y + 40;
+  let noCupieron: string[] = [];
   if (elementos.length) {
+    // Si van las que quepan, se guarda antes el lugar de las notas, con la que dice cuáles faltaron.
+    const reserva = loQueQuepa ? altoDeNotas(notasDe(e.datos, enDiagonal, sinDibujar, { secciones: elementos.map((x) => x.clave) }), ancho) + 40 : 0;
     nodos.push(t(x, y + 20, 'Secciones', 30, { peso: 600 }), t(x + 170, y + 20, `Escala 1:${ESCALA_DE_SECCION}`, 22));
-    const d = dibujaSecciones(elementos, { x, y: y + 30, ancho, alto: caja.alto - 70 });
+    const d = dibujaSecciones(elementos, { x, y: y + 30, ancho, alto: caja.alto - 70 - reserva });
+    if (d.noCupieron.length && !loQueQuepa) return null;
     nodos.push(...d.nodos);
     sinDibujar.push(...d.sinDibujar);
+    noCupieron = d.noCupieron;
     y = d.yFin + 40;
   }
-  const notas = notasDe(e.datos, sinDibujar);
+  const notas = notasDe(e.datos, enDiagonal, sinDibujar, { secciones: noCupieron });
   if (y + altoDeNotas(notas, ancho) > caja.y + caja.alto) return null;
   nodos.push(...dibujaNotas(notas, x, y, ancho).nodos);
   return { nodos };
@@ -182,6 +200,7 @@ export function laminaDeAlbanileria(e: EntradaDeLamina): ResultadoDeLamina {
     zona.x + ALREDEDOR.antes + Math.max(0, (libre.ancho - ancho * k) / 2),
     zona.y + ALREDEDOR.antes + Math.max(0, (libre.alto - alto * k) / 2),
   ];
+  const enDiagonal = hayVanosEnDiagonal(planta);
   const primera: Nodo[] = [g({ className: 'planta' }, dibujaPlanta(planta, escala, origen)), ...rotulo(zona.x + 16, zona.y + 6, e.datos, escala)];
 
   // La columna de la derecha: tablas y, si caben debajo, los detalles. Lo que no cabe sigue en otra hoja.
@@ -200,7 +219,7 @@ export function laminaDeAlbanileria(e: EntradaDeLamina): ResultadoDeLamina {
     y = d.yFin + 30;
     if (d.resto) pendientes.push(d.resto);
   }
-  const abajo = pendientes.length ? null : detalles(e, { x, y, ancho: util, alto: fondo - y });
+  const abajo = pendientes.length ? null : detalles(e, enDiagonal, { x, y, ancho: util, alto: fondo - y });
   if (abajo) primera.push(...abajo.nodos);
 
   const hojas: Nodo[][] = [primera];
@@ -228,13 +247,18 @@ export function laminaDeAlbanileria(e: EntradaDeLamina): ResultadoDeLamina {
       }
     }
     if (!pendientes.length && faltanDetalles) {
-      const d = detalles(e, { x: cx, y: cy, ancho: mitad, alto: fondo - cy }) ?? (otraColumna() ? detalles(e, { x: cx, y: cy, ancho: mitad, alto: fondo - cy }) : null);
+      const enColumna = () => detalles(e, enDiagonal, { x: cx, y: cy, ancho: mitad, alto: fondo - cy });
+      let d = enColumna() ?? (otraColumna() ? enColumna() : null);
+      if (!d && nodos.length === 0) {
+        // Ellos solos, con la hoja entera; si ni así caben, sale lo que quepa y se anota lo demás.
+        const toda: Caja = { x: area.x + 40, y: area.y + 20, ancho: area.ancho - 80, alto: fondo - area.y - 20 };
+        d = detalles(e, enDiagonal, toda) ?? detalles(e, enDiagonal, toda, true) ?? {
+          // Ni el corte cabe (un muro altísimo): van las notas solas.
+          nodos: dibujaNotas(notasDe(e.datos, enDiagonal, [], { corte: true }), toda.x, toda.y, mitad).nodos,
+        };
+      }
       if (d) {
         nodos.push(...d.nodos);
-        faltanDetalles = false;
-      } else if (nodos.length === 0) {
-        // Ni en una hoja vacía caben (un muro altísimo): van las notas solas.
-        nodos.push(...dibujaNotas(notasDe(e.datos, ['corte del muro']), area.x + 40, area.y + 20, mitad).nodos);
         faltanDetalles = false;
       }
     }

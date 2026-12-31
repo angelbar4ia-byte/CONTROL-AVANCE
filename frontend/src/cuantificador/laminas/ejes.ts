@@ -7,6 +7,9 @@ import type { EjeAGuardar, EjeDeLamina } from '@/api/generado/modelo';
 
 import { transformacionDeVista, type VistaDelPlano } from '../vista';
 
+import { enCentimetros } from './cotas';
+import { gradosALaDecima } from './lamina';
+
 export interface EjeEditado {
   readonly llave: string;
   /** Se ve vertical (lleva letra). */
@@ -29,6 +32,12 @@ export function ejesParaEditar(ejes: readonly EjeDeLamina[], vista: VistaDelPlan
   return ejes
     .map((e, i) => ({ llave: `${i}-${e.sentido}-${e.posicion}`, vertical: e.vertical, rotulo: e.rotulo, en: e.posicion * sentidoVisto(e.vertical, vista).signo }))
     .sort((a, b) => Number(b.vertical) - Number(a.vertical) || a.en - b.en);
+}
+
+/** Lo que el eje `i` dista del anterior de su sentido, al centímetro y con la misma cuenta que las cotas: se redondea cada posición y se resta. */
+export function distanciaAlAnterior(deUnSentido: readonly EjeEditado[], i: number, metrosPorUnidad: number): number {
+  const cm = (j: number) => enCentimetros((deUnSentido[j]!.en - deUnSentido[0]!.en) * metrosPorUnidad);
+  return (cm(i) - cm(i - 1)) / 100;
 }
 
 /** Mueve un eje para que quede a `metros` del anterior; los demás no se mueven. */
@@ -74,5 +83,5 @@ export function ejesParaGuardar(ejes: readonly EjeEditado[], vista: VistaDelPlan
 export function norteDelPlano(vistos: number, vista: VistaDelPlano): number {
   const r = (vistos * Math.PI) / 180;
   const [x, y] = transformacionDeVista(vista).invertir([Math.sin(r), -Math.cos(r)]);
-  return (Math.round((Math.atan2(x, -y) * 180) / Math.PI * 10) / 10 + 360) % 360;
+  return gradosALaDecima((Math.atan2(x, -y) * 180) / Math.PI);
 }

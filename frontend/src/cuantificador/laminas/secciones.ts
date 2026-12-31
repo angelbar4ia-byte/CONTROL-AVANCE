@@ -99,11 +99,12 @@ export function dibujaCorte(corte: CorteDelMuro, caja: Caja): { nodos: Nodo[]; s
   return { nodos: s, sinDibujar };
 }
 
-/** Las secciones de los elementos, en renglones dentro de la caja. Regresa las claves que no se pudieron dibujar. */
-export function dibujaSecciones(elementos: readonly ElementoDeLaTabla[], caja: Caja): { nodos: Nodo[]; yFin: number; sinDibujar: string[] } {
+/** Las secciones de los elementos, en renglones dentro de la caja. Regresa lo que no se pudo dibujar por falta de dato y las claves que no cupieron. */
+export function dibujaSecciones(elementos: readonly ElementoDeLaTabla[], caja: Caja): { nodos: Nodo[]; yFin: number; sinDibujar: string[]; noCupieron: string[] } {
   const k = unidadesPorMetroEn(ESCALA_DE_SECCION);
   const s: Nodo[] = [];
   const sinDibujar: string[] = [];
+  const noCupieron: string[] = [];
   let x = caja.x + 50;
   let y = caja.y + 50;
   let altoDelRenglon = 0;
@@ -123,7 +124,7 @@ export function dibujaSecciones(elementos: readonly ElementoDeLaTabla[], caja: C
     }
     const alto = b + 70 + armado.length * 27 + 50;
     if (y + alto > caja.y + caja.alto) {
-      sinDibujar.push(`lugar para la sección de ${e.clave}`);
+      noCupieron.push(e.clave);
       continue;
     }
     altoDelRenglon = Math.max(altoDelRenglon, alto);
@@ -143,5 +144,5 @@ export function dibujaSecciones(elementos: readonly ElementoDeLaTabla[], caja: C
     armado.forEach((r, i) => s.push(t(x + a / 2, y + b + 70 + i * 27, r, 21, { ancla: 'middle' })));
     x += paso;
   }
-  return { nodos: s, yFin: y + altoDelRenglon, sinDibujar };
+  return { nodos: s, yFin: y + altoDelRenglon, sinDibujar, noCupieron };
 }
