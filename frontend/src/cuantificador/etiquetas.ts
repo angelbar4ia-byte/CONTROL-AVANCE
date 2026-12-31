@@ -26,6 +26,8 @@ export interface EtiquetaDeMedida {
   readonly eje?: readonly [Punto, Punto];
   /** El contorno en cuya esquina de abajo a la derecha (como se ve) va la píldora, en vez de centrada en `punto`: la de una losa. */
   readonly esquina?: readonly Punto[];
+  /** El trazo de esa losa. */
+  readonly deTrazo?: string;
 }
 
 export interface Cota {

@@ -17,8 +17,8 @@ import { ErrorBanner } from '@/lib/ErrorBanner';
 import { ES_DE_ARTEFACTOS } from './EditorDeArtefacto';
 import { esLineaPrincipal, porGrupo, sePuedePoner } from './instalaciones';
 import { claseDeLinea } from './marcas';
-import { rotuloEnElPlano } from './reglas';
 import { ValidarMuebles } from './ValidarMuebles';
+import { SimboloDelMueble } from './SimboloDelMueble';
 
 interface Props {
   readonly elegido: string | null;
@@ -143,7 +143,7 @@ export function PaletaDeInstalaciones({ elegido, juegoElegido, onElegir, onElegi
                   onClick={() => onElegir(a)}
                 >
                   <span className={esLineaPrincipal(a) ? `instalaciones__simbolo is-linea-principal is-linea-${claseDeLinea(a.simbolo)}` : 'instalaciones__simbolo'}>
-                    {rotuloEnElPlano(a.nombre, a.simbolo)}
+                    <SimboloDelMueble nombre={a.nombre} simbolo={a.simbolo} linea={esLineaPrincipal(a)} />
                   </span>
                   <span>
                     {a.nombre}

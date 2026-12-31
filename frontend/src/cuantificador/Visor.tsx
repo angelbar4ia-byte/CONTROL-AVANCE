@@ -37,11 +37,13 @@ import { vaAlLado } from './artefactos/marcas';
 import type { Forma as FormaPrevia } from './dibujo';
 import { CapaDeDibujo } from './dibujo/CapaDeDibujo';
 import type { DatosDelDibujo } from './dibujo/datos';
+import type { Categoria } from './dibujo/mostrar';
 import { armarEscena, figuraDeCastillo, figuraDeVano } from './dibujo/escena';
+import { LUGAR_DE_SIEMPRE, pildoraEnEsquina, type LugarDePildora } from './dibujo/esquinas';
 import { g as grupo } from './dibujo/nodo';
 import type { ComoAbre } from './dibujo/vanos';
 import { NOMBRE_DE_REFERENCIA, type Referencia } from './referencias';
-import { cajaTransformada, transformacionDeVista, VISTA_NORMAL, vistaDeCaja, type Transformacion, type VistaDelPlano } from './vista';
+import { cajaTransformada, encuadreLibre, transformacionDeVista, VISTA_NORMAL, vistaDeCaja, type Transformacion, type VistaDelPlano } from './vista';
 
 import {
   VISTA_VACIA,
@@ -167,6 +169,11 @@ interface Props {
   readonly fondoUrl: string | null;
   /** Qué dibujar encima de los trazos (muros, puertas, muebles…); `null` sin escala calibrada: el plano se ve como siempre. */
   readonly dibujo?: DatosDelDibujo | null;
+  /** Lo apagado en «Mostrar». */
+  readonly ocultas?: ReadonlySet<Categoria>;
+  /** Trazos con algo que no suma: se marcan con «–», que al pasar o pulsar dice qué parte y por qué. */
+  readonly noSuman?: readonly { readonly id: string; readonly punto: Punto; readonly texto: string }[];
+  readonly onNoSuma?: (texto: string) => void;
   readonly trazos: readonly TrazoVisible[];
   readonly notas: readonly NotaVisible[];
   readonly seleccion: Seleccion | null;
@@ -319,6 +326,9 @@ export function Visor({
   onAlternarPropuesta,
   fondoUrl,
   dibujo = null,
+  ocultas,
+  noSuman,
+  onNoSuma,
   trazos,
   notas,
   seleccion,
@@ -403,6 +413,22 @@ export function Visor({
   encuadreActual.current = encuadre;
   const vistaTocada = useRef(false);
   const hayTrazos = trazos.length > 0;
+  /** El encuadre de siempre, salvo que deje trazos debajo de una paleta: entonces cabe en lo que queda libre. */
+  const sinPaletasEncima = useCallback(
+    (base: Vista): Vista => {
+      const lienzo = svg.current?.getBoundingClientRect();
+      const caja = cajaDePuntos(trazos.flatMap((t) => puntosDe(t.geometry)));
+      if (!lienzo || !caja) return base;
+      const paletas = [...(svg.current?.closest('.estacion__lienzo')?.querySelectorAll('.paleta') ?? [])].map((p) => {
+        const r = p.getBoundingClientRect();
+        return { x1: r.left - lienzo.left, y1: r.top - lienzo.top, x2: r.right - lienzo.left, y2: r.bottom - lienzo.top };
+      });
+      return encuadreLibre(base, cajaTransformada(caja, T), { ancho: lienzo.width, alto: lienzo.height }, paletas);
+    },
+    [trazos, T],
+  );
+  const apartar = useRef(sinPaletasEncima);
+  apartar.current = sinPaletasEncima;
   useEffect(() => {
     vistaTocada.current = false;
   }, [claveDePlano, rotacionGrados, volteoH, volteoV]);
@@ -410,7 +436,7 @@ export function Visor({
   // existen pero en otro lugar y con otro tamaño: quien pulse una marca (o una prueba) espera a `data-encuadre="listo"`.
   const [encuadrado, setEncuadrado] = useState(false);
   useEffect(() => {
-    if (!vistaTocada.current) setVista(encuadreActual.current);
+    if (!vistaTocada.current) setVista(apartar.current(encuadreActual.current));
     setEncuadrado(hayTrazos || imagen !== null);
   }, [claveDePlano, imagen, hayTrazos, rotacionGrados, volteoH, volteoV]);
 
@@ -538,8 +564,13 @@ export function Visor({
   const [arrastreCastillo, setArrastreCastillo] = useState<{ id: string; x: number; y: number; distancia: number } | null>(null);
   function empezarArrastreCastillo(e: React.PointerEvent, c: CastilloVisible) {
     if (e.button !== 0) return;
+    if (pasaAlPlano(e, castilloElegidoId === c.id)) {
+      toqueEnCastillo.current = { dedo: e.pointerId, id: c.id };
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
+    const dedo = apartarElDedo(e);
     onElegirCastillo?.(c.id);
     const linea = lineaDelVano(c.trazoId);
     if (!linea) return;
@@ -548,6 +579,7 @@ export function Visor({
     let ultimo: { id: string; x: number; y: number; distancia: number } | null = null;
     let cancelado = false;
     const alMover = (ev: PointerEvent) => {
+      if (dedo.esOtro(ev)) return;
       const q = aPlano(ev.clientX, ev.clientY);
       if (ultimo === null && Math.hypot(q[0] - origen[0], q[1] - origen[1]) < umbral) return;
       const sobre = proyectarEnPolilinea(q, linea);
@@ -560,7 +592,13 @@ export function Visor({
       cancelado = true;
       alSoltar();
     };
-    const alSoltar = () => {
+    const cancelar = () => {
+      cancelado = true;
+      alSoltar();
+    };
+    const alSoltar = (ev?: PointerEvent) => {
+      if (ev && dedo.esOtro(ev)) return;
+      dedo.dejar();
       window.removeEventListener('pointermove', alMover);
       window.removeEventListener('pointerup', alSoltar);
       window.removeEventListener('keydown', alTeclear);
@@ -572,20 +610,56 @@ export function Visor({
     window.addEventListener('pointermove', alMover);
     window.addEventListener('pointerup', alSoltar);
     window.addEventListener('keydown', alTeclear);
+    dedo.alSumarseOtro(cancelar);
+  }
+
+  // Con el dedo, lo que no está elegido no se agarra: el gesto es del plano (desplaza o pellizca) y un toque corto lo elige. Lo elegido sí se arrastra,
+  // y un segundo dedo antes de soltar cancela sin moverlo y sigue el pellizco. Con ratón y con lápiz no cambia nada.
+  const toqueEnCastillo = useRef<{ dedo: number; id: string } | null>(null);
+  const pasaAlPlano = (e: React.PointerEvent, elegido: boolean) => e.pointerType === 'touch' && (!elegido || punteros.current.size > 0);
+  function apartarElDedo(e: React.PointerEvent) {
+    const { pointerId, pointerType, clientX, clientY } = e;
+    const tactil = pointerType === 'touch';
+    // El plano tiene que saber de este dedo para pellizcar con el segundo.
+    if (tactil) punteros.current.set(pointerId, { x: clientX, y: clientY });
+    let quitar = () => {};
+    return {
+      esOtro: (ev: PointerEvent) => tactil && ev.pointerId !== pointerId,
+      alSumarseOtro(cancelar: () => void) {
+        if (!tactil) return;
+        const alBajar = (ev: PointerEvent) => {
+          if (ev.pointerType === 'touch' && ev.pointerId !== pointerId) cancelar();
+        };
+        const alPerderlo = (ev: PointerEvent) => {
+          if (ev.pointerId !== pointerId) return;
+          punteros.current.delete(pointerId);
+          cancelar();
+        };
+        window.addEventListener('pointerdown', alBajar, true);
+        window.addEventListener('pointercancel', alPerderlo);
+        quitar = () => {
+          window.removeEventListener('pointerdown', alBajar, true);
+          window.removeEventListener('pointercancel', alPerderlo);
+        };
+      },
+      dejar: () => quitar(),
+    };
   }
 
   // La marca de un artefacto se arrastra como un castillo: se ve en su lugar nuevo, se manda al soltar y Esc la deja donde estaba. Sin moverla, elige su trazo.
   const [arrastreMarca, setArrastreMarca] = useState<{ trazoId: string; dx: number; dy: number } | null>(null);
   function empezarArrastreMarca(e: React.PointerEvent, trazoId: string) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || pasaAlPlano(e, elegidosDelPlano.has(trazoId))) return;
     e.stopPropagation();
     e.preventDefault();
+    const dedo = apartarElDedo(e);
     const origen = aPlano(e.clientX, e.clientY);
     const umbral = 4 * porPixel;
     const agregar = e.shiftKey || e.ctrlKey || e.metaKey;
     let ultimo: { trazoId: string; dx: number; dy: number } | null = null;
     let cancelado = false;
     const alMover = (ev: PointerEvent) => {
+      if (dedo.esOtro(ev)) return;
       const q = aPlano(ev.clientX, ev.clientY);
       const dx = q[0] - origen[0];
       const dy = q[1] - origen[1];
@@ -598,7 +672,13 @@ export function Visor({
       cancelado = true;
       alSoltar();
     };
-    const alSoltar = () => {
+    const cancelar = () => {
+      cancelado = true;
+      alSoltar();
+    };
+    const alSoltar = (ev?: PointerEvent) => {
+      if (ev && dedo.esOtro(ev)) return;
+      dedo.dejar();
       window.removeEventListener('pointermove', alMover);
       window.removeEventListener('pointerup', alSoltar);
       window.removeEventListener('keydown', alTeclear);
@@ -610,6 +690,7 @@ export function Visor({
     window.addEventListener('pointermove', alMover);
     window.addEventListener('pointerup', alSoltar);
     window.addEventListener('keydown', alTeclear);
+    dedo.alSumarseOtro(cancelar);
   }
 
   // El dibujo del plano. La escena se rehace al cambiar los datos, la escala de la vista o lo elegido; no al moverla ni al mover el cursor.
@@ -670,26 +751,23 @@ export function Visor({
   );
   // Las píldoras de las losas ocupan su esquina: ningún rótulo del plano cae encima. Como texto, para no rehacer la escena si no cambian.
   const esquinas = JSON.stringify(
-    etiquetas.filter((e) => e.esquina).map((e) => [e.esquina, tamanoDeRotulo(e).ancho, tamanoDeRotulo(e).alto]),
+    etiquetas.filter((e) => e.esquina).map((e) => [e.esquina, tamanoDeRotulo(e).ancho, tamanoDeRotulo(e).alto, e.deTrazo]),
   );
-  const ocupadoDeLaCapa = useMemo(
-    () =>
-      (JSON.parse(esquinas) as [Punto[], number, number][]).map(([anillo, ancho, alto]) => {
-        // La escena mide en píxeles: la vista del anillo, entre lo que mide un píxel.
-        const [vx, vy] = esquinaEnVista(anillo, T, MARGEN_DE_ESQUINA * escalaDeLaCapa);
-        return { x1: vx / escalaDeLaCapa - ancho, y1: vy / escalaDeLaCapa - alto, x2: vx / escalaDeLaCapa, y2: vy / escalaDeLaCapa };
-      }),
-    [esquinas, escalaDeLaCapa, T],
+  const pildorasDeLaCapa = useMemo(
+    () => (JSON.parse(esquinas) as [Punto[], number, number, string?][]).map(([anillo, ancho, alto, trazoId]) => ({ anillo, ancho, alto, trazoId })),
+    [esquinas],
   );
+  /** Las que tienen esquina, en el orden en que se le pidieron a la escena. */
+  const conEsquina = etiquetas.filter((e) => e.esquina);
   const escena = useMemo(
     () =>
       // Antes del encuadre no se arma: se rehacería entera en cuanto la vista llega a su lugar.
       dibujo && encuadrado && escalaDeLaCapa > 0
         ? armarEscena(dibujo, {
-            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos: castillosDibujados ?? castillos, castilloElegidoId, ocupado: ocupadoDeLaCapa,
+            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos: castillosDibujados ?? castillos, castilloElegidoId, pildoras: pildorasDeLaCapa, ocultas,
           })
         : null,
-    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castillosDibujados, castilloElegidoId, ocupadoDeLaCapa],
+    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castillosDibujados, castilloElegidoId, pildorasDeLaCapa, ocultas],
   );
   // Lo que se arrastra se redibuja solo, sin rehacer la escena.
   const arrastrado = arrastreVano?.id ?? arrastreCastillo?.id ?? arrastreMarca?.trazoId ?? null;
@@ -813,6 +891,12 @@ export function Visor({
     if (alSoltarPuntero(e)) return;
     const g = gesto.current;
     gesto.current = null;
+    const castillo = toqueEnCastillo.current;
+    toqueEnCastillo.current = null;
+    if (g && !g.movido && !g.soloMueve && castillo?.dedo === e.pointerId) {
+      onElegirCastillo?.(castillo.id);
+      return;
+    }
     if (g && !g.movido && g.soloMueve && e.button === 2 && onMenuVano) {
       // Un vano bajo el cursor tiene su propio menú (hoja, mover, quitar).
       const q = aPlano(e.clientX, e.clientY);
@@ -1377,7 +1461,9 @@ export function Visor({
                 </text>
               </g>
             ) : e.titulo ? (
-              <RotuloDeMedida key={i} e={e} px={px} T={T} />
+              e.esquina && escena?.esquinasDeLosa[conEsquina.indexOf(e)] === null ? null : (
+                <RotuloDeMedida key={i} e={e} px={px} T={T} lugar={escena?.esquinasDeLosa[conEsquina.indexOf(e)] ?? LUGAR_DE_SIEMPRE} />
+              )
             ) : (
               <text
                 key={i}
@@ -1434,6 +1520,17 @@ export function Visor({
           ))}
         </g>
       )}
+      {/* La marca de «no suma», encima de todo lo del plano: con un clic dice por qué. */}
+      {noSuman?.map((m) => {
+        const [x, y] = [m.punto[0], m.punto[1]];
+        return (
+          <g key={m.id} className="visor__no-suma" data-testid="marca-no-suma" data-trazo={m.id} transform={T.contragiro(x, y)} onPointerDown={(e) => e.stopPropagation()} onClick={() => onNoSuma?.(m.texto)}>
+            <title>{m.texto}</title>
+            <circle cx={x - 14 * porPixel} cy={y - 14 * porPixel} r={9.5 * porPixel} />
+            <path d={`M${x - 18.5 * porPixel} ${y - 14 * porPixel}h${9 * porPixel}`} />
+          </g>
+        );
+      })}
       </g>
       {ventana && (
         <rect
@@ -1544,27 +1641,18 @@ const ESPERA_DEL_DIBUJO_MS = 140;
 /** El tamaño de la píldora de una medida, en píxeles de pantalla. */
 const tamanoDeRotulo = (e: EtiquetaDeMedida) => ({ ancho: Math.max((e.titulo ?? '').length * 0.92, e.texto.length * 1.25) * 6.2 + 22, alto: 33 });
 
-/** Píxeles entre la píldora de una losa y la esquina de su contorno: por dentro del muro. */
-const MARGEN_DE_ESQUINA = 18;
-
-/** El punto, en la vista, donde termina la píldora: el vértice que se ve más abajo y a la derecha, metido `margen` hacia adentro. */
-function esquinaEnVista(anillo: readonly Punto[], T: Transformacion, margen: number): Punto {
-  const vistos = anillo.map((p) => T.aplicar(p));
-  const [x, y] = vistos.reduce((mejor, p) => (p[0] + p[1] > mejor[0] + mejor[1] ? p : mejor), vistos[0] as Punto);
-  return [x - margen, y - margen];
-}
-
-function RotuloDeMedida({ e, px, T }: { readonly e: EtiquetaDeMedida; readonly px: number; readonly T: Transformacion }) {
+function RotuloDeMedida({ e, px, T, lugar }: { readonly e: EtiquetaDeMedida; readonly px: number; readonly T: Transformacion; readonly lugar: LugarDePildora }) {
   const titulo = e.titulo ?? '';
   const tamano = tamanoDeRotulo(e);
   const ancho = tamano.ancho * px;
   const alto = tamano.alto * px;
-  // En una esquina (la de una losa) la píldora queda hacia adentro, no centrada.
-  const punto = e.esquina ? T.invertir(esquinaEnVista(e.esquina, T, MARGEN_DE_ESQUINA * px)) : e.punto;
+  // La de una losa queda hacia adentro, en la esquina que le tocó; las demás, centradas en su punto.
+  const caja = e.esquina ? pildoraEnEsquina(e.esquina.map((p) => T.aplicar(p)), lugar.esquina, ancho, alto, lugar.margen * px) : null;
+  const punto = caja ? T.invertir([(caja.x1 + caja.x2) / 2, (caja.y1 + caja.y2) / 2]) : e.punto;
   const contragiro = T.contragiro(punto[0], punto[1], e.giro ?? 0);
   const [cx, cy] = punto;
-  const x = cx - (e.esquina ? ancho : ancho / 2);
-  const y = cy - (e.esquina ? alto : alto / 2);
+  const x = cx - ancho / 2;
+  const y = cy - alto / 2;
   return (
     <g className={e.esquina ? 'visor__rotulo-medida visor__rotulo-medida--esquina' : 'visor__rotulo-medida'} data-testid="rotulo-de-medida" transform={contragiro} style={e.color ? { ['--c-rotulo' as string]: e.color } : undefined}>
       <rect className="visor__rotulo-caja" x={x} y={y} width={ancho} height={alto} rx={7 * px} ry={7 * px} style={{ strokeWidth: 1.2 * px }} />

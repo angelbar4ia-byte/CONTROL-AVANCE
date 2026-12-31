@@ -5,7 +5,9 @@
 
 import type { CastilloEnPlanta } from '../castillosDeLaRed';
 import type { Transformacion } from '../vista';
+import { esquinaLibre, LUGAR_DE_SIEMPRE, pildoraEnEsquina, type LugarDePildora } from './esquinas';
 import { formatoDeMetros } from './formato';
+import { categoriaDeServicio, type Categoria } from './mostrar';
 import type { DatosDelDibujo, PiezaADibujar } from './datos';
 import { MUEBLES } from './muebles';
 import { camino, circulo, g, lapiz, n, rect, texto, trazo, type Nodo, type Punto } from './nodo';
@@ -52,8 +54,10 @@ export interface OpcionesDeEscena {
   readonly vanoElegidoId: string | null;
   readonly castillos: readonly CastilloEnPlanta[];
   readonly castilloElegidoId: string | null;
-  /** Lo que ya ocupan otros rótulos de la pantalla (la etiqueta de una losa), en píxeles como se ven. */
-  readonly ocupado?: readonly Caja[];
+  /** Las píldoras de las losas (su contorno en el plano y su tamaño en píxeles): la escena les busca esquina y ningún otro rótulo cae encima. */
+  readonly pildoras?: readonly { readonly anillo: readonly Punto[]; readonly ancho: number; readonly alto: number; readonly trazoId?: string }[];
+  /** Lo apagado en «Mostrar»: muros y vanos se atenúan; lo demás no se dibuja. */
+  readonly ocultas?: ReadonlySet<Categoria>;
 }
 
 /** Una pieza con el id de lo que dibuja, para moverla mientras se arrastra sin rehacer las demás. */
@@ -61,6 +65,7 @@ export interface Pieza {
   readonly clave: string;
   readonly id: string;
   readonly nodo: Nodo;
+  readonly tenue?: boolean;
 }
 
 export interface Escena {
@@ -73,6 +78,8 @@ export interface Escena {
   readonly vanosDibujados: ReadonlySet<string>;
   /** Lo que ocupa cada mueble dibujado, en unidades del plano y de 12 px por lado como mínimo: ahí se toca. */
   readonly huellas: ReadonlyMap<string, readonly Punto[]>;
+  /** La esquina de cada píldora de losa, en el orden en que se pidieron. */
+  readonly esquinasDeLosa: readonly (LugarDePildora | null)[];
 }
 
 /** El lado más chico de la zona que se toca, en píxeles. */
@@ -153,15 +160,20 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   const ver = o.vista.aplicar;
   const piezas: Pieza[] = [];
   const peticiones: Peticion[] = [];
-  const ocupado: Ocupado[] = [...(o.ocupado ?? [])];
+  const ocupado: Ocupado[] = [];
+  const recorridos: [Punto, Punto][] = [];
+  const recorrido = (c: readonly Punto[]) => c.slice(1).forEach((q, i) => recorridos.push([ver(c[i]!), ver(q)]));
   const paredes: Caja[] = [];
+  const oculta = (c: Categoria | null) => c !== null && (o.ocultas?.has(c) ?? false);
+  /** Lo que sigue se ve atenuado: muros o vanos apagados en «Mostrar». */
+  let tenue = false;
   // La clave de una pieza depende solo de ella (tipo, id y su número entre las de ambos): meter un halo no vuelve a montar las que siguen.
   const veces = new Map<string, number>();
   const meter = (tipo: string, id: string, nodo: Nodo) => {
     const suya = `${tipo}-${id}`;
     const i = veces.get(suya) ?? 0;
     veces.set(suya, i + 1);
-    piezas.push({ clave: `${suya}-${i}`, id, nodo });
+    piezas.push({ clave: `${suya}-${i}`, id, nodo, ...(tenue ? { tenue } : {}) });
   };
   const huellas = new Map<string, readonly Punto[]>();
   const ocupar = (puntos: readonly Punto[], puerta = false) => ocupado.push({ ...cajaDe(puntos.map(ver)), puerta });
@@ -188,7 +200,7 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   };
 
   // Losas: solo el contorno punteado, por dentro.
-  for (const l of datos.losas) {
+  for (const l of oculta('losa') ? [] : datos.losas) {
     const d = camino(haciaAdentro(l.anillo.map(P), 0.15 * ppm + 7), true);
     meter('losa', l.id, trazo(d, o.elegidos.has(l.id) ? 'l-losa l-losa--elegida' : 'l-losa'));
     if (o.trazos.get(l.id)?.porRevisar) meter('revisa', l.id, trazo(d, 'e-revisa'));
@@ -223,6 +235,7 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
       paredes.push(cajaDe(puntos.map(ver)));
       return { t, d: camino(puntos, true), medio: [((t.a[0] + t.b[0]) / 2) * ppm, ((t.a[1] + t.b[1]) / 2) * ppm] as Punto };
     });
+  tenue = oculta('muros');
   for (const c of cuerpos) if (o.elegidos.has(c.t.id)) meter('halo', c.t.id, trazo(c.d, 'e-halo'));
   for (const c of cuerpos) meter('borde', c.t.id, trazo(c.d, 'm-borde'));
   for (const c of cuerpos) {
@@ -242,6 +255,7 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   }
 
   // Vanos, sobre el cuerpo de su muro.
+  tenue = oculta('vanos');
   const corrimientos = new Map(datos.muros.map((m) => [m.id, m.corrimiento]));
   const vanosDibujados = new Set<string>();
   for (const v of o.vanos) {
@@ -271,6 +285,7 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
         : [0, -22, 22].map((x) => lugar(centro, [nn[0] * s * (sale + 8), nn[1] * s * (sale + 8)], [x, 0]));
     });
     const clave = `${v.piezas > 1 ? `${v.piezas}× ` : ''}${v.clave}`;
+    if (oculta('vanos')) continue;
     peticiones.push({
       id: v.id, texto: cerca && v.anchoM && v.altoM ? `${clave} · ${v.anchoM.toFixed(2)} × ${v.altoM.toFixed(2)}` : clave, clase: 'r-vano',
       prioridad: prioridad(PRIORIDAD.vano, elegido), letra: lejos ? 9 : 11, caja: true, lugares,
@@ -278,12 +293,13 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   }
 
   // Castillos.
+  tenue = oculta('muros');
   for (const c of o.castillos) {
     meter('castillo', c.id, figuraDeCastillo(c, o.porPixel));
     const [x, y] = P([c.x, c.y]);
     const lado = Math.max(c.anchoPlano, c.grosorPlano) / o.porPixel / 2;
     ocupar(esquinas(x, y, lado * 2, lado * 2));
-    if (cerca && o.castilloElegidoId !== c.id) {
+    if (cerca && o.castilloElegidoId !== c.id && !oculta('muros')) {
       peticiones.push({
         id: c.id, texto: c.ajuste ? `${c.tipo} · ${c.ajuste}` : c.tipo, clase: 'r-fino', prioridad: PRIORIDAD.castillo, letra: 11,
         lugares: ([[1, -1], [-1, -1], [1, 1], [-1, 1]] as const).map(([a, b]) => lugar([x, y], [a * (lado + 6), b * (lado + 8)])),
@@ -294,16 +310,25 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   // Tubería hacia cada mueble: los tramos encimados del mismo servicio, una sola línea.
   const enMetros = (p: Punto): Punto => [p[0] / u, p[1] / u];
   const aPantalla = (p: Punto): Punto => [p[0] * ppm, p[1] * ppm];
+  tenue = false;
   for (const clase of ['el', 'ga', 'dr', 'ac', 'af'] as const) {
+    if (oculta(categoriaDeServicio(clase))) continue;
     const suyos = datos.tubos.filter((t) => t.clase === clase);
     if (suyos.length === 0) continue;
-    for (const t of suyos) for (const c of t.caminos) resalte(t.id, camino(c.map(P)));
+    for (const t of suyos) {
+      for (const c of t.caminos) {
+        resalte(t.id, camino(c.map(P)));
+        recorrido(c.map(P));
+      }
+    }
     const d = unir(suyos.flatMap((t) => t.caminos.map((c) => c.map(enMetros)))).map((s) => camino(s.map(aPantalla))).join('');
     meter(`tubos-${clase}`, '', g({ className: `tubos s-${clase}` }, [trazo(d, 'tubo')]));
   }
   // Líneas principales, con su largo.
   for (const l of datos.lineas) {
+    if (oculta(categoriaDeServicio(l.clase))) continue;
     const d = l.caminos.map((c) => camino(c.map(P))).join('');
+    for (const c of l.caminos) recorrido(c.map(P));
     resalte(l.id, d);
     meter('linea', l.id, g({ className: `linea s-${l.clase}` }, [trazo(d, 'linea-orla'), trazo(d, 'linea-eje')]));
     const segmentos = l.caminos.flatMap((c) => c.slice(1).map((q, i) => [P(c[i]!), P(q)] as const))
@@ -320,6 +345,7 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
 
   // De dónde parte cada instalación.
   for (const q of datos.origenes) {
+    if (oculta(categoriaDeServicio(q.clase))) continue;
     const [x, y] = P(q.punto);
     const r = lejos ? 6 : 9;
     if (o.elegidos.has(q.id)) meter('halo', q.id, circulo(x, y, r + 3, 'e-halo'));
@@ -335,7 +361,7 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     const [x, y] = r ? aPantalla(r.p) : P(p.punto);
     return { r, x, y, giro: (r?.g ?? 0) + p.giro };
   };
-  for (const m of datos.muebles) {
+  for (const m of oculta('muebles') ? [] : datos.muebles) {
     const mueble = MUEBLES[m.clave]!;
     const { r, x, y, giro } = colocada(m, mueble.ancho, mueble.fondo, 0.6);
     const hondo = mueble.fondo * ppm;
@@ -368,6 +394,7 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   }
   for (const s of datos.salidas) {
     const salida = SALIDAS[s.clave]!;
+    if (oculta(categoriaDeServicio(salida.servicio))) continue;
     const { r, x, y, giro } = colocada(s, 0.2, 0.15, salida.donde === 'muro' ? 0.45 : null);
     const elegido = o.elegidos.has(s.id);
     const hacia = r ? r.n : ([0, 0] as Punto);
@@ -387,9 +414,18 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     }
   }
 
-  const rotulos = colocarRotulos(peticiones, ocupado, paredes).map((r) => {
+  const esquinasDeLosa = (o.pildoras ?? []).map((p) => {
+    const anillo = p.anillo.map((q) => ver(P(q)));
+    const libre = esquinaLibre(anillo, p.ancho, p.alto, [...ocupado, ...paredes], recorridos);
+    // De lejos la píldora mide lo que la casa: sin esquina libre no se pone, salvo que la losa esté elegida.
+    if (!libre && lejos && !(p.trazoId && o.elegidos.has(p.trazoId))) return null;
+    const { esquina, margen } = libre ?? LUGAR_DE_SIEMPRE;
+    ocupado.push(pildoraEnEsquina(anillo, esquina, p.ancho, p.alto, margen));
+    return { esquina, margen };
+  });
+  const rotulos = colocarRotulos(oculta('rotulos') ? [] : peticiones, ocupado, paredes).map((r) => {
     const [x, y] = o.vista.invertir([(r.caben.x1 + r.caben.x2) / 2, (r.caben.y1 + r.caben.y2) / 2]);
     return { ...r, x, y };
   });
-  return { ppm, lejos, piezas, rotulos, vanosDibujados, huellas };
+  return { ppm, lejos, piezas, rotulos, vanosDibujados, huellas, esquinasDeLosa };
 }

@@ -81,6 +81,7 @@ import type {
   TrabajoDeObraRespuesta,
   TrazosDePlanoRespuesta,
   VanoPeticion,
+  FilaSinSumar,
 } from '@/api/generado/modelo';
 import {
   getListarEnlacesDeHojaApiV1PlanosPlanoIdEnlacesGetQueryKey,
@@ -209,6 +210,9 @@ import {
 } from '@/api/generado/solicitud-en-plano/solicitud-en-plano';
 import { OpcionesDeHerramienta } from './OpcionesDeHerramienta';
 import { useMemoriaDelCuantificador } from './memoria';
+import { avisosSinSumar, categoriasPresentes, porPrender, recienColocados, sinApagados, sinLoApagado, trazosOcultos, type Categoria } from './dibujo/mostrar';
+import { MostrarDelPlano } from './MostrarDelPlano';
+import { LaminaDelVano } from './LaminaDelVano';
 import { desfaseDeTexto, porTraer, versionesAnteriores } from './empalme';
 import { AltaEnlaceDeHoja } from './AltaEnlaceDeHoja';
 import { ConteoAutomatico } from './ConteoAutomatico';
@@ -295,7 +299,7 @@ import { PanelVolumen } from './PanelVolumen';
 import { useListarArtefactosApiV1ArtefactosGet } from '@/api/generado/artefactos/artefactos';
 import { ColocadoElegido } from './artefactos/ColocadoElegido';
 import { EditorDeArtefacto } from './artefactos/EditorDeArtefacto';
-import { marcasDeArtefactos, trazosDeLineas } from './artefactos/marcas';
+import { anclaDe, marcasDeArtefactos, trazosDeLineas } from './artefactos/marcas';
 import { esGeneral, esPorLargo, GEOMETRIA_DE_LA_FORMA, HERRAMIENTA_DE_LA_FORMA, herramientaDeArtefacto, rotuloEnElPlano } from './artefactos/reglas';
 import { LargoDeLaLinea } from './artefactos/LargoDeLaLinea';
 import { useColocacion } from './artefactos/useColocacion';
@@ -988,7 +992,6 @@ export function EspacioDeTrazo({
     () => (filtrando ? trazosDeConceptos(features, elegidos) : features),
     [features, elegidos, filtrando],
   );
-  const geometriasVisibles = useMemo(() => featuresVisibles.map((f) => f.geometry), [featuresVisibles]);
   const marcasDelPlanoSolicitud = useMemo(() => {
     // La vista de Control (solo lectura) manda sobre el borrador del residente.
     if (solicitudEnVista) {
@@ -1064,6 +1067,33 @@ export function EspacioDeTrazo({
         : null,
     [escalaDelPlano, featuresVisibles, colocacion.colocados, unidadesPorMetro, materialDePlantilla, origenesDeLaHoja.data],
   );
+  // «–»: solo mientras la lista «Sin sumar» está a la vista; no se pide el rastro para esto.
+  const [filasSinSumar, setFilasSinSumar] = useState<readonly FilaSinSumar[] | null>(null);
+  // «Mostrar»: lo apagado se recuerda por usuario en este navegador.
+  const usuarioId = sesion?.usuarioId ?? '';
+  const apagado = useMemoriaDelCuantificador((s) => s.ocultoPorUsuario?.[usuarioId]);
+  const ocultas = useMemo(() => new Set((apagado ?? []) as readonly Categoria[]), [apagado]);
+  const trazosApagados = useMemo(() => (dibujo ? trazosOcultos(dibujo.categorias, ocultas) : new Set<string>()), [dibujo, ocultas]);
+  /** La misma lista mientras no cambie: los trazos no se vuelven a armar al mover el plano. */
+  const trazosALaVista = useMemo(
+    () => sinApagados(trazosConMarcas, trazosApagados) as TrazoVisible[],
+    [trazosApagados, trazosConMarcas],
+  );
+  const featuresEnPantalla = useMemo(
+    () => sinApagados(featuresVisibles, trazosApagados) as typeof featuresVisibles,
+    [featuresVisibles, trazosApagados],
+  );
+  /** Con lo que engancha al trazar: lo apagado no cuenta; muros y vanos, que solo se atenúan, sí. */
+  const geometriasVisibles = useMemo(() => featuresEnPantalla.map((f) => f.geometry), [featuresEnPantalla]);
+  const noSuman = useMemo(() => {
+    if (!filasSinSumar) return [];
+    const avisos = avisosSinSumar(filasSinSumar);
+    return featuresEnPantalla.flatMap((f) => {
+      const texto = avisos.get(String(f.id));
+      const punto = texto ? anclaDe(f.geometry) : null;
+      return texto && punto ? [{ id: String(f.id), punto, texto }] : [];
+    });
+  }, [filasSinSumar, featuresEnPantalla]);
   const notasConsulta = useNotasDePlanoApiV1PlanosPlanoIdNotasGet<
     NotaPlanoDetalleRespuesta[],
     ErrorApi
@@ -1099,6 +1129,39 @@ export function EspacioDeTrazo({
   useEffect(() => {
     if (seleccion === null && extras.size > 0) setExtras(new Set());
   }, [seleccion, extras]);
+
+  /** «Mostrar»: al apagar una clase, lo elegido de ella se suelta, para que no se pueda borrar ni mover sin verlo. */
+  function alternarCategoria(c: Categoria) {
+    if (dibujo && !ocultas.has(c)) {
+      const quedan = sinLoApagado(idsElegidos, dibujo.categorias, c);
+      if (quedan.length < idsElegidos.length) {
+        setSeleccion(quedan[0] ? { tipo: 'trazo', id: quedan[0] } : null);
+        setExtras(new Set(quedan.slice(1)));
+        setMenuDelTrazo(null);
+      }
+    }
+    useMemoriaDelCuantificador.getState().alternarOculto(usuarioId, c);
+  }
+  // Y lo que se elige desde una lista (o con «Ubicar»), o se acaba de colocar, prende su clase: si no, parece que no está.
+  const trazosConocidos = useRef<{ readonly plano: string; readonly ids: ReadonlySet<string> } | null>(null);
+  const porVerse = useRef(new Set<string>());
+  const hayTrazos = trazosConsulta.data !== undefined;
+  useEffect(() => {
+    if (!hayTrazos) return;
+    const antes = trazosConocidos.current;
+    if (antes?.plano === planoElegido) for (const id of recienColocados(features, antes.ids)) porVerse.current.add(id);
+    else porVerse.current.clear();
+    trazosConocidos.current = { plano: planoElegido, ids: new Set(features.map((f) => String(f.id))) };
+  }, [hayTrazos, features, planoElegido]);
+  useEffect(() => {
+    if (!dibujo) return;
+    const elegidosAhora = seleccion?.tipo === 'trazo' ? [seleccion.id, ...extras] : [];
+    for (const c of porPrender([...elegidosAhora, ...porVerse.current], dibujo.categorias, ocultas)) {
+      useMemoriaDelCuantificador.getState().alternarOculto(usuarioId, c);
+    }
+    // Ya se sabe de qué clase es: no se vuelve a mirar, aunque después se apague.
+    for (const id of porVerse.current) if (dibujo.categorias.has(id)) porVerse.current.delete(id);
+  }, [dibujo, seleccion, extras, ocultas, usuarioId]);
   const notaElegida =
     seleccion?.tipo === 'nota' ? (listaDeNotas.find((n) => n.id === seleccion.id) ?? null) : null;
   const enlaceAReemplazar = seleccionado?.properties.enlaces.find((e) => e.enlace_id === reemplazando);
@@ -3313,7 +3376,7 @@ export function EspacioDeTrazo({
             // Se numeran las piezas contadas con la herramienta Punto (un punto o una forma
             // estampada), en el orden en que se hicieron; los vértices de un trazo no cuentan.
             let siguiente = 0;
-            return featuresVisibles.flatMap((f) => {
+            return featuresEnPantalla.flatMap((f) => {
               const esPunto = f.geometry.type === 'Point' || f.properties.forma != null;
               return etiquetasDeMedidas(
                 f.geometry,
@@ -3333,19 +3396,19 @@ export function EspacioDeTrazo({
           })()
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mostrarMedidas, featuresVisibles, escalaDelPlano, datosDeMatriz, listaDeMediciones, coloresDeMedicion, porActividad],
+    [mostrarMedidas, featuresEnPantalla, escalaDelPlano, datosDeMatriz, listaDeMediciones, coloresDeMedicion, porActividad],
   );
   const etiquetasConZonas = useMemo(
     () => [
       ...etiquetas,
       // Con el plano dibujado, el nombre de la losa va en una esquina y deja ver lo que hay adentro.
-      ...etiquetasDeZonas(featuresVisibles, zonasDelPlano.data?.zonas ?? [], dibujo !== null),
+      ...(ocultas.has('rotulos') ? [] : etiquetasDeZonas(featuresEnPantalla, zonasDelPlano.data?.zonas ?? [], dibujo !== null)),
     ],
-    [etiquetas, featuresVisibles, zonasDelPlano.data, dibujo],
+    [etiquetas, featuresEnPantalla, zonasDelPlano.data, dibujo, ocultas],
   );
   const cotas = useMemo(
-    () => (mostrarCotas ? featuresVisibles.flatMap((f) => cotasDe(f.geometry, escalaDelPlano, f.properties.pendiente_pct)) : []),
-    [mostrarCotas, featuresVisibles, escalaDelPlano],
+    () => (mostrarCotas ? featuresEnPantalla.flatMap((f) => cotasDe(f.geometry, escalaDelPlano, f.properties.pendiente_pct)) : []),
+    [mostrarCotas, featuresEnPantalla, escalaDelPlano],
   );
   const resumen = useMemo(
     () => resumenDePantalla(featuresVisibles as unknown as readonly TrazoParaResumen[], escalaDelPlano),
@@ -3601,6 +3664,10 @@ export function EspacioDeTrazo({
                   onIrAlMuro={() => irAlTrazoDelVano(vanoElegido.trazo_id)}
                 />
               )
+            }
+            lamina={
+              // Mientras llega lo que lleva, no se dice «No lleva».
+              !colocacion.cargando && <LaminaDelVano vano={vanoElegido} colocado={colocadoDelVano} muro={dibujo?.muros.find((m) => m.id === vanoElegido.trazo_id) ?? null} />
             }
             vano={vanoElegido}
             colocadoEn={nombreDeTrazoPorId(vanoElegido.trazo_id)}
@@ -3957,6 +4024,7 @@ export function EspacioDeTrazo({
             estado={panelDeArtefactos}
             onEstado={setPanelDeArtefactos}
             onUbicar={ubicarTrazo}
+            onSinSumar={setFilasSinSumar}
             catalogo={
               <ArtefactosDelPresupuesto
                 obraId={obraId}
@@ -4423,6 +4491,13 @@ export function EspacioDeTrazo({
           <Upload size={16} aria-hidden />
         </button>
         {plano !== undefined && barra('funciones')}
+        {plano !== undefined && (
+          <MostrarDelPlano
+            presentes={dibujo ? categoriasPresentes(dibujo.categorias.values(), vanosVisibles.length > 0) : []}
+            ocultas={ocultas}
+            onAlternar={alternarCategoria}
+          />
+        )}
         <BarraDeNivelesDePisoATecho
           niveles={nivelesDePisoATecho.data}
           plantaId={plano?.nivel_de_obra_id ?? null}
@@ -4724,8 +4799,11 @@ export function EspacioDeTrazo({
                 vistaDelPlano={vistaDelPlano}
                 fondoUrl={fondoUrl}
                 // Al abrir se arma una sola vez, con todo ya en la mano, y no una por cada respuesta que llega.
+                ocultas={ocultas}
+                noSuman={noSuman}
+                onNoSuma={setAviso}
                 dibujo={colocacion.esperando || esperaLaPrimera(vanosConsulta) || esperaLaPrimera(castillosDeLaRed) || esperaLaPrimera(origenesDeLaHoja) ? null : dibujo}
-                trazos={trazosConMarcas}
+                trazos={trazosALaVista}
                 caraMarcada={trazoDeLaCaraMarcada}
                 empalme={empalmeAbierto ? fantasmasPorTraer.map((f) => ({ id: f.id, geometry: f.geometry })) : undefined}
                 empalmeDesfase={[desfaseDeTexto(empalmeDx), desfaseDeTexto(empalmeDy)]}
@@ -4772,7 +4850,7 @@ export function EspacioDeTrazo({
                 fantasma={fantasma}
                 etiquetas={[
                   ...etiquetasConZonas,
-                  ...marcasDeArtefactos(colocacion.colocados, features),
+                  ...marcasDeArtefactos(colocacion.colocados.filter((c) => !trazosApagados.has(String(c.en_trazo))), features),
                   ...colocacion.pendientes.map((x) => ({
                     tipo: 'artefacto' as const, punto: x.punto, texto: x.de ? rotuloEnElPlano(x.de.nombre, x.de.simbolo) : '…', estado: 'guardando' as const,
                   })),
