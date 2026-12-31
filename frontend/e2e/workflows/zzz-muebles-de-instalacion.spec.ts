@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { entrarComo, expect, llamarApi, planoQuieto, pulsarMarca, test } from '../infraestructura';
 
+import { desagueDelMiniSplit } from './desague-del-mini-split';
 import { recorridoDeLineasPrincipales } from './recorrido-de-lineas-principales';
 
 /**
@@ -12,6 +13,7 @@ import { recorridoDeLineasPrincipales } from './recorrido-de-lineas-principales'
  *  4. Un punto ya dibujado recibe su mueble.
  *  5. «Buscar los iguales» propone un mueble sin contarlo, dice lo que ya está puesto y lo aceptado se puede deshacer.
  *  6. Las líneas principales (I2), que se cargan con la misma biblioteca: van en `recorrido-de-lineas-principales.ts`.
+ *  7. El mini split con su desagüe en PVC HD de 1/2″: va en `desague-del-mini-split.ts`.
  *
  * Se llama `zzz-` porque corre al final: cargados los muebles en la organización, un punto ofrece «Poner un mueble» en lugar de las salidas.
  * Rango de alto de castillo reservado: 44.0 (no crea muros ni castillos).
@@ -321,4 +323,5 @@ test.describe('Cuantificador · muebles de instalación', () => {
   });
 
   recorridoDeLineasPrincipales();
+  desagueDelMiniSplit();
 });

@@ -378,6 +378,35 @@ describe('InstalacionesHidrosanitariasDeLaZona', () => {
   });
 });
 
+describe('El desagüe del mini split (PVC HD)', () => {
+  const DE_TRES_CUARTOS = {
+    ...CAL_RECORRIDO, clave: 'REC-SAN', servicio: 'sanitaria', parametros: { diametro: '3/4', subida_m: 0 }, material: { clave: 'pvc_hd', nombre: 'PVC HD' }, insumos: [],
+    conceptos: [{ ...CAL_RECORRIDO.conceptos[0], elemento_clave: 'REC-SAN', concepto: NUEVO('EJ-878', '3/4') }],
+    advertencias: ['El catálogo no trae tubo de PVC HD de 3/4″: falta darlo de alta.'],
+  };
+
+  it('la ficha de un concepto sin insumo dice que falta en vez de dejar la lista vacía', async () => {
+    m.calcular.mockResolvedValue(DE_TRES_CUARTOS);
+    render(<TarjetaInstalacionHidrosanitaria clave="REC-SAN" rol="costos" />);
+    expect(await screen.findByTestId('instalacion-sin-insumo')).toHaveTextContent('el catálogo no lo trae y hay que darlo de alta');
+    expect(screen.getByText('El catálogo no trae tubo de PVC HD de 3/4″: falta darlo de alta.')).toBeInTheDocument();
+    expect(document.querySelector('[data-insumo]')).toBeNull();
+  });
+
+  it('el botón propone sin citar un rango de claves y el diámetro del formulario sigue al que cambió el servidor', () => {
+    m.calculo.current = CALCULO_ZONA();
+    m.lista.current = [FILA('s1', 'SAL-HID', { aparato: 'wc' }), FILA('r1', 'REC-HID', { diametro: '1/2', salidas_conectadas: ['s1'] })];
+    const props = { zona: ZONA, puedeEditar: true, puedeProponer: true, espacios: ESPACIOS, onCambio: vi.fn(), onError: vi.fn() };
+    const { rerender } = render(<InstalacionesHidrosanitariasDeLaZona {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Instalación hidrosanitaria de Cimentación' }));
+    expect(screen.getByRole('button', { name: 'Proponer los conceptos de tubería' }).textContent).toBe('Proponer los conceptos nuevos de tubería');
+    expect(screen.getByLabelText('Diámetro de Recorrido hidráulico 2')).toHaveValue('1/2');
+    m.lista.current = [FILA('s1', 'SAL-HID', { aparato: 'wc' }), FILA('r1', 'REC-HID', { diametro: '3/4', salidas_conectadas: ['s1'] })];
+    rerender(<InstalacionesHidrosanitariasDeLaZona {...props} />);
+    expect(screen.getByLabelText('Diámetro de Recorrido hidráulico 2')).toHaveValue('3/4');
+  });
+});
+
 const ZONAS = {
   plano_id: 'p1', escala_definida: true, puntos_de_nivel: [],
   zonas: [{ id: 'z1', nombre: 'Planta baja', altura_libre_m: '3.000', espesor_m: '0.120' }, { id: 'z2', nombre: 'Planta alta', altura_libre_m: '3.000', espesor_m: '0.120' }],

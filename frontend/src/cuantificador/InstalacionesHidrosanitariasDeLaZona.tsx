@@ -5,13 +5,13 @@
  * - La **salida** es un punto del plano por aparato: toma del catálogo vigente su salida (IHD-01xxx / ISN-01xxx), su ranura en muro y su mueble, cada uno en la **partida** del árbol de
  *   su espacio (la etapa y el nivel los pone la partida). Su cálculo no depende de la escala.
  * - El **recorrido** es una línea del plano con diámetro; su largo sale de la línea y de la escala (medición derivada). **Solo cuenta el exceso** sobre el tubo que ya trae cada salida
- *   conectada: la tarjeta muestra la resta. Se paga con un concepto nuevo propuesto por ml (EJ-870…876); hasta que Control de obra lo autorice no se escribe en ninguna partida.
+ *   conectada: la tarjeta muestra la resta. Se paga con un concepto nuevo propuesto por ml (EJ-870…878); hasta que Control de obra lo autorice no se escribe en ninguna partida.
  * - Una salida se conecta a un solo recorrido. Un punto o una línea mide una sola instalación. Solo Control de obra edita. Se agregan desde el detalle de un punto o una línea del plano.
  *
  * No calcula nada: pinta lo que responde el servidor.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import {
@@ -123,7 +123,7 @@ function CuerpoDeLasInstalaciones({ zona, puedeEditar, puedeProponer = false, es
           </p>
           {c.totales.conceptos.some((k) => k.concepto.provisional && (k.propuesta === null || k.propuesta === undefined)) && puedeProponer && (
             <button type="button" className="btn btn--sm" aria-label="Proponer los conceptos de tubería" disabled={proponer.isPending} onClick={() => void proponerConceptos()}>
-              Proponer los conceptos nuevos de tubería (EJ-870…876)
+              Proponer los conceptos nuevos de tubería
             </button>
           )}
         </>
@@ -190,6 +190,8 @@ function FilaDeLaInstalacion({
   const [ranura, setRanura] = useState(fila?.con_ranura ?? true);
   const [mueble, setMueble] = useState(fila?.con_mueble ?? false);
   const [diametro, setDiametro] = useState(fila?.diametro ?? '');
+  // El servidor cambia el diámetro de un recorrido automático cuando su salida cambia de tubo: el formulario lo sigue.
+  useEffect(() => setDiametro(fila?.diametro ?? ''), [fila?.diametro]);
   const [agua, setAgua] = useState(fila?.servicio_de_agua ?? '');
   const [subida, setSubida] = useState(String(fila?.subida_m ?? 0));
   const [conectadas, setConectadas] = useState<readonly string[]>(fila?.salidas_conectadas ?? []);

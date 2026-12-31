@@ -217,7 +217,7 @@ async def test_los_conceptos_nuevos_se_proponen_con_clave_provisional_y_el_ciclo
     plano, z = await _zona(control, escenario)
     base = f"{API}/biblioteca-de-elementos/instalacion-hidrosanitaria"
     ficha = (await control.get(f"{base}/REC-SAN")).json()
-    assert ficha["forma"] == "recorrido" and [c["clave"] for c in ficha["conceptos_nuevos"]] == ["EJ-873", "EJ-874", "EJ-875", "EJ-876"] and ficha["pendientes"]
+    assert ficha["forma"] == "recorrido" and [c["clave"] for c in ficha["conceptos_nuevos"]] == [f"EJ-87{n}" for n in range(3, 9)] and ficha["pendientes"]
     sal = (await control.get(f"{base}/SAL-SAN")).json()
     assert sal["forma"] == "salida" and {a["clave"] for a in sal["aparatos"]} >= {"wc", "lavamanos", "regadera"}
     assert (await control.get(f"{base}/OTRA")).status_code == 404
@@ -228,10 +228,10 @@ async def test_los_conceptos_nuevos_se_proponen_con_clave_provisional_y_el_ciclo
     primera = await costos.post(f"{_url(z['id'])}/proponer-conceptos")
     assert primera.status_code == 201 and len(primera.json()["creadas"]) == 1, primera.text  # solo el diámetro usado
     todos = await costos.post(f"{base}/REC-SAN/propuestas/concepto")
-    assert todos.status_code == 201 and len(todos.json()["creadas"]) == 3 and todos.json()["omitidas"] == ["EJ-875"]
+    assert todos.status_code == 201 and len(todos.json()["creadas"]) == 5 and todos.json()["omitidas"] == ["EJ-875"]
     assert (await costos.post(f"{base}/REC-SAN/propuestas/concepto")).json()["creadas"] == []
     props = (await costos.get(f"{base}/REC-SAN/propuestas")).json()
-    assert {(p["concepto_clave"], p["clase"], p["estado"], p["elemento_clave"]) for p in props} == {(f"EJ-87{n}", "concepto_nuevo", "pendiente", "REC-SAN") for n in (3, 4, 5, 6)}
+    assert {(p["concepto_clave"], p["clase"], p["estado"], p["elemento_clave"]) for p in props} == {(f"EJ-87{n}", "concepto_nuevo", "pendiente", "REC-SAN") for n in range(3, 9)}
     assert all(p["cambios"] == [] and p["concepto_clave"].startswith("EJ-87") for p in props)
     [rec] = (await _calculo(control, z["id"]))["instalaciones"]
     assert rec["calculo"]["conceptos"][0]["propuesta"]["estado"] == "pendiente"

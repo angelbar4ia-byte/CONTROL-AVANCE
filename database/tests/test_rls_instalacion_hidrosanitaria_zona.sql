@@ -182,11 +182,17 @@ exception when check_violation then
 end $$;
 do $$
 begin
-  insert into instalacion_hidrosanitaria_zona (org_id, zona_id, elemento_clave, trazo_id, diametro) values ('11111111-1111-1111-1111-111111111111', 'a9000000-0000-0000-0000-000000000001', 'REC-SAN', 'a8000000-0000-0000-0000-000000000008', '1/2');
-  raise exception 'FALLA [un diámetro hidráulico en la sanitaria]';
+  insert into instalacion_hidrosanitaria_zona (org_id, zona_id, elemento_clave, trazo_id, diametro) values ('11111111-1111-1111-1111-111111111111', 'a9000000-0000-0000-0000-000000000001', 'REC-SAN', 'a8000000-0000-0000-0000-000000000008', '1');
+  raise exception 'FALLA [1 pulgada en la sanitaria]';
 exception when check_violation then
-  raise notice 'OK  [la sanitaria va de 2 a 6 pulgadas]';
+  raise notice 'OK  [la sanitaria va en 1/2 y 3/4 (PVC HD) y de 2 a 6 pulgadas]';
 end $$;
+-- 0242: el condensado del mini split va en PVC HD de 1/2"; la de 3/4" queda disponible.
+insert into instalacion_hidrosanitaria_zona (id, org_id, zona_id, elemento_clave, trazo_id, diametro) values
+  ('af000000-0000-0000-0000-000000000008', '11111111-1111-1111-1111-111111111111', 'a9000000-0000-0000-0000-000000000001', 'REC-SAN', 'a8000000-0000-0000-0000-000000000008', '1/2');
+update instalacion_hidrosanitaria_zona set diametro = '3/4' where id = 'af000000-0000-0000-0000-000000000008';
+select pg_temp.esperar('La sanitaria admite 1/2 y 3/4 de PVC HD', count(*), 1) from instalacion_hidrosanitaria_zona where id = 'af000000-0000-0000-0000-000000000008' and diametro = '3/4';
+delete from instalacion_hidrosanitaria_zona where id = 'af000000-0000-0000-0000-000000000008';
 do $$
 begin
   insert into instalacion_hidrosanitaria_zona (org_id, zona_id, elemento_clave, trazo_id, diametro, servicio_de_agua) values ('11111111-1111-1111-1111-111111111111', 'a9000000-0000-0000-0000-000000000001', 'REC-SAN', 'a8000000-0000-0000-0000-000000000008', '4', 'fria');
