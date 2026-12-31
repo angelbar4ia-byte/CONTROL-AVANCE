@@ -6668,6 +6668,158 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/laminas": {
+      "get": {
+        "tags": [
+          "láminas constructivas"
+        ],
+        "summary": "Lo que dicen las láminas constructivas de una hoja",
+        "operationId": "ver_laminas_api_v1_planos__plano_id__laminas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaminasRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/ejes": {
+      "put": {
+        "tags": [
+          "láminas constructivas"
+        ],
+        "summary": "Guardar los ejes de una hoja (sin ninguno, volver a proponerlos)",
+        "operationId": "guardar_ejes_api_v1_planos__plano_id__ejes_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EjesPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "La hoja no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un rótulo repetido o que no cabe."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/norte": {
+      "put": {
+        "tags": [
+          "láminas constructivas"
+        ],
+        "summary": "Decir hacia dónde queda el norte de una hoja",
+        "operationId": "fijar_norte_api_v1_planos__plano_id__norte_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NortePeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "La hoja no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ensambles": {
       "get": {
         "tags": [
@@ -49299,6 +49451,134 @@
         ],
         "title": "CadenaDeLaSemilla"
       },
+      "CadenaDelCorte": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "z_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z M"
+          },
+          "posicion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posicion"
+          },
+          "ancho_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancho M"
+          },
+          "alto_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave"
+        ],
+        "title": "CadenaDelCorte"
+      },
+      "CajetinDeLamina": {
+        "properties": {
+          "organizacion": {
+            "type": "string",
+            "title": "Organizacion"
+          },
+          "proyecto": {
+            "type": "string",
+            "title": "Proyecto"
+          },
+          "obra": {
+            "type": "string",
+            "title": "Obra"
+          },
+          "prototipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prototipo"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel",
+            "description": "El nivel de la hoja y su piso terminado («Planta baja · N.P.T. ±0.00»)."
+          },
+          "hoja_numero": {
+            "type": "integer",
+            "title": "Hoja Numero",
+            "description": "El lugar de la hoja entre las de la obra: el número de sus láminas (ALB-01)."
+          },
+          "hojas_total": {
+            "type": "integer",
+            "title": "Hojas Total"
+          },
+          "generado_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generado Por"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organizacion",
+          "proyecto",
+          "obra",
+          "hoja_numero",
+          "hojas_total"
+        ],
+        "title": "CajetinDeLamina"
+      },
       "CalculoDeConversionRespuesta": {
         "properties": {
           "valor": {
@@ -55764,6 +56044,45 @@
           "piezas"
         ],
         "title": "CastilloDeLaRedEnElMuroRespuesta"
+      },
+      "CastilloEnPlanta": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "ancho": {
+            "type": "number",
+            "title": "Ancho",
+            "description": "En unidades del plano, a lo largo del muro."
+          },
+          "alto": {
+            "type": "number",
+            "title": "Alto"
+          },
+          "angulo": {
+            "type": "number",
+            "title": "Angulo",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "x",
+          "y",
+          "ancho",
+          "alto"
+        ],
+        "title": "CastilloEnPlanta"
       },
       "CastilloMoverPeticion": {
         "properties": {
@@ -65181,6 +65500,83 @@
         ],
         "title": "CorteDelBaston"
       },
+      "CorteDelMuro": {
+        "properties": {
+          "muro": {
+            "type": "string",
+            "title": "Muro"
+          },
+          "artefacto": {
+            "type": "string",
+            "title": "Artefacto"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "altura_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Altura M"
+          },
+          "grosor_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Grosor M"
+          },
+          "losa_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Losa M"
+          },
+          "cadenas": {
+            "items": {
+              "$ref": "#/components/schemas/CadenaDelCorte"
+            },
+            "type": "array",
+            "title": "Cadenas"
+          },
+          "capas_a": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Capas A"
+          },
+          "capas_b": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Capas B"
+          }
+        },
+        "type": "object",
+        "required": [
+          "muro",
+          "artefacto",
+          "altura_m",
+          "grosor_m",
+          "cadenas",
+          "capas_a",
+          "capas_b"
+        ],
+        "title": "CorteDelMuro"
+      },
       "CostoAnualPeticion": {
         "properties": {
           "costo_directo_anual": {
@@ -67732,6 +68128,56 @@
           "nombre"
         ],
         "title": "CuadrillaRespuesta"
+      },
+      "CuartoDeLamina": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "area_m2": {
+            "type": "number",
+            "title": "Area M2"
+          },
+          "ancho_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancho M"
+          },
+          "largo_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largo M"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "area_m2",
+          "x",
+          "y"
+        ],
+        "title": "CuartoDeLamina"
       },
       "CuentaQueSeQuito": {
         "properties": {
@@ -73127,6 +73573,102 @@
         "title": "EfectoRespuesta",
         "description": "Qué cambió en la obra al autorizar."
       },
+      "EjeAGuardar": {
+        "properties": {
+          "sentido": {
+            "type": "string",
+            "enum": [
+              "x",
+              "y"
+            ],
+            "title": "Sentido"
+          },
+          "rotulo": {
+            "type": "string",
+            "maxLength": 4,
+            "minLength": 1,
+            "title": "Rotulo"
+          },
+          "posicion": {
+            "type": "number",
+            "exclusiveMaximum": 1000000000.0,
+            "exclusiveMinimum": -1000000000.0,
+            "title": "Posicion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sentido",
+          "rotulo",
+          "posicion"
+        ],
+        "title": "EjeAGuardar"
+      },
+      "EjeDeLamina": {
+        "properties": {
+          "sentido": {
+            "type": "string",
+            "enum": [
+              "x",
+              "y"
+            ],
+            "title": "Sentido",
+            "description": "`x`: la línea x = posicion del plano; `y`: la línea y = posicion."
+          },
+          "rotulo": {
+            "type": "string",
+            "title": "Rotulo"
+          },
+          "posicion": {
+            "type": "number",
+            "title": "Posicion",
+            "description": "En unidades del plano."
+          },
+          "vertical": {
+            "type": "boolean",
+            "title": "Vertical",
+            "description": "Se ve vertical con la hoja como está girada (lleva letra)."
+          },
+          "distancia_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancia M",
+            "description": "Lo que hay desde el eje anterior que se ve igual; vacío en el primero."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sentido",
+          "rotulo",
+          "posicion",
+          "vertical"
+        ],
+        "title": "EjeDeLamina"
+      },
+      "EjesPeticion": {
+        "properties": {
+          "ejes": {
+            "items": {
+              "$ref": "#/components/schemas/EjeAGuardar"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Ejes",
+            "description": "Todos los ejes de la hoja. Sin ninguno, vuelven a ser los propuestos."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ejes"
+        ],
+        "title": "EjesPeticion"
+      },
       "ElegirPartidaDeCapaPeticion": {
         "properties": {
           "concepto_id": {
@@ -74423,6 +74965,87 @@
           "conceptos"
         ],
         "title": "ElementoDeLaSemilla"
+      },
+      "ElementoDeLaTabla": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "ancho_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancho M"
+          },
+          "alto_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto M"
+          },
+          "seccion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seccion"
+          },
+          "armado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Armado"
+          },
+          "varillas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Varillas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave"
+        ],
+        "title": "ElementoDeLaTabla"
       },
       "ElementoDeLaZona": {
         "properties": {
@@ -88183,6 +88806,151 @@
         ],
         "title": "LadoDelTramo"
       },
+      "LaminasRespuesta": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "title": "Version Plano"
+          },
+          "cajetin": {
+            "$ref": "#/components/schemas/CajetinDeLamina"
+          },
+          "norte_grados": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Norte Grados",
+            "description": "Grados en el sentido del reloj desde «arriba» del plano sin girar; vacío: sin capturar."
+          },
+          "motivo_sin_laminas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Sin Laminas",
+            "description": "Por qué esta hoja no tiene láminas (no está calibrada). Con motivo, lo demás viene vacío."
+          },
+          "m_por_unidad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M Por Unidad"
+          },
+          "ejes": {
+            "items": {
+              "$ref": "#/components/schemas/EjeDeLamina"
+            },
+            "type": "array",
+            "title": "Ejes"
+          },
+          "ejes_propuestos": {
+            "type": "boolean",
+            "title": "Ejes Propuestos",
+            "default": true
+          },
+          "muros_en_diagonal": {
+            "type": "integer",
+            "title": "Muros En Diagonal",
+            "default": 0
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "sin_capturar": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sin Capturar"
+          },
+          "muros": {
+            "items": {
+              "$ref": "#/components/schemas/MuroDeLaTabla"
+            },
+            "type": "array",
+            "title": "Muros"
+          },
+          "trazos_de_muro": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Trazos De Muro",
+            "description": "Todos los muros de la hoja, con y sin artefacto: los que se dibujan."
+          },
+          "piezas": {
+            "items": {
+              "$ref": "#/components/schemas/PiezaDeLaTabla"
+            },
+            "type": "array",
+            "title": "Piezas",
+            "description": "Castillos y cadenas."
+          },
+          "castillos": {
+            "items": {
+              "$ref": "#/components/schemas/CastilloEnPlanta"
+            },
+            "type": "array",
+            "title": "Castillos"
+          },
+          "vanos": {
+            "items": {
+              "$ref": "#/components/schemas/VanoDeLaTabla"
+            },
+            "type": "array",
+            "title": "Vanos"
+          },
+          "cuartos": {
+            "items": {
+              "$ref": "#/components/schemas/CuartoDeLamina"
+            },
+            "type": "array",
+            "title": "Cuartos"
+          },
+          "corte": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorteDelMuro"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "version_plano",
+          "cajetin"
+        ],
+        "title": "LaminasRespuesta"
+      },
       "LigarSolicitudPeticion": {
         "properties": {
           "concepto_id": {
@@ -92713,6 +93481,81 @@
         ],
         "title": "MuroDeConcretoDeLaZonaPeticion"
       },
+      "MuroDeLaTabla": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "artefacto": {
+            "type": "string",
+            "title": "Artefacto"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material"
+          },
+          "grosor_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grosor M"
+          },
+          "altura_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura M"
+          },
+          "m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M2",
+            "description": "Neto de vanos, como en el rastro del Cuantificador. Vacío si no se puede medir."
+          },
+          "trazo_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Trazo Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "artefacto",
+          "trazo_ids"
+        ],
+        "title": "MuroDeLaTabla"
+      },
       "MuroDelRastro": {
         "properties": {
           "trazo_id": {
@@ -94988,6 +95831,30 @@
           "nodo_ids"
         ],
         "title": "NodosDelEspacioPeticion"
+      },
+      "NortePeticion": {
+        "properties": {
+          "norte_grados": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 360.0,
+                "minimum": -360.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Norte Grados",
+            "description": "Vacío: sin capturar."
+          }
+        },
+        "type": "object",
+        "title": "NortePeticion"
       },
       "NotaPlanoDetalleRespuesta": {
         "properties": {
@@ -99895,6 +100762,93 @@
           "dy_m"
         ],
         "title": "PiezaDeJuego"
+      },
+      "PiezaDeLaTabla": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "clase": {
+            "type": "string",
+            "enum": [
+              "castillo",
+              "cadena"
+            ],
+            "title": "Clase"
+          },
+          "elemento": {
+            "$ref": "#/components/schemas/ElementoDeLaTabla"
+          },
+          "donde": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Donde"
+          },
+          "piezas": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piezas"
+          },
+          "metros": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metros"
+          },
+          "z_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Z M"
+          },
+          "posicion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posicion"
+          },
+          "estimado": {
+            "type": "boolean",
+            "title": "Estimado",
+            "description": "Lo estima el artefacto del muro: no está colocado en el plano."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "clase",
+          "elemento",
+          "donde",
+          "estimado"
+        ],
+        "title": "PiezaDeLaTabla"
       },
       "PiezaDeTabique": {
         "properties": {
@@ -118738,6 +119692,61 @@
         },
         "type": "object",
         "title": "VanoConceptoPeticion"
+      },
+      "VanoDeLaTabla": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "que_es": {
+            "type": "string",
+            "title": "Que Es"
+          },
+          "ancho_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Ancho M"
+          },
+          "alto_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Alto M"
+          },
+          "antepecho_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Antepecho M"
+          },
+          "piezas": {
+            "type": "integer",
+            "title": "Piezas"
+          },
+          "vano_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Vano Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "tipo",
+          "que_es",
+          "ancho_m",
+          "alto_m",
+          "antepecho_m",
+          "piezas",
+          "vano_ids"
+        ],
+        "title": "VanoDeLaTabla"
       },
       "VanoDelTramo": {
         "properties": {

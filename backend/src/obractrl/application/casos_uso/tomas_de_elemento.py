@@ -433,6 +433,14 @@ class SincronizarTomas:
         (`POST /obras/{id}/tomas/sincronizar`)."""
         if self._parametrico is None or self._trazos is None or not filas:
             return []
+        grupos = await self.instancias_de_plantillas(obra_id, filas, omisiones)
+        return await self._aportes_de_instancias(obra_id, grupos, omisiones)
+
+    async def instancias_de_plantillas(self, obra_id: UUID, filas: list[dict[str, Any]], omisiones: list[Omision] | None = None) -> list[dict[str, Any]]:
+        """Las cadenas y los castillos estimados que trae la plantilla de cada muro de ``filas`` (lo de `muros_con_plantilla`), con sus piezas o sus metros: lo
+        que se paga (`_tomas_de_plantillas`) y lo que listan las láminas constructivas. Solo lee."""
+        if self._parametrico is None or self._trazos is None or not filas:
+            return []
         await lecturas_recordadas.leer_de_una_vez(self._trazos, "leer_muros_de_una_vez", [f["trazo_id"] for f in filas])
         await lecturas_recordadas.leer_de_una_vez(self._red, "leer_tramos_de_una_vez", [f["trazo_id"] for f in filas if f.get("es_tramo")])
         catalogo = {str(e["clave"]): e for e in await self._elementos.listar_todos()}
@@ -496,10 +504,11 @@ class SincronizarTomas:
                         "nivel_id": f.get("nivel_id"), "etapa_id": f.get("etapa_id"), "ubicacion": f.get("ubicacion"),
                         "espacio_id": f.get("espacio_id"), "espacio_comparte_id": f.get("espacio_comparte_id"),
                         "espacio_reparto_pct": f.get("espacio_reparto_pct"), "trazo_id": f["trazo_id"], "plantilla_id": f.get("plantilla_id"),
+                        "z_m": i.z_m, "posicion": i.posicion,
                         **({"alto_m": i.alto_m, "piezas": i.piezas_exactas} if i.clase == "castillo" else {"alto_m": None, "piezas": 1, "metros": i.metros}),
                     }
                 )
-        return await self._aportes_de_instancias(obra_id, grupos, omisiones)
+        return grupos
 
     async def _tomas_de_vanos(self, obra_id: UUID, solo: UUID | None = None) -> list[Aporte]:
         """Lo que toman los conceptos por pieza de las puertas y ventanas colocadas sobre los tramos de la red (fase 2.3): cada vano aporta sus piezas, en pza, al concepto de su tipo

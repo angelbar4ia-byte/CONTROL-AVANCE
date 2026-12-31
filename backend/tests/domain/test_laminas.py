@@ -1,0 +1,106 @@
+"""Lo que dice cada lámina: cómo se agrupa lo medido en sus tablas y cómo se dice lo que falta."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from obractrl.domain.cuantificacion.laminas import (
+    ElementoDeLamina,
+    MuroDeLamina,
+    PiezaDeLamina,
+    VanoDeLamina,
+    avisos_de_la_hoja,
+    elemento_de_lamina,
+    filas_de_muros,
+    filas_de_piezas,
+    filas_de_vanos,
+    lados_del_rectangulo,
+    nivel_como_se_dice,
+    sin_capturar,
+)
+
+
+def muro(trazo: str, orden: int, artefacto: str = "a", altura: str | None = "2.7", m2: str | None = "10") -> MuroDeLamina:
+    return MuroDeLamina(
+        trazo_id=trazo, orden=orden, artefacto_id=artefacto, artefacto=f"Muro {artefacto}", material="tabique", grosor_m=Decimal("0.15"),
+        altura_m=Decimal(altura) if altura else None, m2=Decimal(m2) if m2 else None,
+    )
+
+
+def test_un_renglon_por_artefacto_y_altura_en_el_orden_en_que_se_trazaron() -> None:
+    filas = filas_de_muros([muro("3", 3, "b"), muro("1", 1), muro("2", 2, altura="1.1"), muro("4", 4, m2="2.5")])
+    assert [(f.clave, f.artefacto, f.altura_m, f.m2, f.trazo_ids) for f in filas] == [
+        ("M-1", "Muro a", Decimal("2.7"), Decimal("12.500000"), ("1", "4")),
+        ("M-2", "Muro a", Decimal("1.1"), Decimal("10.000000"), ("2",)),
+        ("M-3", "Muro b", Decimal("2.7"), Decimal("10.000000"), ("3",)),
+    ]
+
+
+def test_un_renglon_con_un_muro_sin_medida_no_dice_cantidad() -> None:
+    (fila,) = filas_de_muros([muro("1", 1), muro("2", 2, m2=None)])
+    assert fila.m2 is None
+
+
+def test_castillos_por_clave_y_cadenas_por_altura_lo_estimado_aparte() -> None:
+    k1 = ElementoDeLamina(clave="K-1", seccion="15 × 15 cm")
+    filas = filas_de_piezas(
+        [
+            PiezaDeLamina("CE-1", "cadena", "M-1", metros=Decimal("3"), z_m=Decimal("2.3")),
+            PiezaDeLamina("K-1", "castillo", "A-1", piezas=Decimal(1)),
+            PiezaDeLamina("K-1", "castillo", "A-1", piezas=Decimal(1)),
+            PiezaDeLamina("K-1", "castillo", "M-2", piezas=Decimal("2.4"), estimado=True),
+            PiezaDeLamina("CE-1", "cadena", "M-2", metros=Decimal("1.5"), z_m=Decimal("2.3")),
+            PiezaDeLamina("CE-1", "cadena", "M-1", metros=Decimal("4"), z_m=Decimal("0")),
+        ],
+        {"K-1": k1},
+    )
+    assert [(f.clave, f.estimado, f.z_m, f.piezas, f.metros, f.donde) for f in filas] == [
+        ("K-1", False, None, Decimal(2), None, ("A-1",)),
+        ("K-1", True, None, Decimal("2.4"), None, ("M-2",)),
+        ("CE-1", False, Decimal(0), None, Decimal("4.000000"), ("M-1",)),
+        ("CE-1", False, Decimal("2.3"), None, Decimal("4.500000"), ("M-1", "M-2")),
+    ]
+    assert filas[0].elemento is k1 and filas[2].elemento.seccion is None
+
+
+def test_la_seccion_y_el_armado_salen_del_elemento_y_con_armex_no_se_inventan_varillas() -> None:
+    k = elemento_de_lamina("K-1", "Castillo", "castillo", {"largo": 0.2, "ancho": 0.15, "n_var": 4, "no_var": 3, "no_est": 2, "sep": 0.2})
+    assert (k.seccion, k.armado, k.varillas, k.ancho_m, k.alto_m) == ("15 × 20 cm", "4 varillas del 3, estribos del 2 a cada 20 cm", 4, Decimal("0.15"), Decimal("0.2"))
+    c = elemento_de_lamina("CE-1", "Cadena", "lineal", {"ancho": 0.15, "alto": 0.2}, armex="Armex 10 × 15")
+    assert (c.seccion, c.armado, c.varillas) == ("15 × 20 cm", "Armex 10 × 15", None)
+    assert elemento_de_lamina("X", None, "castillo", None).seccion is None
+
+
+def vano(id_: str, clave: str, tipo: str, ancho: str, piezas: int = 1) -> VanoDeLamina:
+    return VanoDeLamina(id=id_, clave=clave, tipo=tipo, ancho_m=Decimal(ancho), alto_m=Decimal("2.1"), antepecho_m=Decimal(0), piezas=piezas)
+
+
+def test_vanos_por_clave_y_medidas_puertas_primero() -> None:
+    filas = filas_de_vanos([vano("1", "V-1", "ventana", "1.5"), vano("2", "P-2", "puerta", "0.8", 2), vano("3", "V-1", "ventana", "1.5"), vano("4", "V-1", "ventana", "1.2")])
+    assert [(f.clave, f.que_es, f.ancho_m, f.piezas, f.vano_ids) for f in filas] == [
+        ("P-2", "Puerta", Decimal("0.8"), 2, ("2",)),
+        ("V-1", "Ventana", Decimal("1.2"), 1, ("4",)),
+        ("V-1", "Ventana", Decimal("1.5"), 2, ("1", "3")),
+    ]
+
+
+def test_las_medidas_de_un_cuarto_solo_si_es_rectangulo() -> None:
+    # Con un punto a media pared (llega otro muro) sigue siendo rectángulo.
+    assert lados_del_rectangulo([[0, 0], [2, 0], [3.25, 0], [3.25, 3.45], [0, 3.45], [0, 0]]) == (3.25, 3.45)
+    assert lados_del_rectangulo([[0, 0], [4, 0], [4, 2], [2, 2], [2, 3], [0, 3]]) is None
+    assert lados_del_rectangulo([[0, 0], [4, 0], [5, 3], [0, 3]]) is None
+
+
+def test_los_textos() -> None:
+    assert nivel_como_se_dice("Planta baja", Decimal(0)) == "Planta baja · N.P.T. ±0.00"
+    assert nivel_como_se_dice("Planta alta", Decimal("3.25")) == "Planta alta · N.P.T. +3.25"
+    assert nivel_como_se_dice("Azotea", None) == "Azotea" and nivel_como_se_dice(None, Decimal(0)) is None
+    assert avisos_de_la_hoja(cuartos_por_confirmar=0, artefactos_sin_validar=0, trazos_por_revisar=0, muros_en_diagonal=0) == []
+    assert avisos_de_la_hoja(cuartos_por_confirmar=2, artefactos_sin_validar=1, trazos_por_revisar=1, muros_en_diagonal=2) == [
+        "2 cuartos sin confirmar: van sin nombre.", "1 artefacto sin validar.", "1 trazo por revisar contra la versión nueva de la hoja.",
+        "2 muros en diagonal: sin eje.",
+    ]
+    assert sin_capturar(
+        muros_sin_artefacto=2, muros_sin_altura=0, castillos_sin_altura=1, prototipo=False, nivel=True, cota=False, norte=False, cuartos=False,
+        secciones_sin_datos=["K-9"],
+    ) == ["artefacto de 2 muros", "altura de 1 castillo", "sección de K-9", "cuartos", "prototipo", "cota del piso terminado", "norte"]

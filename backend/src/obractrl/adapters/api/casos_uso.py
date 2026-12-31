@@ -129,6 +129,7 @@ from obractrl.adapters.repos.insumos_de_elemento_sql import (
     RepositorioInsumosDeElementoSQL,
 )
 from obractrl.adapters.repos.insumos_sql import RepositorioInsumosSQL
+from obractrl.adapters.repos.laminas_sql import RepositorioLaminasSQL
 from obractrl.adapters.repos.mano_de_obra_opus_sql import RepositorioManoDeObraOpusSQL
 from obractrl.adapters.repos.materiales_sql import RepositorioMaterialesSQL
 from obractrl.adapters.repos.matriz_de_losa_sql import RepositorioElementosDeLosaSQL
@@ -514,6 +515,7 @@ from obractrl.application.casos_uso.instalacion_hidrosanitaria_de_zona import (
 from obractrl.application.casos_uso.insumos_de_elemento import (
     GestionarInsumosDeElemento,
 )
+from obractrl.application.casos_uso.laminas import ArmarLaminas
 from obractrl.application.casos_uso.lecturas_de_muebles import (
     OrigenesConMemoria,
     ZonasConMemoria,
@@ -666,6 +668,7 @@ __all__ = [
     "ArbolDeObraDep",
     "ArmarArbolDep",
     "ArmarExpedienteDep",
+    "ArmarLaminasDep",
     "ArmarReporteDeEstimacionDep",
     "AsignarAlcanceDep",
     "AsignarFrenteDeObraDep",
@@ -1984,6 +1987,16 @@ def obtener_gestionar_acabados_de_espacio(sesion: SesionRLS) -> GestionarAcabado
     return GestionarAcabadosDeEspacio(repo=RepositorioAcabadosDeEspacioSQL(sesion), medidor=_medidor_de_acabados(sesion))
 
 
+def obtener_armar_laminas(sesion: SesionRLS, ctx: ContextoActual) -> ArmarLaminas:
+    """Las láminas constructivas: los mismos repos y casos de uso con que el Cuantificador mide, más los ejes y el norte de la hoja."""
+    elementos = RepositorioElementosParametricosSQL(sesion)
+    return ArmarLaminas(
+        planos=RepositorioPlanosSQL(sesion), laminas=RepositorioLaminasSQL(sesion), trazos=RepositorioTrazosSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion, elementos), elementos=elementos, castillos=obtener_gestionar_castillos_de_la_red(sesion, ctx),
+        recintos=obtener_gestionar_recintos(sesion), capas=_medidor_de_capas(sesion), uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
 def obtener_gestionar_recintos(sesion: SesionRLS) -> GestionarRecintos:
     repo = RepositorioRecintosSQL(sesion)
     return GestionarRecintos(
@@ -2495,6 +2508,7 @@ GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_ge
 GestionarNivelesDePisoATechoDep = Annotated[GestionarNivelesDePisoATecho, Depends(obtener_gestionar_niveles_de_piso_a_techo)]
 GestionarCastillosDeLaRedDep = Annotated[GestionarCastillosDeLaRed, Depends(obtener_gestionar_castillos_de_la_red)]
 GestionarRecintosDep = Annotated[GestionarRecintos, Depends(obtener_gestionar_recintos)]
+ArmarLaminasDep = Annotated[ArmarLaminas, Depends(obtener_armar_laminas)]
 GestionarSubzonasDeEspacioDep = Annotated[GestionarSubzonasDeEspacio, Depends(obtener_gestionar_subzonas_de_espacio)]
 GestionarCancelesDeBanoDep = Annotated[GestionarCancelesDeBano, Depends(obtener_gestionar_canceles_de_bano)]
 GestionarDomosDep = Annotated[GestionarDomos, Depends(obtener_gestionar_domos)]
