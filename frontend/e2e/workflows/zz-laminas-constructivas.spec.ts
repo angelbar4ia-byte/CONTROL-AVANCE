@@ -144,6 +144,9 @@ test.describe('Cuantificador · láminas constructivas', () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${casa.obraId}&plano=${casa.planoId}`);
+    // Con los muros y los vanos apagados en «Mostrar», las láminas salen completas igual.
+    await page.getByRole('button', { name: 'Mostrar', exact: true }).click();
+    for (const clase of ['Muros', 'Vanos']) await page.getByRole('button', { name: clase, exact: true }).click();
     await page.getByRole('button', { name: 'Láminas', exact: true }).click();
     const ventana = page.getByRole('dialog', { name: 'Láminas' });
     const previa = ventana.getByLabel(/^Vista previa de ALB-\d+/).first();
@@ -152,6 +155,7 @@ test.describe('Cuantificador · láminas constructivas', () => {
     await expect(ventana.getByRole('option', { name: 'Automática (1:50)' })).toHaveCount(1);
     await capturar(page, '1-ventana');
     await capturar(page, '2-vista', previa);
+    await capturar(page, '3-vanos', ventana.getByLabel(/^Vista previa de VAN-\d+/).first());
 
     // El eje A pasa a llamarse Z: se guarda y deja de ser propuesto.
     await ventana.getByLabel('Rótulo del eje A', { exact: true }).fill('Z');
@@ -174,8 +178,13 @@ test.describe('Cuantificador · láminas constructivas', () => {
       expect(h.ancho).toBeCloseTo(431.8, 1);
       expect(h.alto).toBeCloseTo(279.4, 1);
       expect(h.textos.map((t) => t.texto)).toEqual(expect.arrayContaining(['BORRADOR', 'No construir con esta lámina', '1:50']));
-      expect(h.textos.some((t) => /^ALB-\d{2}$/.test(t.texto))).toBe(true);
+      expect(h.textos.some((t) => /^(ALB|VAN)-\d{2}$/.test(t.texto))).toBe(true);
     }
+    // La de puertas y ventanas: cada clave con su vista de frente, dónde va y su área, con las medidas a la escala.
+    const van = hojas.filter((h) => h.textos.some((t) => /^VAN-\d{2}$/.test(t.texto))).flatMap((h) => h.textos.map((t) => t.texto));
+    expect(van).toEqual(expect.arrayContaining(['PUERTAS, VENTANAS Y CANCELES', 'DÓNDE VA CADA UNO', 'Lista de piezas', '1.50', '1.20', '0.90']));
+    for (const clave of ['PP', 'PR', 'VR', 'VB', 'VR2']) expect(van.filter((t) => t.startsWith(`${clave}-`)).length).toBeGreaterThanOrEqual(3);
+    expect(van.join(' ')).toContain('al exterior');
     // Los globos de los ejes Z (antes A) y el último vertical están a 8.00 m: 160.0 mm en el papel a 1:50.
     const primera = hojas[0]!.textos;
     const arriba = Math.max(...primera.filter((t) => t.texto === 'Z').map((t) => t.y));

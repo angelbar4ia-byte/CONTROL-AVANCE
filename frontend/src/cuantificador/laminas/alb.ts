@@ -1,6 +1,6 @@
 /** La lámina de albañilería (ALB): planta, tablas de muros, castillos, cadenas y vanos, corte del muro, secciones y notas. */
 
-import type { LaminasRespuesta, PiezaDeLaTabla } from '@/api/generado/modelo';
+import type { ArtefactoColocado, LaminasRespuesta, PiezaDeLaTabla } from '@/api/generado/modelo';
 import { fmtEntero, fmtNum } from '@/lib/formato';
 
 import type { DatosDelDibujo } from '../dibujo/datos';
@@ -25,6 +25,8 @@ export interface EntradaDeLamina {
   readonly papel: Papel;
   readonly escala: number | 'auto';
   readonly cantidades: boolean;
+  /** Lo que cada puerta o ventana tiene puesto (caras, marco, boquilla): con eso se dibuja de frente, como en pantalla. */
+  readonly colocados?: readonly ArtefactoColocado[];
 }
 
 export type ResultadoDeLamina =

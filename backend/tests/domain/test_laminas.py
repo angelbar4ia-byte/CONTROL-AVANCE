@@ -11,6 +11,7 @@ from obractrl.domain.cuantificacion.laminas import (
     PiezaDeLamina,
     VanoDeLamina,
     avisos_de_la_hoja,
+    donde_va_el_vano,
     donde_van_los_castillos,
     elemento_de_lamina,
     filas_de_muros,
@@ -151,4 +152,23 @@ def test_un_castillo_con_clave_que_no_cae_siempre_en_un_cruce_lo_dice() -> None:
     filas, sin_clave = donde_van_los_castillos(filas_de_piezas(piezas, {}), dibujados)
     assert sin_clave == "K-2"
     assert {f.clave: f.donde for f in filas} == {"K-1": ("A-1 y los demás con su clave",), "K-2": ("Los marcados sin clave",)}
+
+
+def test_el_vano_dice_entre_que_cuartos_queda_y_su_area() -> None:
+    cocina = ([(0, 0), (3, 0), (3, 3), (0, 3)], "Cocina")
+    patio = ([(3.15, 0), (6, 0), (6, 3), (3.15, 3)], "Patio")
+    # Muro vertical entre los dos; muro de fachada arriba de la cocina; en medio de la nada no se sabe.
+    assert donde_va_el_vano(3.075, 1.5, 90, 0.225, [cocina, patio]) == "Cocina / Patio"
+    assert donde_va_el_vano(1.5, -0.075, 0, 0.225, [cocina, patio]) == "Cocina, al exterior"
+    assert donde_va_el_vano(9, 9, 0, 0.225, [cocina, patio]) == ""
+    assert donde_va_el_vano(3.075, 1.5, 90, 0.225, [cocina, (patio[0], "un cuarto sin confirmar")]) == "Cocina / un cuarto sin confirmar"
+
+    def vano(i: str, como: str | None, donde: str) -> VanoDeLamina:
+        return VanoDeLamina(i, "V-1", "ventana", Decimal("1.5"), Decimal("1.2"), Decimal("0.9"), 2, como_abre=como, donde=donde)
+
+    filas = filas_de_vanos([vano("a", "corrediza", "Recámara 2, al exterior"), vano("b", "corrediza", "Recámara 1, al exterior"), vano("c", "fija", "")])
+    assert [(f.como_abre, f.piezas, f.area_m2, f.donde) for f in filas] == [
+        ("corrediza", 4, Decimal("7.200000"), ("Recámara 1, al exterior", "Recámara 2, al exterior")),
+        ("fija", 2, Decimal("3.600000"), ()),
+    ]
 

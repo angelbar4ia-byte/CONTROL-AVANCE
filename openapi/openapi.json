@@ -119766,6 +119766,33 @@
             },
             "type": "array",
             "title": "Vano Ids"
+          },
+          "como_abre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Como Abre",
+            "description": "corrediza, dos_hojas, fija, proyeccion o una_hoja; vacío: sin capturar."
+          },
+          "donde": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Donde",
+            "description": "Entre qué cuartos queda cada pieza; vacío: sin capturar."
+          },
+          "area_m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Area M2",
+            "description": "Ancho × alto × piezas.",
+            "default": "0"
           }
         },
         "type": "object",

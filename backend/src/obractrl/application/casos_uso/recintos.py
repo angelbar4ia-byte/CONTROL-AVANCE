@@ -214,7 +214,7 @@ class GestionarRecintos:
         for r in deteccion.recintos:
             c = por_firma.get(r.firma)
             if c is None and r.firma in descartadas:
-                descartados.append({"firma": r.firma, "area_pano_m2": r.area_pano_m2, "area_ejes_m2": r.area_ejes_m2, "centroide": r.centroide})
+                descartados.append({"firma": r.firma, "contorno_pano": r.contorno_pano, "area_pano_m2": r.area_pano_m2, "area_ejes_m2": r.area_ejes_m2, "centroide": r.centroide})
                 continue
             nombre, tipo = proponer_nombre(r, notas)
             recintos.append(

@@ -26,6 +26,7 @@ import { EjesYNorte } from './EjesYNorte';
 import { armarJuego, norteComoSeVe, type LaminaArmada, type TipoDeLamina } from './lamina';
 import { ESCALAS, PAPELES, type Papel } from './papel';
 import { documentoSvg } from './svg';
+import { laminaDeVanos } from './van';
 import { fuentesDeLaVista, generarPdf } from './motor';
 
 interface Props {
@@ -35,7 +36,10 @@ interface Props {
   readonly onCerrar: () => void;
 }
 
-const TIPOS: readonly { tipo: TipoDeLamina; nombre: string }[] = [{ tipo: 'ALB', nombre: 'Albañilería (ALB)' }];
+const TIPOS: readonly { tipo: TipoDeLamina; nombre: string }[] = [
+  { tipo: 'ALB', nombre: 'Albañilería (ALB)' },
+  { tipo: 'VAN', nombre: 'Puertas, ventanas y canceles (VAN)' },
+];
 
 const hoy = (): string => new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -90,9 +94,13 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
       id: v.id, trazoId: v.trazo_id, x: v.x, y: v.y, angulo: v.angulo, anchoPlano: v.ancho_plano, grosorPlano: v.grosor_plano ?? undefined, tipo: v.tipo,
       clave: v.clave, piezas: v.piezas, bisagra: v.bisagra, ladoHoja: v.lado_hoja, aperturaGrados: v.apertura_grados, comoAbre: v.como_abre,
     }));
-    const alb = tipos.has('ALB') ? laminaDeAlbanileria({ datos, dibujo, vanos: deEscena, vista, papel, escala, cantidades }) : null;
-    const juego = armarJuego(alb?.laminas ?? [], { datos, papel, fecha: hoy(), norte });
-    return { juego, escala: alb?.escala ?? null, motivo: alb?.motivo ?? null };
+    const entrada = { datos, dibujo, vanos: deEscena, vista, papel, escala, cantidades, colocados: colocados.data };
+    const hechas = [
+      ...(tipos.has('ALB') ? [laminaDeAlbanileria(entrada)] : []),
+      ...(tipos.has('VAN') ? [laminaDeVanos(entrada)] : []),
+    ];
+    const juego = armarJuego(hechas.flatMap((h) => h.laminas), { datos, papel, fecha: hoy(), norte });
+    return { juego, escala: hechas.find((h) => h.escala !== null)?.escala ?? null, motivos: [...new Set(hechas.flatMap((h) => (h.motivo ? [h.motivo] : [])))] };
   }, [listo, datos, features, vanos.data, colocados.data, plantillas.data, tipos, papel, escala, cantidades, vista, norte]);
 
   const descargar = async (juego: readonly LaminaArmada[]) => {
@@ -114,7 +122,8 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
   };
 
   const fallo = laminas.error ?? trazos.error ?? vanos.error ?? colocados.error;
-  const motivo = datos?.motivo_sin_laminas ?? armado?.motivo ?? null;
+  // Sin ninguna lámina que enseñar, el porqué ocupa la vista previa; con alguna, lo que no salió se dice arriba de ella.
+  const motivo = datos?.motivo_sin_laminas ?? (armado && armado.juego.length === 0 && armado.motivos.length ? armado.motivos.join('. ') : null);
 
   return (
     <div className="scrim">
@@ -201,6 +210,7 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
                 <button type="button" className="btn btn--sm" aria-pressed={acercada} onClick={() => setAcercada((a) => !a)}>
                   {acercada ? 'Ver completa' : 'Ver de cerca'}
                 </button>
+                {armado.motivos.map((m) => <p key={m} className="laminas__nota" role="status">{m}.</p>)}
                 {armado.juego.map((l) => (
                   <Previa key={`${l.clave}-${l.numero}`} lamina={l} papel={papel} fuentes={fuentes} acercada={acercada} />
                 ))}

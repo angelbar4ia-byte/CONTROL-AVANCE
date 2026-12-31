@@ -14,6 +14,7 @@ export const ESTILO = [
   '.guion{stroke:#5a6473;stroke-width:1.8;stroke-dasharray:11 7}',
   '.punteada{stroke:#5a6473;stroke-width:1.5;stroke-dasharray:6 5}',
   // Muros: el contorno se dibuja grueso y el relleno blanco encima tapa los cruces; después va el achurado de su material.
+  '.muro-chico{fill:#b9c0ca}',
   '.muro-borde{stroke:#14181f;stroke-width:7;stroke-linejoin:miter}.muro-fondo{fill:#ffffff}',
   '.h-tabique{stroke:#b5674a;stroke-width:1.1}.h-cantera{stroke:#a75f68;stroke-width:1.1}.h-sillar{stroke:#a8862f;stroke-width:1.1}',
   '.h-block{stroke:#5a6473;stroke-width:1.1}.h-concreto{stroke:#5a6473;stroke-width:1;fill:#5a6473}',
@@ -26,6 +27,13 @@ export const ESTILO = [
   '.v-montante{fill:#2468a2}.v-poste{fill:#14181f}.v-riel{fill:#ffffff;stroke:#5a6473;stroke-width:1}',
   '.v-flecha{stroke:#14181f;stroke-width:1.2;fill:none}.v-proy{stroke:#5a6473;stroke-width:1.5;stroke-dasharray:9 6;fill:none}',
   '.v-cantera{fill:#f4e3e5;stroke:#a75f68;stroke-width:1}',
+  // El vano de frente (`../dibujo/lamina`): va en un grupo a doble escala, así que sus grosores son la mitad.
+  '.lam-cantera{fill:#f4e3e5;stroke:#a75f68;stroke-width:.6}.lam-sombra{fill:none}.lam-caida{fill:none}',
+  '.lam-boquilla{fill:#eceef1;stroke:#8f98a5;stroke-width:.5}.lam-canto{fill:#eceef1;stroke:#5a6473;stroke-width:.5}.lam-piso{fill:#eceef1}',
+  '.lam-chambrana{fill:#dcc59d;stroke:#14181f;stroke-width:.7}.lam-hoja{fill:#f9f4e8;stroke:#14181f;stroke-width:.8}',
+  '.lam-aluminio{fill:#ffffff;stroke:#14181f;stroke-width:.7}.lam-vidrio{fill:#e1f0fa;stroke:#2468a2;stroke-width:.5}.lam-brillo{stroke:none}',
+  '.lam-metal{fill:#14181f}.lam-trazo{fill:none;stroke:#14181f;stroke-width:1}.lam-sellado{fill:none;stroke:#2468a2;stroke-width:1.2;stroke-dasharray:4 2}',
+  '.lam-cota{fill:none;stroke:#5a6473;stroke-width:.6}.lam-suelo{fill:none;stroke:#14181f;stroke-width:1.8}',
 ]
   .map((regla) => regla.replace(/(^|\})([^{}]+)\{/g, (_, fin: string, selectores: string) => `${fin}${selectores.split(',').map((s) => `.lamina ${s}`).join(',')}{`))
   .join('');

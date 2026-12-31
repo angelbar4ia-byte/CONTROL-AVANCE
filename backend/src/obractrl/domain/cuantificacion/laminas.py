@@ -17,7 +17,11 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 
+from obractrl.domain.cuantificacion.geometria_plana import punto_en_anillo
+
 __all__ = [
+    "VANO_A_CUARTO_SIN_CONFIRMAR",
+    "VANO_A_HUECO_SIN_ESPACIO",
     "CastilloDeLamina",
     "ElementoDeLamina",
     "FilaDeMuro",
@@ -27,6 +31,7 @@ __all__ = [
     "PiezaDeLamina",
     "VanoDeLamina",
     "avisos_de_la_hoja",
+    "donde_va_el_vano",
     "donde_van_los_castillos",
     "elemento_de_lamina",
     "filas_de_muros",
@@ -248,6 +253,8 @@ class VanoDeLamina:
     antepecho_m: Decimal
     piezas: int
     nombre_del_tipo: str | None = None
+    como_abre: str | None = None
+    donde: str = ""  # los cuartos a cada lado (`donde_va_el_vano`); vacío: no se sabe
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,24 +267,49 @@ class FilaDeVano:
     antepecho_m: Decimal
     piezas: int
     vano_ids: tuple[str, ...]
+    como_abre: str | None = None
+    donde: tuple[str, ...] = ()
+    area_m2: Decimal = Decimal(0)  # ancho × alto × piezas
 
 
 def filas_de_vanos(vanos: Sequence[VanoDeLamina]) -> list[FilaDeVano]:
-    """Un renglón por clave y medidas (dos vanos de la misma clave con otra medida son dos renglones), puertas primero."""
+    """Un renglón por clave, medidas y cómo abre (dos vanos de la misma clave que no se fabrican igual son dos renglones), puertas primero."""
     grupos: dict[tuple[Any, ...], list[VanoDeLamina]] = {}
     for v in vanos:
-        grupos.setdefault((v.tipo, v.clave, v.ancho_m, v.alto_m, v.antepecho_m), []).append(v)
+        grupos.setdefault((v.tipo, v.clave, v.ancho_m, v.alto_m, v.antepecho_m, v.como_abre or ""), []).append(v)
     salida = []
-    for llave in sorted(grupos, key=lambda k: (_ORDEN_DEL_VANO.get(k[0], 9), k[0], k[1], k[2], k[3], k[4])):
+    for llave in sorted(grupos, key=lambda k: (_ORDEN_DEL_VANO.get(k[0], 9), k[0], k[1], k[2], k[3], k[4], k[5])):
         grupo = grupos[llave]
         v = grupo[0]
+        piezas = sum(x.piezas for x in grupo)
         salida.append(
             FilaDeVano(
                 clave=v.clave, tipo=v.tipo, que_es=NOMBRE_DEL_VANO.get(v.tipo) or v.nombre_del_tipo or v.tipo.replace("_", " ").capitalize(),
-                ancho_m=v.ancho_m, alto_m=v.alto_m, antepecho_m=v.antepecho_m, piezas=sum(x.piezas for x in grupo), vano_ids=tuple(x.id for x in grupo),
+                ancho_m=v.ancho_m, alto_m=v.alto_m, antepecho_m=v.antepecho_m, piezas=piezas, vano_ids=tuple(x.id for x in grupo),
+                como_abre=v.como_abre, donde=tuple(sorted({x.donde for x in grupo if x.donde}, key=_en_orden)), area_m2=(v.ancho_m * v.alto_m * piezas).quantize(_SEIS),
             )
         )
     return salida
+
+
+VANO_A_CUARTO_SIN_CONFIRMAR = "un cuarto sin confirmar"
+VANO_A_HUECO_SIN_ESPACIO = "un hueco sin espacio"
+
+
+def donde_va_el_vano(x: float, y: float, angulo: float, distancia: float, cuartos: Sequence[tuple[Sequence[Sequence[float]], str]]) -> str:
+    """Entre qué cuartos queda: el punto a ``distancia`` a cada lado del muro, contra los contornos ``(contorno a paño, cómo se llama)``. El lado que
+    no cae en ninguno da al exterior. Sin ningún contorno, o con los dos lados fuera, no se sabe y no se dice nada."""
+    r = math.radians(angulo)
+    lados = []
+    for s in (1, -1):
+        px, py = x - s * math.sin(r) * distancia, y + s * math.cos(r) * distancia
+        lados.append(next((nombre for contorno, nombre in cuartos if punto_en_anillo(px, py, contorno)), None))
+    dentro = sorted({n for n in lados if n}, key=lambda n: (n.startswith("un "), _en_orden(n)))
+    if not dentro:
+        return ""
+    if None in lados:
+        return f"{dentro[0]}, al exterior"
+    return " / ".join(dentro)
 
 
 # ── Cuartos, nivel y textos ──────────────────────────────────────────────────────────────────────────

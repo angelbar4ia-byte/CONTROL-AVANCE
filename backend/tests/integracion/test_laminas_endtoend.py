@@ -108,6 +108,15 @@ async def test_cada_total_de_la_lamina_es_el_del_cuantificador(control: httpx.As
     assert [(f["clave"], f["que_es"], _d(f["ancho_m"]), f["piezas"]) for f in pb["vanos"]] == [
         ("P-1", "Puerta", Decimal("0.9"), 1), ("V-1", "Ventana", Decimal("1.5"), 2),
     ]
+    for f in pb["vanos"]:
+        suyos = [v for v in vanos if v["clave"] == f["clave"]]
+        assert _d(f["area_m2"]) == sum((_d(v["ancho_m"]) * _d(v["alto_m"]) * v["piezas"] for v in suyos), Decimal(0))
+        assert f["como_abre"] == suyos[0]["como_abre"]
+        # Entre qué cuartos queda: los de la hoja, el que falta por confirmar o el exterior; nunca otro nombre.
+        nombres = {c["nombre"] for c in pb["cuartos"]} | {"un cuarto sin confirmar"}
+        assert all(any(d.startswith(n) for n in nombres) for d in f["donde"])
+    # La puerta cae justo donde topa el muro que divide los dos cuartos: no se sabe a cuál da. La ventana sí tiene cuarto y da al exterior.
+    assert pb["vanos"][0]["donde"] == [] and all(d.endswith(", al exterior") for d in pb["vanos"][1]["donde"]) and pb["vanos"][1]["donde"]
     assert pa["vanos"] == []
 
     # Cuartos: los confirmados, con sus medidas a paño; el que falta se dice.

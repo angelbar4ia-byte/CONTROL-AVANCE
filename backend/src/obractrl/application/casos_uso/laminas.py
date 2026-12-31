@@ -30,6 +30,8 @@ from obractrl.domain.cuantificacion.ejes_de_plano import (
 )
 from obractrl.domain.cuantificacion.elementos_parametricos import normalizar_parametros
 from obractrl.domain.cuantificacion.laminas import (
+    VANO_A_CUARTO_SIN_CONFIRMAR,
+    VANO_A_HUECO_SIN_ESPACIO,
     CastilloDeLamina,
     ElementoDeLamina,
     FilaDeMuro,
@@ -37,6 +39,7 @@ from obractrl.domain.cuantificacion.laminas import (
     PiezaDeLamina,
     VanoDeLamina,
     avisos_de_la_hoja,
+    donde_va_el_vano,
     donde_van_los_castillos,
     elemento_de_lamina,
     filas_de_muros,
@@ -163,8 +166,9 @@ class ArmarLaminas:
 
         instancias = await self._tomas.instancias_de_plantillas(obra_id, con_artefacto)
         piezas, dibujados, elementos, sin_altura = await self._piezas(plano, m, lineas, marca, ejes, instancias)
-        vanos = await self._vanos(plano_id)
-        cuartos, por_confirmar = await self._cuartos(plano_id, int(plano["version"]), m)
+        recintos = await self._recintos.propuestas(plano_id, int(plano["version"]))
+        vanos = await self._vanos(plano_id, m, recintos)
+        cuartos, por_confirmar = self._cuartos(recintos, m)
         renglones, sin_clave = donde_van_los_castillos(filas_de_piezas(piezas, elementos), dibujados)
 
         sin_validar = {
@@ -325,19 +329,24 @@ class ArmarLaminas:
                 )
         return piezas, dibujados, elementos, sin_altura
 
-    async def _vanos(self, plano_id: UUID) -> list[VanoDeLamina]:
+    async def _vanos(self, plano_id: UUID, m: float, recintos: dict[str, Any]) -> list[VanoDeLamina]:
+        contornos = [
+            (r["contorno_pano"], r["espacio_nombre"] if r["estado"] == "confirmado" else VANO_A_CUARTO_SIN_CONFIRMAR) for r in recintos["recintos"]
+        ] + [(r["contorno_pano"], VANO_A_HUECO_SIN_ESPACIO) for r in recintos["descartados"]]
         return [
             VanoDeLamina(
                 id=str(v["id"]), clave=str(v["clave"]), tipo=str(v["tipo"]), ancho_m=Decimal(str(v["ancho_m"])), alto_m=Decimal(str(v["alto_m"])),
-                antepecho_m=Decimal(str(v["antepecho_m"] or 0)), piezas=int(v["piezas"]),
+                antepecho_m=Decimal(str(v["antepecho_m"] or 0)), piezas=int(v["piezas"]), como_abre=v["como_abre"],
+                # 15 cm más allá del paño: dentro del cuarto de ese lado.
+                donde=donde_va_el_vano(float(v["x"]), float(v["y"]), float(v["angulo"]), float(v["grosor_plano"]) / 2 + 0.15 / m, contornos),
             )
             for v in await self._trazos.vanos_del_plano(plano_id)
             if v["tipo"] != "castillo"
         ]
 
-    async def _cuartos(self, plano_id: UUID, version_plano: int, m: float) -> tuple[list[dict[str, Any]], int]:
+    @staticmethod
+    def _cuartos(vista: dict[str, Any], m: float) -> tuple[list[dict[str, Any]], int]:
         """``(cuartos confirmados, cuántos quedan por confirmar)``, con las medidas a paño de los recintos."""
-        vista = await self._recintos.propuestas(plano_id, version_plano)
         cuartos = []
         por_confirmar = 0
         for r in vista["recintos"]:

@@ -12,6 +12,7 @@ import { armarJuego, norteComoSeVe } from '@/cuantificador/laminas/lamina';
 import { anchoDe, LETRA_MINIMA, partir } from '@/cuantificador/laminas/letra';
 import { escalaQueCabe, unidadesPorMetroEn } from '@/cuantificador/laminas/papel';
 import { documentoSvg } from '@/cuantificador/laminas/svg';
+import { laminaDeVanos, listaDePiezas } from '@/cuantificador/laminas/van';
 import { transformacionDeVista, VISTA_NORMAL, type VistaDelPlano } from '@/cuantificador/vista';
 
 /** Una casa de 8 × 11 m, con las unidades del plano en metros. */
@@ -394,6 +395,63 @@ describe('secciones que no caben', () => {
     const texto = porHoja(conElementos(150)).flat().join(' ');
     expect(texto).toMatch(/No cupieron las secciones de/);
     expect(texto).not.toContain('lugar para');
+  });
+});
+
+describe('puertas, ventanas y canceles (VAN)', () => {
+  const vano = { clave: 'V-1', tipo: 'ventana', que_es: 'Ventana', ancho_m: '1.5', alto_m: '1.2', antepecho_m: '0.9', piezas: 2, vano_ids: ['v1'], como_abre: 'corrediza', donde: ['Cocina, al exterior'], area_m2: '3.600000' };
+  const con = (cambios: Partial<EntradaDeLamina> = {}, vanos = [vano]): EntradaDeLamina => ({
+    ...entrada({ datos: { ...datos, vanos } }),
+    vanos: [{ ...entrada().vanos[0]!, comoAbre: 'corrediza' }],
+    ...cambios,
+  });
+  const hojasDe = (e: EntradaDeLamina) => armarJuego(laminaDeVanos(e).laminas, { datos: e.datos, papel: e.papel, fecha: '31/12/2026', norte: null });
+  const escritoVan = (e: EntradaDeLamina) => hojasDe(e).flatMap((l) => l.nodos.flatMap(textos)).map((t) => t.texto);
+
+  it('dice medidas, cómo abre, dónde va, piezas y área, con la clave VAN de la hoja', () => {
+    const texto = escritoVan(con());
+    for (const t of ['VAN-03', '1.50', '1.20', '0.90', 'Corrediza · 2 piezas', 'Cocina, al exterior', '3.60 m²', 'DÓNDE VA CADA UNO']) expect(texto).toContain(t);
+    expect(texto).toContain('Las flechas dicen hacia dónde corre cada hoja.');
+  });
+
+  it('la vista de frente va a escala: 1.50 m miden 30.0 mm a 1:50 y 60.0 mm a 1:25', () => {
+    for (const [escala, unidades] of [['auto', 300], [25, 600]] as const) {
+      const frente = todos({ e: 'g', a: {}, h: [...hojasDe(con({ escala }))[0]!.nodos] }).find((x) => x.a.className === 'frente')!;
+      // La cota del ancho: su línea, dentro del grupo, por el doble con que se dibuja.
+      const cota = todos(frente).find((x) => x.a.className === 'lam-cota')!;
+      const [, x1, x2] = /^M(-?[\d.]+) -?[\d.]+H(-?[\d.]+)/.exec(String(cota.a.d))!;
+      expect((Number(x2) - Number(x1)) * 2).toBeCloseTo(unidades, 0);
+      expect(String(frente.a.transform)).toContain('scale(2)');
+    }
+  });
+
+  it('ningún texto baja de 2 mm, tampoco los del frente que va al doble', () => {
+    const [hoja] = hojasDe(con({ escala: 100 }));
+    const frente = todos({ e: 'g', a: {}, h: [...hoja!.nodos] }).find((x) => x.a.className === 'frente')!;
+    for (const t of textos(frente)) expect(t.tam * 2).toBeGreaterThanOrEqual(LETRA_MINIMA);
+    const svg = documentoSvg(hoja!.nodos, 'doble_carta');
+    expect(svg).not.toContain('textAnchor');
+  });
+
+  it('sin cómo abre dice «Sin capturar»; sin cantidades no lleva piezas ni área', () => {
+    expect(escritoVan(con({}, [{ ...vano, como_abre: null as unknown as string, donde: [] }]))).toContain('Sin capturar: cómo abre de V-1.');
+    const tabla = listaDePiezas(con().datos, false);
+    expect(tabla.columnas.map((c) => c.titulo)).toEqual(['Clave', 'Qué es', 'Ancho', 'Alto', 'Antepecho', 'Cómo abre', 'Dónde va']);
+    expect(escritoVan(con({ cantidades: false }))).not.toContain('3.60 m²');
+  });
+
+  it('muchos tipos siguen en otra hoja sin perder ninguno', () => {
+    const muchos = Array.from({ length: 60 }, (_, i) => ({ ...vano, clave: `V-${i + 1}`, vano_ids: [`n${i}`] }));
+    const hojas = hojasDe(con({}, muchos));
+    expect(hojas.length).toBeGreaterThan(1);
+    expect(hojas.at(-1)!.numero).toBe(hojas.length);
+    const texto = hojas.flatMap((l) => l.nodos.flatMap(textos)).map((t) => t.texto);
+    // Una vez bajo su vista y otra en la lista.
+    for (let i = 1; i <= 60; i += 1) expect(texto.filter((t) => t === `V-${i}`).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('una hoja sin vanos no lleva lámina y lo dice', () => {
+    expect(laminaDeVanos(con({}, [])).motivo).toBe('No hay puertas ni ventanas en esta hoja');
   });
 });
 

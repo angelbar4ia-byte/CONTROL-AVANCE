@@ -91,6 +91,9 @@ class VanoDeLaTabla(BaseModel):
     antepecho_m: Decimal
     piezas: int
     vano_ids: list[UUID]
+    como_abre: str | None = Field(default=None, description="corrediza, dos_hojas, fija, proyeccion o una_hoja; vacío: sin capturar.")
+    donde: list[str] = Field(default_factory=list, description="Entre qué cuartos queda cada pieza; vacío: sin capturar.")
+    area_m2: Decimal = Field(default=Decimal(0), description="Ancho × alto × piezas.")
 
 
 class CuartoDeLamina(BaseModel):
