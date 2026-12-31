@@ -3,15 +3,30 @@
  * el formulario de la actividad.
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ProgramaObraRespuesta, RutaCriticaRespuesta } from '@/api/generado/modelo';
+import type {
+  ActividadEnRutaRespuesta,
+  ProgramaObraRespuesta,
+  RutaCriticaRespuesta,
+  SucesoraDeEdicionRespuesta,
+} from '@/api/generado/modelo';
+
+const m = vi.hoisted(() => ({ peticion: vi.fn() }));
+vi.mock('@/app/sesion', () => ({ useSesion: () => ({ sesion: { rol: 'control_obra' } }) }));
+vi.mock('@/api/cliente', async (original) => ({
+  ...(await original<object>()),
+  peticion: m.peticion,
+}));
+
 import { BarraHerramientasObra } from '@/programacion/BarraHerramientasObra';
 import { ANCHO_SEMANA, construirEscala } from '@/programacion/escala';
 import { construirFilas, soloAtrasadas, type FilaGantt } from '@/programacion/filas';
 import { DependientesAfectadas } from '@/programacion/DependientesAfectadas';
 import {
+  avisoDelTermino,
   cambiosDeProgramacion,
   conRefuerzos,
   formularioDeFila,
@@ -29,6 +44,7 @@ import {
   terminoSegunDuracion,
 } from '@/programacion/herramientasObra';
 import { filtrarJerarquiaPorFila, type FilaJerarquia } from '@/programacion/jerarquia';
+import { PanelActividad } from '@/programacion/PanelActividad';
 
 const L_A_S = [1, 2, 3, 4, 5, 6];
 const NATURAL = [1, 2, 3, 4, 5, 6, 7];
@@ -258,31 +274,144 @@ describe('cuadrillas y las que dependen (0218)', () => {
     expect(mueveDependientes({ frente_id: 'f2' })).toBe(false);
   });
 
+  const plantilla: SucesoraDeEdicionRespuesta = {
+    actividad_id: 'b',
+    inicio_anterior: '2026-03-07',
+    inicio_nuevo: '2026-03-10',
+    termino_anterior: '2026-03-13',
+    termino_nuevo: '2026-03-16',
+    motivo: null,
+    cuadrillas: 1,
+    cuadrillas_sugeridas: 2,
+  };
+  const dependientes = (afectadas: SucesoraDeEdicionRespuesta[], puedeReforzar: boolean) => (
+    <DependientesAfectadas
+      afectadas={afectadas}
+      nombreDe={() => 'Plantilla'}
+      puedeReforzar={puedeReforzar}
+      ocupado={false}
+      reforzadas={{}}
+      onReforzar={vi.fn()}
+      onConfirmar={vi.fn()}
+      onCancelar={vi.fn()}
+    />
+  );
+
   it('al residente se le dice qué se recorre, sin ofrecerle reforzar', () => {
-    render(
-      <DependientesAfectadas
-        afectadas={[
-          {
-            actividad_id: 'b',
-            inicio_anterior: '2026-03-07',
-            inicio_nuevo: '2026-03-10',
-            termino_anterior: '2026-03-13',
-            termino_nuevo: '2026-03-16',
-            motivo: null,
-            cuadrillas: 1,
-            cuadrillas_sugeridas: 2,
-          },
-        ]}
-        nombreDe={() => 'Plantilla'}
-        puedeReforzar={false}
-        ocupado={false}
-        reforzadas={{}}
-        onReforzar={vi.fn()}
-        onConfirmar={vi.fn()}
-        onCancelar={vi.fn()}
-      />,
-    );
+    render(dependientes([plantilla], false));
     expect(screen.getByText('Plantilla')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Reforzar' })).toBeNull();
+  });
+
+  it('dice si se atrasa o podría adelantarse, y cuando ninguna se mueve', () => {
+    const adelanta = {
+      ...plantilla,
+      inicio_nuevo: '2026-03-05',
+      termino_nuevo: '2026-03-11',
+      cuadrillas_sugeridas: null,
+    };
+    const { container, rerender } = render(dependientes([adelanta], true));
+    expect(container.textContent).toContain('mueve 1 actividad(es)');
+    // No hay atraso que absorber.
+    expect(container.textContent).not.toContain('no alcanza');
+    rerender(dependientes([{ ...adelanta, motivo: 'asignada' }], true));
+    expect(container.textContent).toContain('Este cambio no mueve a las que dependen');
+    expect(container.textContent).toContain('ahora podría empezar el 05 mar 26');
+    rerender(dependientes([{ ...plantilla, motivo: 'asignada' }], true));
+    expect(container.textContent).toContain('el cambio la empujaría al 10 mar 26');
+  });
+});
+
+describe('cambiar lo que dura', () => {
+  const guardada = {
+    actividad_id: 'a',
+    descripcion: 'Muro',
+    frente_id: 'f1',
+    fecha_inicio: '2026-03-02',
+    fecha_termino: '2026-03-10',
+    duracion_dias: '8.00',
+    dependencias: [],
+    tramos: [],
+    contratista: null,
+  } as unknown as ActividadEnRutaRespuesta;
+  const panel = (f: FilaGantt) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <PanelActividad
+        fila={f}
+        actividades={[f, fila({ actividadId: 'b', descripcion: 'Losa' })]}
+        frentes={[]}
+        alcance="completo"
+        onCerrar={vi.fn()}
+        onAjustada={vi.fn()}
+      />
+    </QueryClientProvider>
+  );
+  const campo = (nombre: string) => screen.getByLabelText<HTMLInputElement>(nombre);
+  const durar = (value: string) =>
+    fireEvent.change(campo('Duración (días)'), { target: { value } });
+  const guardar = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Guardar y recalcular' });
+  const enviado = (metodo: string) =>
+    m.peticion.mock.calls.map(([p]) => p).find((p) => p.method === metodo)?.data;
+
+  let dependientes: Partial<SucesoraDeEdicionRespuesta>[] = [];
+
+  beforeEach(() => {
+    dependientes = [];
+    m.peticion
+      .mockReset()
+      .mockImplementation(({ method }: { method: string }) =>
+        Promise.resolve(method === 'POST' ? dependientes : guardada),
+      );
+  });
+
+  it('mueve a las que dependen: con otra duración, otras pausas o sin ninguna', () => {
+    expect(mueveDependientes({ duracion_dias: 8 })).toBe(true);
+    expect(mueveDependientes({ tramos: [] })).toBe(true);
+    expect(mueveDependientes({ dependencias: [] })).toBe(false);
+  });
+
+  it('avisa qué hará el término, y calla si no sabe quién la tiene', () => {
+    const dura = { duracion_dias: 8 };
+    expect(avisoDelTermino(fila({ contratista: null }), dura)).toContain('se ajusta');
+    const asignada = fila({ contratista: 'Muros del Norte' });
+    expect(avisoDelTermino(asignada, dura)).toContain('Asignada a Muros del Norte: su término no');
+    expect(avisoDelTermino(fila(), dura)).toBeNull();
+    // Si también manda un término, vale ese.
+    const conTermino = { ...dura, fecha_termino: '2026-03-20' };
+    expect(avisoDelTermino(fila({ contratista: null }), conTermino)).toBeNull();
+    expect(avisoDelTermino(fila({ contratista: null }), { frente_id: 'f2' })).toBeNull();
+  });
+
+  it('pregunta antes de guardar y después enseña lo que quedó', async () => {
+    dependientes = [
+      { actividad_id: 'b', inicio_anterior: '2026-03-07', inicio_nuevo: '2026-03-10', cuadrillas: 1 },
+    ];
+    render(panel(fila({ contratista: null })));
+    durar('8');
+    expect(screen.getByText('Al guardar, el término se ajusta a la duración.')).toBeTruthy();
+    fireEvent.click(guardar());
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar y guardar' }));
+    await screen.findByText(/Programación ajustada/);
+    expect(enviado('PATCH')).toEqual({ duracion_dias: 8 });
+    // El término viejo no se queda como un cambio que otro «Guardar» mandaría de regreso.
+    expect(campo('Término').value).toBe('2026-03-10');
+    expect(guardar().disabled).toBe(true);
+    // Mientras se decide otro cambio, el letrero del anterior ya no está.
+    durar('6');
+    fireEvent.click(guardar());
+    await screen.findByRole('button', { name: 'Confirmar y guardar' });
+    expect(screen.queryByText(/Programación ajustada/)).toBeNull();
+  });
+
+  it('lo que alguien más cambió mientras tanto no se manda de regreso', async () => {
+    const { rerender } = render(panel(fila()));
+    durar('8');
+    rerender(panel(fila({ fin: '2026-03-12' })));
+    fireEvent.click(guardar());
+    await screen.findByText(/Programación ajustada/);
+    expect(enviado('PATCH')).toEqual({ duracion_dias: 8 });
+    fireEvent.click(screen.getByRole('button', { name: 'Restablecer' }));
+    expect(campo('Término').value).toBe('2026-03-12');
   });
 });

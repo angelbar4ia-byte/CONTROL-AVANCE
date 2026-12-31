@@ -368,6 +368,8 @@ class ActividadEnRuta:
     fecha_termino: date | None = None
     """Las capturadas: son las que se dibujan. El motor no calcula antes de ellas, pero
     una predecesora que termina más tarde sí lo empuja."""
+    contratista: str | None = None
+    """Quién la tiene asignada: su término no sigue a la duración (P-4)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -638,6 +640,7 @@ def _ensamblar_ruta(
             etapa_descripcion=fila["etapa_descripcion"],
             fecha_inicio=fila["fecha_inicio"],
             fecha_termino=fila["fecha_termino"],
+            contratista=fila["contratista_nombre"],
         )
         for fila in filas
         if (resultado := resultados.get(str(fila["id"]))) is not None
@@ -1239,6 +1242,9 @@ class EditarProgramacionActividad:
     duración mueve la holgura de todas las demás, y dejar el CPM sin
     actualizar haría que la Torre reportara una ruta que ya no existe (§6).
 
+    Al mover una fecha o cambiar la duración, las sucesoras siguen a la actividad
+    (`domain.programacion.cascada`).
+
     Lee `RepositorioProgramas` sólo para el calendario del cronograma (0040):
     los días que se ajustan aquí son días hábiles o corridos según lo que diga
     el `ProgramaObra` vigente, y recalcular con semana natural una obra
@@ -1325,11 +1331,16 @@ class EditarProgramacionActividad:
 
         cambios = _cambios(cmd, programacion)
         cascada = Cascada(cambios={})
+        dura_distinto = (programacion.duracion_dias, programacion.tramos) != (
+            actual.duracion_dias,
+            actual.tramos,
+        )
         if (
             cmd.reprogramacion_id is not None
             or cmd.fecha_inicio is not None
             or cmd.fecha_termino is not None
             or cmd.refuerzos
+            or dura_distinto
         ):
             editada = replace(
                 actual,
@@ -1351,6 +1362,7 @@ class EditarProgramacionActividad:
                 ),
                 fijar_anclas=(obra or {}).get("fecha_inicio") is not None,
                 editada=editada,
+                trae_termino=cmd.fecha_termino is not None,
                 refuerzos={str(k): v for k, v in (cmd.refuerzos or {}).items()},
             )
             propios = dict(cascada.cambios.get(actual.id, {}))
@@ -1444,7 +1456,8 @@ class EditarProgramacionActividad:
                     actividad_id=UUID(ref),
                     usuario_id=cmd.usuario_id,
                     rol=cmd.rol.value,
-                    tipo=tipo,
+                    # Aunque la edición fuera de estructura, a esta solo la recorrió.
+                    tipo="fechas" if columnas.keys() <= set(CAMPOS_DE_FECHAS) else tipo,
                     antes={c: _a_json(filas_por_id[ref].get(c)) for c in columnas},
                     despues={**{c: _a_json(v) for c, v in columnas.items()}, **origen},
                 )

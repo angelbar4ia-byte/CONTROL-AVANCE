@@ -73,6 +73,7 @@ export type * from "./actividadDetalleRespuestaSolicitudDeConceptoEstado";
 export type * from "./actividadDetalleRespuestaSolicitudDeConceptoId";
 export type * from "./actividadDetalleRespuestaUnidad";
 export type * from "./actividadEnRutaRespuesta";
+export type * from "./actividadEnRutaRespuestaContratista";
 export type * from "./actividadEnRutaRespuestaDescripcion";
 export type * from "./actividadEnRutaRespuestaEtapaDescripcion";
 export type * from "./actividadEnRutaRespuestaFechaInicio";

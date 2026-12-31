@@ -13,6 +13,7 @@ import type { ActividadEnRutaRespuestaFechaInicio } from "./actividadEnRutaRespu
 import type { ActividadEnRutaRespuestaFechaTermino } from "./actividadEnRutaRespuestaFechaTermino";
 import type { DependenciaDTO } from "./dependenciaDTO";
 import type { TramoDTO } from "./tramoDTO";
+import type { ActividadEnRutaRespuestaContratista } from "./actividadEnRutaRespuestaContratista";
 import type { SucesoraDeEdicionRespuesta } from "./sucesoraDeEdicionRespuesta";
 
 /**
@@ -45,6 +46,8 @@ export interface ActividadEnRutaRespuesta {
   avance_pct: string;
   /** Con cuántas se calculó la duración (0218). */
   cuadrillas?: number;
+  /** Quién la tiene asignada en esta obra: sus fechas cambian con una reprogramación. Vacío = nadie. */
+  contratista?: ActividadEnRutaRespuestaContratista;
   /** Solo al editar: qué les pasó a las que dependen de ella. */
   sucesoras?: SucesoraDeEdicionRespuesta[];
 }

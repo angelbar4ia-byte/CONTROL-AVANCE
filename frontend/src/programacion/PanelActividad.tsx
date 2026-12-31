@@ -28,8 +28,9 @@ import { Sheet } from '@/lib/Sheet';
 import { esFechaDeLoAsignado, puedeProponerReprogramacion } from '@/reprogramaciones/reglas';
 import { EditorDependencias } from './Dependencias';
 import { DependientesAfectadas } from './DependientesAfectadas';
-import { lugarDe, type FilaGantt } from './filas';
+import { filaGuardada, lugarDe, type FilaGantt } from './filas';
 import {
+  avisoDelTermino,
   cambiosDeProgramacion,
   conRefuerzos,
   dependeDeSiMisma,
@@ -76,6 +77,9 @@ export function PanelActividad({
   onCerrar,
   onAjustada,
 }: Props) {
+  // Con qué se llenó el formulario: los cambios se miden contra esto y no contra lo que
+  // llegue después, que haría pasar lo viejo del formulario por un cambio del usuario.
+  const [base, setBase] = useState(fila);
   const [formulario, setFormulario] = useState(() => formularioDeFila(fila));
   const { sesion } = useSesion();
   const idempotente = useClavesPorRecurso();
@@ -94,11 +98,12 @@ export function PanelActividad({
     ErrorApi
   >({
     mutation: {
-      onSuccess: () => {
+      onSuccess: (actividad) => {
         setError(null);
         setGuardada(true);
         setAfectadas(null);
         setReforzadas({});
+        llenarCon(filaGuardada(base, actividad));
         onAjustada();
       },
       onError: (err) => {
@@ -136,8 +141,9 @@ export function PanelActividad({
   const soloLasFechas = alcance === 'fechas';
   const ocupado = ajustar.isPending || previa.isPending;
   const cambios = soloLasFechas
-    ? soloFechas(cambiosDeProgramacion(fila, formulario))
-    : cambiosDeProgramacion(fila, formulario);
+    ? soloFechas(cambiosDeProgramacion(base, formulario))
+    : cambiosDeProgramacion(base, formulario);
+  const avisoTermino = avisoDelTermino(base, cambios);
   const conocidas = new Set(actividades.map((otra) => otra.actividadId));
   const sueltas = refsDesconocidas(formulario.dependencias, conocidas);
   const autoreferencia = dependeDeSiMisma(fila.actividadId, formulario.dependencias);
@@ -159,6 +165,11 @@ export function PanelActividad({
   const asignada = esFechaDeLoAsignado(error);
   const rol = sesion?.rol ?? null;
 
+  function llenarCon(nueva: FilaGantt) {
+    setBase(nueva);
+    setFormulario(formularioDeFila(nueva));
+  }
+
   function alProponer(evento: FormEvent) {
     evento.preventDefault();
     if (motivo.trim() === '' || proponer.isPending) return;
@@ -176,6 +187,7 @@ export function PanelActividad({
     evento.preventDefault();
     if (alcance === 'lectura' || autoreferencia || tramosInvalidos || !hayCambios(cambios) || ocupado)
       return;
+    setGuardada(false);
     if (!mueveDependientes(cambios)) {
       ajustar.mutate({ actividadId: fila.actividadId, data: cambios });
       return;
@@ -411,7 +423,7 @@ export function PanelActividad({
                   type="button"
                   className="btn btn--sm"
                   title="Vuelve a lo que está guardado"
-                  onClick={() => setFormulario(formularioDeFila(fila))}
+                  onClick={() => llenarCon(fila)}
                 >
                   Restablecer
                 </button>
@@ -495,6 +507,7 @@ export function PanelActividad({
                   </div>
                 )}
               </div>
+              {avisoTermino !== null && <div className="field__hint">{avisoTermino}</div>}
 
               {!soloLasFechas && (
               <div className="field">

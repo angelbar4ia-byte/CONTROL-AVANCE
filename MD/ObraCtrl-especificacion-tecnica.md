@@ -203,6 +203,8 @@ Se implementan **una sola vez** y cambian comportamiento por **rol** y **alcance
 - Se calcula sobre el cronograma (`ProgramaObra` + actividades con inicio/duración/dependencias). Determina holgura, desfase y ruta crítica. **Recálculo programado + on-demand.** Alerta si una actividad crítica se atrasa más del umbral.
 - Las **fechas capturadas** son un piso: la actividad no empieza antes de su `fecha_inicio` ni termina antes de su `fecha_termino`, y una predecesora que termina después la empuja.
 - El **arranque fijo** (`inicio_dias`) impide que la empujen. Si la actividad también tiene fecha de inicio capturada, esa dice el día.
+- Al **mover una fecha o cambiar la duración**, las que dependen de la actividad la siguen: las libres se recorren los días hábiles que las empuja el cambio; las asignadas a un contratista, las iniciadas y las de arranque fijo se quedan y solo se avisan. Antes de guardar se dice cuáles son.
+- Con otra duración (o con otras interrupciones), el término capturado pasa a ser el inicio más lo que ocupa la actividad, salvo que se capture otro. El de una actividad asignada no cambia: espera su reprogramación.
 
 **Incidencias**
 - Ciclo: abierta → programada → en_atención → cierre_solicitado → cerrada / rechazada.
