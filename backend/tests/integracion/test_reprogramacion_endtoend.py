@@ -219,11 +219,15 @@ async def test_las_fechas_de_lo_asignado_no_se_editan_directo(
     assert await _fechas(contexto_residente, escenario) == ("2026-03-02", "2026-03-13")
 
     # Lo que no son fechas sí se edita: el bloqueo es de las fechas, no de la actividad.
-    estructura = await control.patch(
-        f"/api/v1/actividades/{escenario.actividad_id}/programacion",
-        json={"duracion_dias": "9"},
-    )
-    assert estructura.status_code == 200, estructura.text
+    # Su término no sigue a la duración: espera su reprogramación.
+    for dias in ("9", "15"):
+        estructura = await control.patch(
+            f"/api/v1/actividades/{escenario.actividad_id}/programacion",
+            json={"duracion_dias": dias},
+        )
+        assert estructura.status_code == 200, estructura.text
+        assert estructura.json()["contratista"] == "Contratista de Prueba"
+        assert await _fechas(contexto_residente, escenario) == ("2026-03-02", "2026-03-13")
 
 
 async def test_lo_que_no_esta_asignado_se_edita_libre_y_no_se_reprograma(

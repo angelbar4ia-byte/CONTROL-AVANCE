@@ -623,8 +623,19 @@ def editar_programacion(
 
     nuevo_inicio = actual.fecha_inicio if fecha_inicio is None else fecha_inicio
     nuevo_termino = actual.fecha_termino if fecha_termino is None else fecha_termino
+    # Con otra duración, el término que ya tenía se vuelve a calcular
+    # (`cascada.recorrer_sucesoras`): no hay por qué compararlo.
+    por_recalcular = fecha_termino is None and (nueva_duracion, nuevos_tramos) != (
+        actual.duracion_dias,
+        actual.tramos,
+    )
 
-    if nuevo_inicio and nuevo_termino and nuevo_termino < nuevo_inicio:
+    if (
+        nuevo_inicio
+        and nuevo_termino
+        and nuevo_termino < nuevo_inicio
+        and not por_recalcular
+    ):
         raise ErrorDeProgramacion(
             f"La fecha de término ({nuevo_termino}) es anterior a la de inicio "
             f"({nuevo_inicio}) (§7.6)."

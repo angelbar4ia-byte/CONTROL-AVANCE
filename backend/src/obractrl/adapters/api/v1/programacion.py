@@ -563,6 +563,13 @@ class ActividadEnRutaRespuesta(BaseModel):
     cuadrillas: int = Field(
         default=1, description="Con cuántas se calculó la duración (0218)."
     )
+    contratista: str | None = Field(
+        default=None,
+        description=(
+            "Quién la tiene asignada en esta obra: sus fechas cambian con una "
+            "reprogramación. Vacío = nadie."
+        ),
+    )
     sucesoras: list[SucesoraDeEdicionRespuesta] = Field(
         default_factory=list,
         description="Solo al editar: qué les pasó a las que dependen de ella.",
@@ -593,6 +600,7 @@ class ActividadEnRutaRespuesta(BaseModel):
             bloqueada=actividad.bloqueada,
             avance_pct=actividad.avance_pct,
             cuadrillas=actividad.cuadrillas,
+            contratista=actividad.contratista,
             sucesoras=[
                 SucesoraDeEdicionRespuesta.desde_dominio(s) for s in actividad.sucesoras
             ],
@@ -1066,7 +1074,15 @@ class ProgramacionActividadPeticion(BaseModel):
     interrupción.
     """
 
-    duracion_dias: Decimal | None = Field(default=None, gt=0)
+    duracion_dias: Decimal | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "Días de trabajo. Si la actividad tiene capturado el término y no se manda "
+            "otro, pasa a ser el inicio más esta duración; el de una asignada a un "
+            "contratista se queda, porque cambia con una reprogramación."
+        ),
+    )
     dependencias: list[DependenciaDTO] | None = None
     tramos: list[TramoDTO] | None = Field(
         default=None,
@@ -1522,9 +1538,9 @@ async def editar_programacion_actividad(
     ctx: ContextoActual,
 ) -> ActividadEnRutaRespuesta:
     """Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,
-    solo las fechas. Al mover una fecha se recorren las que dependen de ella, salvo
-    las asignadas y las que se refuercen. Cada edición queda en la bitácora del programa. El recálculo
-    de la ruta va en la misma transacción."""
+    solo las fechas. Al mover una fecha o cambiar la duración se recorren las que
+    dependen de ella, salvo las asignadas y las que se refuercen. Cada edición queda en
+    la bitácora del programa. El recálculo de la ruta va en la misma transacción."""
     return ActividadEnRutaRespuesta.desde_dominio(
         await caso_uso.ejecutar(
             _comando_de_edicion(actividad_id, peticion, ctx)

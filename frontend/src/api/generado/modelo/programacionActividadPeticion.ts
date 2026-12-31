@@ -22,6 +22,7 @@ cambio: deja la actividad sin predecesoras; una de `tramos`, sin
 interrupción.
  */
 export interface ProgramacionActividadPeticion {
+  /** Días de trabajo. Si la actividad tiene capturado el término y no se manda otro, pasa a ser el inicio más esta duración; el de una asignada a un contratista se queda, porque cambia con una reprogramación. */
   duracion_dias?: ProgramacionActividadPeticionDuracionDias;
   dependencias?: ProgramacionActividadPeticionDependencias;
   /** Interrupción de la actividad. Una lista vacía le quita la interrupción; mandarla sin `duracion_dias` **deriva** la duración de la suma de los tramos (§7.6). */

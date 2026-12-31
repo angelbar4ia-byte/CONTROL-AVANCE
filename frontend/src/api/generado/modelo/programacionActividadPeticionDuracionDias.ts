@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Días de trabajo. Si la actividad tiene capturado el término y no se manda otro, pasa a ser el inicio más esta duración; el de una asignada a un contratista se queda, porque cambia con una reprogramación.
+ */
 export type ProgramacionActividadPeticionDuracionDias = number | string | null;

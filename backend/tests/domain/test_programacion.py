@@ -591,6 +591,16 @@ class TestEditarProgramacion:
                 fecha_termino=date(2026, 3, 5),
             )
 
+    def test_empezar_despues_del_termino_vale_si_tambien_cambia_la_duracion(self) -> None:
+        """El término que tenía se vuelve a calcular con la duración nueva."""
+        actual = replace(self._actual(), fecha_termino=date(2026, 3, 5))
+        inicio = date(2026, 3, 10)
+        assert editar_programacion(
+            actual, fecha_inicio=inicio, duracion_dias=Decimal(9)
+        ).fecha_inicio == inicio
+        with pytest.raises(ErrorDeProgramacion, match="anterior a la de inicio"):
+            editar_programacion(actual, fecha_inicio=inicio)
+
     def test_partir_una_actividad_deriva_su_duracion_de_los_tramos(self) -> None:
         """El gesto del editor gráfico: se arrastran los pedazos y la duración
         sale de la suma, sin que el cliente la tenga que recalcular."""

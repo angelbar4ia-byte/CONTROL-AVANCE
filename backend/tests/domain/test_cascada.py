@@ -365,3 +365,118 @@ def test_la_duracion_que_se_captura_junto_con_la_fecha_es_la_que_vale() -> None:
     r = mover(obra, dia(4), dia(12), editada=replace(obra[0], duracion_dias=Decimal(8)))
     assert r.cambios["a"]["duracion_dias"] == Decimal(8)
     assert inicios(obra, r)["b"] == dia(12)
+
+
+# --- Cambiar solo la duración -------------------------------------------------
+
+
+def durar(actividades, dias, *, tramos=(), **kw) -> Cascada:  # type: ignore[no-untyped-def]
+    """Cambia lo que dura `a` y nada más: las fechas son las que ya tenía."""
+    a = next(x for x in actividades if x.id == "a")
+    return mover(
+        actividades,
+        a.fecha_inicio,
+        a.fecha_termino,
+        editada=replace(a, duracion_dias=Decimal(dias), tramos=tramos),
+        trae_termino=False,
+        **kw,
+    )
+
+
+def test_cambiar_la_duracion_mueve_el_termino_y_recorre_lo_que_sigue() -> None:
+    obra = [
+        act("a", 5, fecha_inicio=dia(2), fecha_termino=dia(7)),
+        act("b", 5, "a", fecha_inicio=dia(7), fecha_termino=dia(12)),
+        act("d", 3, "a", fecha_inicio=dia(7), fecha_termino=dia(10)),
+        act("c", 2, "b"),
+    ]
+    r = durar(obra, 8, asignadas=frozenset({"d"}))
+    # No cambia cuándo empieza, así que tampoco se clava.
+    assert r.cambios["a"] == {"duracion_dias": Decimal(8), "fecha_termino": dia(10)}
+    assert r.cambios["b"] == {"fecha_inicio": dia(10), "fecha_termino": dia(15)}
+    assert inicios(obra, r) == {"a": dia(2), "b": dia(10), "c": dia(15), "d": dia(7)}
+    assert r.sucesoras == (
+        SucesoraAfectada("b", dia(7), dia(10)),
+        SucesoraAfectada("d", dia(7), dia(10), MotivoDeQuedarse.ASIGNADA),
+        SucesoraAfectada("c", dia(12), dia(15)),
+    )
+    # Y si dura menos, se adelantan.
+    r = durar(obra, 3)
+    assert r.cambios["a"]["fecha_termino"] == dia(5)
+    assert r.cambios["b"] == {"fecha_inicio": dia(5), "fecha_termino": dia(10)}
+
+
+def test_el_termino_por_duracion_cuenta_dias_de_trabajo_y_pausas() -> None:
+    obra = [
+        act("a", 5, fecha_inicio=dia(2), fecha_termino=dia(9)),
+        act("b", 2, "a", fecha_inicio=dia(9), fecha_termino=dia(11)),
+    ]
+    r = durar(obra, 7, calendario=LUNES_A_VIERNES)
+    assert r.cambios["a"]["fecha_termino"] == dia(11)
+    assert r.cambios["b"] == {"fecha_inicio": dia(11), "fecha_termino": dia(13)}
+    # Los mismos cinco días de trabajo, con cuatro de pausa en medio.
+    tramos = (Tramo(duracion_dias=2), Tramo(duracion_dias=3, offset_dias=6))
+    r = durar(obra, 5, tramos=tramos, calendario=LUNES_A_VIERNES)
+    assert r.cambios["a"] == {"tramos": tramos, "fecha_termino": dia(13)}
+    assert r.cambios["b"] == {"fecha_inicio": dia(13), "fecha_termino": dia(17)}
+
+
+def test_el_termino_por_duracion_aunque_la_ventana_no_coincidiera() -> None:
+    # Capturada once días y con uno de duración: al decir nueve, ocupa nueve.
+    holgada = [
+        act("a", 1, fecha_inicio=dia(2), fecha_termino=dia(13)),
+        act("b", 2, "a", fecha_inicio=dia(13), fecha_termino=dia(15)),
+    ]
+    r = durar(holgada, 9)
+    assert r.cambios["a"]["fecha_termino"] == dia(11)
+    assert r.cambios["b"] == {"fecha_inicio": dia(11), "fecha_termino": dia(13)}
+    # Solo el término capturado: empieza donde la deja x.
+    sin_inicio = [act("x", 3), act("a", 5, "x", fecha_termino=dia(10))]
+    assert durar(sin_inicio, 8).cambios["a"]["fecha_termino"] == dia(13)
+    # x termina el 12, pero a se capturó y se dibuja desde el 5.
+    encimada = [act("x", 10), act("a", 3, "x", fecha_inicio=dia(5), fecha_termino=dia(8))]
+    assert durar(encimada, 5).cambios["a"]["fecha_termino"] == dia(10)
+
+
+def test_la_que_cierra_con_otra_no_mueve_lo_que_sigue_por_durar_distinto() -> None:
+    # a termina cuando termina x: si dura más, empieza antes.
+    obra = [
+        act("x", 10),
+        replace(act("a", 4), dependencias=(Dependencia("x", "FF"),)),
+        act("b", 2, "a", fecha_inicio=dia(12), fecha_termino=dia(14)),
+    ]
+    r = durar(obra, 6)
+    assert r.cambios == {"a": {"duracion_dias": Decimal(6)}}
+    assert inicios(obra, r) == {"x": dia(2), "a": dia(6), "b": dia(12)}
+    reforzada = mover(obra, None, refuerzos={"a": 2})
+    assert set(reforzada.cambios) == {"a"}
+    assert reforzada.sucesoras == ()
+
+
+def test_la_asignada_conserva_su_termino_hasta_su_reprogramacion() -> None:
+    asignadas = frozenset({"a"})
+    obra = [
+        act("a", 5, fecha_inicio=dia(2), fecha_termino=dia(7)),
+        act("b", 5, "a", fecha_inicio=dia(7), fecha_termino=dia(12)),
+    ]
+    r = durar(obra, 8, asignadas=asignadas)
+    assert r.cambios == {
+        "a": {"duracion_dias": Decimal(8)},
+        "b": {"fecha_inicio": dia(10), "fecha_termino": dia(15)},
+    }
+    # La reprogramación la lleva a donde ya la tenía la ruta: ni dura más ni vuelve a
+    # recorrer a b.
+    obra = [replace(x, **r.cambios[x.id]) for x in obra]
+    aplicada = mover(obra, dia(2), dia(10), asignadas=asignadas)
+    assert aplicada.cambios == {"a": {"fecha_termino": dia(10)}}
+    # Recorrerla con la ventana que tenía tampoco le cambia lo que dura.
+    assert "duracion_dias" not in mover(obra, dia(9), dia(14), asignadas=asignadas).cambios["a"]
+
+
+def test_el_termino_que_se_manda_le_gana_a_la_duracion() -> None:
+    obra = [act("a", 5, fecha_inicio=dia(2), fecha_termino=dia(7))]
+    ocho = replace(obra[0], duracion_dias=Decimal(8))
+    assert mover(obra, dia(2), dia(12), editada=ocho).cambios["a"]["fecha_termino"] == dia(12)
+    # Con otro inicio y otra duración, el término es el que les toca a los dos.
+    r = mover(obra, dia(9), dia(7), editada=ocho, trae_termino=False)
+    assert r.cambios["a"]["fecha_termino"] == dia(17)
