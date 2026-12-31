@@ -262,3 +262,24 @@ def test_la_alineacion_dice_donde_corre_cada_cara(alineacion: str, a_la_izquierd
     for cuarto, lado in ((arriba, "izq"), (abajo, "der")):
         lados = intervalos_por_lado([cuarto], (0, 0), (4, 0), grosor_m=G, alineacion=alineacion, escala=1.0)
         assert largo_de_intervalos(lados[lado]) == D("4.000")
+
+
+@pytest.mark.parametrize("alineacion,arriba_m,abajo_m", [("izquierda", 0.03, 0.0), ("centro", 0.015, 0.015), ("derecha", 0.0, 0.03)])
+@pytest.mark.parametrize("a,b", [((0, 0), (4, 0)), ((4, 0), (0, 0))])
+def test_en_un_muro_de_3_cm_cada_cuarto_da_a_un_solo_lado(
+    a: tuple[float, float], b: tuple[float, float], alineacion: str, arriba_m: float, abajo_m: float
+) -> None:
+    # `arriba_m` y `abajo_m` son lo que el cuerpo se extiende del eje con el muro trazado hacia el este; al revés se cambian.
+    if a > b:
+        arriba_m, abajo_m = abajo_m, arriba_m
+    arriba = [(0, -2), (4, -2), (4, -arriba_m), (0, -arriba_m)]
+    abajo = [(0, abajo_m), (4, abajo_m), (4, 2), (0, 2)]
+    for cuarto in (arriba, abajo):
+        lados = intervalos_por_lado([cuarto], a, b, grosor_m=0.03, alineacion=alineacion, escala=1.0)
+        assert sorted(largo_de_intervalos(i) for i in lados.values()) == [D("0.000"), D("4.000")]
+
+
+def test_un_muro_suelto_de_3_cm_cuenta_cada_cara_una_vez() -> None:
+    suelto = [(1, 1.485), (3, 1.485), (3, 1.515), (1, 1.515)]
+    lados = intervalos_por_lado([_rectangulo(0, 0, 4, 3), suelto], (1, 1.5), (3, 1.5), grosor_m=0.03, alineacion="centro", escala=1.0)
+    assert [largo_de_intervalos(i) for i in lados.values()] == [D("2.000"), D("2.000")]

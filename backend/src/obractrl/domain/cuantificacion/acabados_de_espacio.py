@@ -107,6 +107,7 @@ def _intervalos_de_cara(
 ) -> list[tuple[float, float]]:
     """Por dónde da un espacio a la cara de un tramo (de `a` a `b`, en unidades de plano), en metros sobre su eje desde `a`: lo que las aristas de su contorno a paño (`anillos`: el exterior y los
     huecos) cubren del largo del tramo cuando corren paralelas al eje y a una de las `distancias` (unidades de plano: lo que el cuerpo del muro se extiende de su eje hacia ese lado).
+    El primer anillo es el contorno exterior y los demás son huecos.
     Cada arista cuenta lo que se proyecta sobre el tramo, de nodo a nodo: en una esquina entrante del cuarto la cara llega hasta el inglete; en una continuación de línea recta
     el contorno se parte justo en el nodo, así que dos tramos seguidos no se repiten."""
     dx, dy = b[0] - a[0], b[1] - a[1]
@@ -117,8 +118,12 @@ def _intervalos_de_cara(
     largo_m = largo_u * escala
     tol = tolerancia_m / escala
     salida: list[tuple[float, float]] = []
-    for anillo in anillos:
+    for k, anillo in enumerate(anillos):
         n = len(anillo)
+        # Hacia dónde gira el anillo (su área con signo), cambiado en los huecos: dice de qué lado de cada arista queda el cuarto.
+        giro = sum(anillo[i][0] * anillo[(i + 1) % n][1] - anillo[(i + 1) % n][0] * anillo[i][1] for i in range(n))
+        if k:
+            giro = -giro
         for i in range(n):
             p, q = anillo[i], anillo[(i + 1) % n]
             ex, ey = q[0] - p[0], q[1] - p[1]
@@ -127,9 +132,9 @@ def _intervalos_de_cara(
                 continue
             # Distancia (sin signo) de la arista al eje y su proyección sobre el tramo.
             d = abs((p[0] - a[0]) * -uy + (p[1] - a[1]) * ux)
-            # Con `solo_lado`, solo las aristas de ese lado: `izq` es la izquierda del sentido de `a` a `b` con la Y hacia abajo.
-            a_la_izquierda = (p[0] - a[0]) * uy - (p[1] - a[1]) * ux
-            if (solo_lado == "izq" and a_la_izquierda < -tol) or (solo_lado == "der" and a_la_izquierda > tol):
+            # Con `solo_lado`, solo las aristas que miran a ese lado (`izq` es la izquierda del sentido de `a` a `b` con la Y hacia abajo). Lo dice hacia dónde queda el
+            # cuarto y no la distancia al eje: en un muro delgado las dos caras caen dentro de la tolerancia.
+            if solo_lado is not None and solo_lado != ("izq" if giro * (ex * ux + ey * uy) < 0 else "der"):
                 continue
             if not any(abs(d - alvo) <= tol for alvo in distancias):
                 continue
@@ -156,7 +161,7 @@ def largo_de_cara_m(
 def intervalos_por_lado(
     anillos: Sequence[Sequence[Punto]], a: Punto, b: Punto, *, grosor_m: float, alineacion: str, escala: float
 ) -> dict[str, list[tuple[float, float]]]:
-    """Lo que un espacio tiene enfrente de cada lado (`izq`, `der`) de un muro trazado de `a` a `b`. Lo que el cuerpo se extiende del eje hacia cada lado lo dice su alineación."""
+    """Lo que un espacio tiene enfrente de cada lado (`izq`, `der`) de un muro trazado de `a` a `b`. El primer anillo es su contorno exterior y los demás son huecos. Lo que el cuerpo se extiende del eje hacia cada lado lo dice su alineación."""
     if escala <= 0:
         return {"izq": [], "der": []}
     g = grosor_m / escala
