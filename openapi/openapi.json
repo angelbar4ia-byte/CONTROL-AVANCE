@@ -80489,6 +80489,15 @@
             "title": "Muros",
             "description": "Cuántos muros tienen este mismo problema; la fila es una sola y suma sus cantidades.",
             "default": 1
+          },
+          "trazo_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Trazo Ids",
+            "description": "Los trazos que comparten la fila, para marcarlos en el plano."
           }
         },
         "type": "object",
@@ -91946,6 +91955,18 @@
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cantidad"
+          },
+          "cara": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara",
+            "description": "La cara del muro en que se pone: `interior`, `fachada` o vacía si no depende de la cara."
           }
         },
         "type": "object",

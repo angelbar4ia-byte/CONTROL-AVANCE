@@ -38,6 +38,7 @@ export const NOMBRE_DE_ORIGEN_DE_LADO: Record<string, string> = {
 };
 
 interface TrazoConRol {
+  readonly id?: unknown;
   readonly geometry: { readonly type?: unknown; readonly coordinates?: unknown };
   readonly properties: {
     readonly losa_zona_id?: string | null;
@@ -68,7 +69,7 @@ export function etiquetasDeZonas(trazos: readonly TrazoConRol[], zonas: readonly
       salida.push({
         tipo: 'area',
         punto: centroide(anillo),
-        ...(enEsquina ? { esquina: anillo } : {}),
+        ...(enEsquina ? { esquina: anillo, deTrazo: String(t.id) } : {}),
         titulo: z.sin_losa ? `Sin losa · ${z.nombre}` : `Losa · ${z.nombre}`,
         texto: z.sin_losa ? 'vacío del nivel' : `libre ${M.format(Number(z.altura_libre_m))} · e ${M.format(Number(p.losa_espesor_m ?? z.espesor_m))}${p.losa_espesor_m ? ' (subzona)' : ''}`,
       });

@@ -221,7 +221,7 @@ async def aportes_de_artefactos(
                 concepto = destino_del_elemento(lugares, lugar_r, r.conceptos, arranca=r.lugar == DONDE_ARRANCA, elegido=r.elegido, memoria=memoria)[0]
                 if dicho is not None:
                     dicho["medidas"].append(
-                        {"uid": r.uid, "nombre": r.nombre, "concepto_id": concepto.concepto_id, "clave": concepto.clave, "unidad": concepto.unidad, "cantidad": r.cantidad}
+                        {"uid": r.uid, "nombre": r.nombre, "concepto_id": concepto.concepto_id, "clave": concepto.clave, "unidad": concepto.unidad, "cantidad": r.cantidad, "cara": r.cara}
                     )
                 if concepto.concepto_id in ya:
                     if ya_contados is not None:

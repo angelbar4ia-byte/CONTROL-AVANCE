@@ -328,6 +328,7 @@ class MedidaDeElemento(BaseModel):
     clave: str
     unidad: str
     cantidad: Decimal
+    cara: str | None = Field(default=None, description="La cara del muro en que se pone: `interior`, `fachada` o vacía si no depende de la cara.")
 
 
 class ArtefactoColocado(BaseModel):

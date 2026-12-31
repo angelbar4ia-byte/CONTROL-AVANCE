@@ -446,11 +446,15 @@ class RastroDeArtefactos:
             )
             if motivo is MotivoSinSumar.FALTA_PARTIDA:
                 fila["que_hacer"] = "Ponlo con «Elegir del catálogo»."
-            filas[de_la_cosa] = {**fila, "cantidad": sum((o.aporte.cantidad for o in grupo), _CERO).quantize(_SEIS)}
+            filas[de_la_cosa] = {
+                **fila, "cantidad": sum((o.aporte.cantidad for o in grupo), _CERO).quantize(_SEIS),
+                "trazo_ids": sorted({o.aporte.trazo_id for o in grupo if o.aporte.trazo_id}, key=str),
+            }
 
         for de_la_cosa, trazos in de_varios.items():
             fila = filas[de_la_cosa]
             fila["muros"] = len(trazos)
+            fila["trazo_ids"] = sorted(trazos, key=str)
             if len(trazos) > 1:
                 hojas_de_la_fila = {muros[t]["plano_id"] for t in trazos}
                 fila["nombre"] = f"{len(trazos)} muros"
@@ -458,6 +462,8 @@ class RastroDeArtefactos:
                     fila["plano_id"] = fila["hoja"] = fila["nivel"] = None
 
         salida = list(filas.values())
+        for f in salida:
+            f.setdefault("trazo_ids", [f["trazo_id"]] if f["trazo_id"] else [])
         orden = list(MotivoSinSumar)
         salida.sort(key=lambda f: (orden.index(MotivoSinSumar(f["motivo"])), str(f["hoja"] or ""), f["nombre"], f["parte"], str((f["concepto"] or {}).get("clave"))))
         return salida

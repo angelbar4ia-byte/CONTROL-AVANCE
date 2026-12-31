@@ -31,13 +31,15 @@ function flecha(x: number, y: number, sentido: number, k: number): Nodo {
   return trazo(`M${n(x - (d * a) / 2)} ${n(y)}h${n(d * a)}m${n(-d * p)} ${n(-p)}l${n(d * p)} ${n(p)}l${n(-d * p)} ${n(p)}`, 'v-flecha');
 }
 
-/** `k`: píxeles por metro. Chapa, bisagra y flechas solo desde 110; por debajo de 50 queda el vidrio o la hoja. */
-export function dibujaVano(v: VanoADibujar, k: number): Nodo[] {
+/**
+ * `k`: píxeles por metro. Chapa, bisagra y flechas solo desde 110 (o si se piden, como en la lámina); por debajo de 50 queda el vidrio o la hoja.
+ * `boquilla`: las jambas la llevan marcada.
+ */
+export function dibujaVano(v: VanoADibujar, k: number, { det = k >= 110, boquilla = false }: { readonly det?: boolean; readonly boquilla?: boolean } = {}): Nodo[] {
   const w = v.ancho * k;
   const e = v.grosor * k;
   const h = e / 2;
   const m = w / 2;
-  const det = k >= 110;
   const lejos = k < 50;
   const l = v.ladoHoja === 1 ? 1 : -1;
   const b = v.bisagra === 1 ? 1 : -1;
@@ -125,6 +127,7 @@ export function dibujaVano(v: VanoADibujar, k: number): Nodo[] {
   } else s.push(canto(-h, 'v-proy'), canto(h, 'v-proy'));
 
   if (v.tipo !== 'domo' && v.tipo !== 'cancel_bano') s.push(linea(-m, -h, -m, h, 'v-jamba'), linea(m, -h, m, h, 'v-jamba'));
+  if (boquilla && v.tipo !== 'domo' && v.tipo !== 'cancel_bano') s.push(linea(-m, -h, -m, h, 'v-boquilla'), linea(m, -h, m, h, 'v-boquilla'));
   for (const c of v.marco) {
     const a = 0.15 * k;
     const f = Math.max(0.05 * k, 3);

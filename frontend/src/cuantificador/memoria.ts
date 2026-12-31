@@ -14,6 +14,9 @@ interface EstadoDeMemoria {
   readonly conMatricesPorObra: Readonly<Record<string, readonly string[]>>;
   readonly elegidosPorObra: Readonly<Record<string, readonly string[]>>;
   readonly pestanaPorObra: Readonly<Record<string, string>>;
+  /** Por usuario: lo que apagó en «Mostrar» del plano. */
+  readonly ocultoPorUsuario: Readonly<Record<string, readonly string[]>>;
+  alternarOculto: (usuarioId: string, categoria: string) => void;
   recordarObra: (obraId: string) => void;
   recordarPlano: (obraId: string, planoId: string) => void;
   recordarLista: (
@@ -33,6 +36,13 @@ export const useMemoriaDelCuantificador = create<EstadoDeMemoria>()(
       conMatricesPorObra: {},
       elegidosPorObra: {},
       pestanaPorObra: {},
+      ocultoPorUsuario: {},
+      alternarOculto: (usuarioId, categoria) =>
+        set((s) => {
+          const antes = s.ocultoPorUsuario[usuarioId] ?? [];
+          const ahora = antes.includes(categoria) ? antes.filter((c) => c !== categoria) : [...antes, categoria];
+          return { ocultoPorUsuario: { ...s.ocultoPorUsuario, [usuarioId]: ahora } };
+        }),
       recordarObra: (ultimaObra) => set({ ultimaObra }),
       recordarPlano: (obraId, planoId) => set((s) => ({ planoPorObra: { ...s.planoPorObra, [obraId]: planoId } })),
       recordarLista: (campo, obraId, valores) =>

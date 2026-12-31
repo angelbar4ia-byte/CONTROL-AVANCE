@@ -38,11 +38,13 @@ interface Props {
   readonly onUbicar: (planoId: string, trazoId: string) => void;
   /** El catálogo de artefactos, tal cual. */
   readonly catalogo: ReactNode;
+  /** Las filas de «Sin sumar» mientras la lista está a la vista, para marcarlas en el plano; `null` al dejar de verse. */
+  readonly onSinSumar?: (filas: readonly FilaSinSumar[] | null) => void;
   /** La paleta de muebles de instalación y sus juegos. */
   readonly instalaciones?: ReactNode;
 }
 
-export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo, instalaciones }: Props) {
+export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo, instalaciones, onSinSumar }: Props) {
   const consulta = useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet(obraId, { query: { refetchOnMount: 'always' } });
   // El rastro se vuelve a pedir cada vez que se vuelve a pedir lo medido de la obra: eso ya lo invalida todo lo que traza, borra o cambia.
   const medido = useEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGet(obraId);
@@ -57,6 +59,11 @@ export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo
   }, [medido.dataUpdatedAt, obraId, queryClient]);
 
   const rastro = consulta.data;
+  const aLaVista = estado.vista === 'sin_sumar' ? (rastro?.sin_sumar ?? null) : null;
+  useEffect(() => {
+    onSinSumar?.(aLaVista);
+    return () => onSinSumar?.(null);
+  }, [aLaVista, onSinSumar]);
   const vistas: readonly [VistaDeArtefactos, string][] = [
     ['catalogo', 'Catálogo'],
     ['instalaciones', 'Instalaciones'],
