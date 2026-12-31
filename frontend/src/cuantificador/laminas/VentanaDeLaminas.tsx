@@ -22,6 +22,7 @@ import { datosDelDibujo, type TrazoDeDatos } from '../dibujo/datos';
 import type { VanoDeEscena } from '../dibujo/escena';
 import { transformacionDeVista, type VistaDelPlano } from '../vista';
 
+import { laminaDeAcabados } from './aca';
 import { laminaDeAlbanileria } from './alb';
 import { EjesYNorte } from './EjesYNorte';
 import { armarJuego, norteComoSeVe, type LaminaArmada, type TipoDeLamina } from './lamina';
@@ -40,6 +41,7 @@ interface Props {
 const TIPOS: readonly { tipo: TipoDeLamina; nombre: string }[] = [
   { tipo: 'ALB', nombre: 'Albañilería (ALB)' },
   { tipo: 'VAN', nombre: 'Puertas, ventanas y canceles (VAN)' },
+  { tipo: 'ACA', nombre: 'Acabados (ACA)' },
 ];
 
 const SIN_SERVICIO = 'Las láminas todavía no están disponibles: falta actualizar el servidor.';
@@ -101,6 +103,7 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
     const hechas = [
       ...(tipos.has('ALB') ? [laminaDeAlbanileria(entrada)] : []),
       ...(tipos.has('VAN') ? [laminaDeVanos(entrada)] : []),
+      ...(tipos.has('ACA') ? [laminaDeAcabados(entrada)] : []),
     ];
     const juego = armarJuego(hechas.flatMap((h) => h.laminas), { datos, papel, fecha: hoy(), norte });
     return { juego, escala: hechas.find((h) => h.escala !== null)?.escala ?? null, motivos: [...new Set(hechas.flatMap((h) => (h.motivo ? [h.motivo] : [])))] };
