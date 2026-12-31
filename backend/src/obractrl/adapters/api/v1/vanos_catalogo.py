@@ -30,6 +30,11 @@ from obractrl.domain.cuantificacion.carpinteria import (
     propuesta_de_pieza,
     propuesta_de_subcontrato,
 )
+from obractrl.domain.cuantificacion.como_abre import (
+    FORMAS_POR_TIPO,
+    ComoAbreNoValido,
+    comprobar_como_abre,
+)
 from obractrl.domain.shared.diccionario import Rol
 
 router = APIRouter(tags=["vanos catalogo"])
@@ -49,6 +54,7 @@ DESCRIPCION_DEL_CONCEPTO_POR_PIEZA = {
 
 ROLES_QUE_DEFINEN = (Rol.CONTROL_OBRA, Rol.COSTOS)
 TipoDeVano = Literal["puerta", "ventana", "ventanal", "cancel", "cancel_acceso", "cancel_bano", "domo", "arco", "paso", "castillo"]
+ComoAbre = Literal["una_hoja", "dos_hojas", "corrediza", "fija", "proyeccion"]
 
 
 class TipoDelArtefactoDeVano(BaseModel):
@@ -74,6 +80,7 @@ class VersionDeVanoRespuesta(BaseModel):
     alto_m: Decimal
     antepecho_m: Decimal
     jambas: bool = Field(default=False, description="Si los vanos de este tipo llevan castillos a los lados (por la regla de colocación de la hoja).")
+    como_abre: ComoAbre | None = Field(default=None, description="Cómo abre, para dibujarlo en el plano; vacío: sin elegir. No entra en ninguna cuenta.")
     concepto_id: UUID | None = Field(default=None, description="El concepto por pieza del tipo (carpintería o cancelería). Sin él, el vano no suma ninguna pieza.")
     concepto_clave: str | None = None
     concepto_descripcion: str | None = None
@@ -100,6 +107,7 @@ class VersionCambioPeticion(BaseModel):
     alto_m: Decimal | None = Field(default=None, gt=0, le=50)
     antepecho_m: Decimal | None = Field(default=None, ge=0, le=50)
     jambas: bool | None = Field(default=None, description="Que los vanos de este tipo lleven (o no) castillos de jamba.")
+    como_abre: ComoAbre | None = Field(default=None, description="Cómo abre la puerta o ventana (solo cambia el dibujo). Mandar `null` explícito lo quita.")
     concepto_id: UUID | None = Field(default=None, description="El concepto por pieza del tipo. Mandar `null` explícito lo quita.")
     artefacto_id: UUID | None = Field(default=None, description="El artefacto de puerta o ventana que lleva el tipo. Mandar `null` explícito lo quita.")
     concepto_subcontrato_id: UUID | None = Field(default=None, description="La matriz de subcontrato por m² del tipo. Mandar `null` explícito la quita.")
@@ -141,6 +149,7 @@ async def crear_version(
     propuesta_subcontrato_clave: str | None = None
     jambas = False
     artefacto_raiz_id: UUID | None = None
+    como_abre: str | None = None
     if peticion.copiar_de is not None:
         base = await repo.obtener(peticion.copiar_de)
         if base is None:
@@ -148,6 +157,8 @@ async def crear_version(
         ancho, alto, antepecho = base["ancho_m"], base["alto_m"], base["antepecho_m"]
         concepto_id, jambas = base["concepto_id"], bool(base["jambas"])
         artefacto_raiz_id = artefacto_al_copiar(peticion.tipo, base["artefacto_raiz_id"])
+        if base["como_abre"] in FORMAS_POR_TIPO.get(peticion.tipo, ()):
+            como_abre = base["como_abre"]
         if base["tipo"] == peticion.tipo:
             concepto_subcontrato_id, propuesta_subcontrato_clave = base["concepto_subcontrato_id"], base["propuesta_subcontrato_clave"]
     prefijo = PREFIJO_DEL_TIPO[peticion.tipo]
@@ -158,7 +169,7 @@ async def crear_version(
     version_id = await repo.crear(
         tipo=peticion.tipo, clave=clave, ancho_m=ancho, alto_m=alto, antepecho_m=antepecho, autor_id=ctx.usuario_id, concepto_id=concepto_id, jambas=jambas,
         concepto_subcontrato_id=concepto_subcontrato_id, propuesta_subcontrato_clave=propuesta_subcontrato_clave,
-        artefacto_raiz_id=artefacto_raiz_id,
+        artefacto_raiz_id=artefacto_raiz_id, como_abre=como_abre,
     )
     await sesion.commit()
     return (await _versiones([await repo.obtener(version_id) or {}], artefactos))[0]
@@ -169,7 +180,7 @@ async def crear_version(
     response_model=VersionDeVanoRespuesta,
     summary="Cambiar la clave o las medidas de una versión (cambia el catálogo)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_DEFINEN))],
-    responses={404: {"description": "La versión no existe."}, 422: {"description": "Esa clave ya existe."}},
+    responses={404: {"description": "La versión no existe."}, 422: {"description": "Esa clave ya existe, o ese tipo no abre así."}},
 )
 async def cambiar_version(
     version_id: UUID, peticion: VersionCambioPeticion, sesion: SesionRLS, ctx: ContextoActual, vanos: GestionarVanosDep, artefactos: GestionarArtefactosDep
@@ -183,6 +194,12 @@ async def cambiar_version(
         cambios["artefacto_raiz_id"] = (
             None if peticion.artefacto_id is None else await artefactos.raiz_para_tipo_de_vano(peticion.artefacto_id, version["tipo"])
         )
+    if "como_abre" in peticion.model_fields_set:
+        try:
+            comprobar_como_abre(version["tipo"], peticion.como_abre)
+        except ComoAbreNoValido as error:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error)) from error
+        cambios["como_abre"] = peticion.como_abre
     for campo in ("concepto_id", "concepto_subcontrato_id"):
         if campo in peticion.model_fields_set and getattr(peticion, campo) is None:
             cambios[campo] = None  # quitarlo es un cambio tan válido como ponerlo

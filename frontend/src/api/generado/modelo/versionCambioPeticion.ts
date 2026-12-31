@@ -10,6 +10,7 @@ import type { VersionCambioPeticionAnchoM } from "./versionCambioPeticionAnchoM"
 import type { VersionCambioPeticionAltoM } from "./versionCambioPeticionAltoM";
 import type { VersionCambioPeticionAntepechoM } from "./versionCambioPeticionAntepechoM";
 import type { VersionCambioPeticionJambas } from "./versionCambioPeticionJambas";
+import type { VersionCambioPeticionComoAbre } from "./versionCambioPeticionComoAbre";
 import type { VersionCambioPeticionConceptoId } from "./versionCambioPeticionConceptoId";
 import type { VersionCambioPeticionArtefactoId } from "./versionCambioPeticionArtefactoId";
 import type { VersionCambioPeticionConceptoSubcontratoId } from "./versionCambioPeticionConceptoSubcontratoId";
@@ -21,6 +22,8 @@ export interface VersionCambioPeticion {
   antepecho_m?: VersionCambioPeticionAntepechoM;
   /** Que los vanos de este tipo lleven (o no) castillos de jamba. */
   jambas?: VersionCambioPeticionJambas;
+  /** Cómo abre la puerta o ventana (solo cambia el dibujo). Mandar `null` explícito lo quita. */
+  como_abre?: VersionCambioPeticionComoAbre;
   /** El concepto por pieza del tipo. Mandar `null` explícito lo quita. */
   concepto_id?: VersionCambioPeticionConceptoId;
   /** El artefacto de puerta o ventana que lleva el tipo. Mandar `null` explícito lo quita. */

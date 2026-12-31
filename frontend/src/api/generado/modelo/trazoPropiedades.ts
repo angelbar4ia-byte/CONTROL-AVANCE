@@ -27,6 +27,7 @@ import type { TrazoPropiedadesEspacioId } from "./trazoPropiedadesEspacioId";
 import type { TrazoPropiedadesEspacioComparteId } from "./trazoPropiedadesEspacioComparteId";
 import type { TrazoPropiedadesEspacioRepartoPct } from "./trazoPropiedadesEspacioRepartoPct";
 import type { ConexionDeMuro } from "./conexionDeMuro";
+import type { TrazoPropiedadesServicio } from "./trazoPropiedadesServicio";
 import type { TrazoPropiedadesMedicionId } from "./trazoPropiedadesMedicionId";
 import type { TrazoPropiedadesForma } from "./trazoPropiedadesForma";
 import type { TrazoPropiedadesPropuestaOrigen } from "./trazoPropiedadesPropuestaOrigen";
@@ -80,6 +81,8 @@ export interface TrazoPropiedades {
   espacio_reparto_pct?: TrazoPropiedadesEspacioRepartoPct;
   /** Extremos del muro que continúan en otro (D-629): el plano cierra la esquina al dibujar el cuerpo. */
   conexiones?: ConexionDeMuro[];
+  /** Si el trazo es el recorrido de una instalación, de qué servicio: el plano lo dibuja de su color. */
+  servicio?: TrazoPropiedadesServicio;
   /** La medición a la que pertenece el trazo (0088); `null` = suelto. */
   medicion_id?: TrazoPropiedadesMedicionId;
   /** Plantilla con la que se estampó un punto con forma. */

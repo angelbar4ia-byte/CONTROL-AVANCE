@@ -57,7 +57,7 @@ interface ZonaParaEtiqueta {
 }
 
 /** Lo que se escribe sobre el plano: el nombre, la altura libre y el espesor de cada losa; la cota y el rótulo de cada punto de nivel. */
-export function etiquetasDeZonas(trazos: readonly TrazoConRol[], zonas: readonly ZonaParaEtiqueta[]): EtiquetaDeMedida[] {
+export function etiquetasDeZonas(trazos: readonly TrazoConRol[], zonas: readonly ZonaParaEtiqueta[], enEsquina = false): EtiquetaDeMedida[] {
   const salida: EtiquetaDeMedida[] = [];
   for (const t of trazos) {
     const p = t.properties;
@@ -68,6 +68,7 @@ export function etiquetasDeZonas(trazos: readonly TrazoConRol[], zonas: readonly
       salida.push({
         tipo: 'area',
         punto: centroide(anillo),
+        ...(enEsquina ? { esquina: anillo } : {}),
         titulo: z.sin_losa ? `Sin losa · ${z.nombre}` : `Losa · ${z.nombre}`,
         texto: z.sin_losa ? 'vacío del nivel' : `libre ${M.format(Number(z.altura_libre_m))} · e ${M.format(Number(p.losa_espesor_m ?? z.espesor_m))}${p.losa_espesor_m ? ' (subzona)' : ''}`,
       });

@@ -36841,7 +36841,7 @@
             "description": "La versión no existe."
           },
           "422": {
-            "description": "Esa clave ya existe."
+            "description": "Esa clave ya existe, o ese tipo no abre así."
           }
         }
       },
@@ -46777,6 +46777,38 @@
             "type": "array",
             "title": "Medidas",
             "description": "En una puerta o ventana: lo que mide cada elemento que le aplica."
+          },
+          "cara_izquierda": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara Izquierda",
+            "description": "En una puerta o ventana: a qué da el lado izquierdo del muro, según como corre su línea en la hoja. Para dibujarla."
+          },
+          "cara_derecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara Derecha",
+            "description": "Lo mismo del lado derecho."
           }
         },
         "type": "object",
@@ -117062,6 +117094,25 @@
             "title": "Conexiones",
             "description": "Extremos del muro que continúan en otro (D-629): el plano cierra la esquina al dibujar el cuerpo."
           },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "agua",
+                  "agua_caliente",
+                  "drenaje",
+                  "electrica",
+                  "gas"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio",
+            "description": "Si el trazo es el recorrido de una instalación, de qué servicio: el plano lo dibuja de su color."
+          },
           "medicion_id": {
             "anyOf": [
               {
@@ -118726,6 +118777,25 @@
             ],
             "title": "Version Id"
           },
+          "como_abre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "una_hoja",
+                  "dos_hojas",
+                  "corrediza",
+                  "fija",
+                  "proyeccion"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Como Abre",
+            "description": "Cómo abre, según su tipo de vano; vacío: sin elegir. Solo para dibujarlo."
+          },
           "concepto": {
             "anyOf": [
               {
@@ -120138,6 +120208,25 @@
             "title": "Jambas",
             "description": "Que los vanos de este tipo lleven (o no) castillos de jamba."
           },
+          "como_abre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "una_hoja",
+                  "dos_hojas",
+                  "corrediza",
+                  "fija",
+                  "proyeccion"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Como Abre",
+            "description": "Cómo abre la puerta o ventana (solo cambia el dibujo). Mandar `null` explícito lo quita."
+          },
           "concepto_id": {
             "anyOf": [
               {
@@ -120882,6 +120971,25 @@
             "title": "Jambas",
             "description": "Si los vanos de este tipo llevan castillos a los lados (por la regla de colocación de la hoja).",
             "default": false
+          },
+          "como_abre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "una_hoja",
+                  "dos_hojas",
+                  "corrediza",
+                  "fija",
+                  "proyeccion"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Como Abre",
+            "description": "Cómo abre, para dibujarlo en el plano; vacío: sin elegir. No entra en ninguna cuenta."
           },
           "concepto_id": {
             "anyOf": [

@@ -85,6 +85,7 @@ from obractrl.application.casos_uso.cuantificar import (
     ResultadoDeRecalculo,
 )
 from obractrl.domain.cuantificacion.muro import ParteDeAltura, altura_efectiva
+from obractrl.domain.cuantificacion.servicio_de_recorrido import servicio_del_recorrido
 from obractrl.domain.shared.diccionario import FuenteTrazo, MedidaCuantificacion, Rol
 from obractrl.infrastructure.storage.r2 import firmar_descarga
 
@@ -1074,6 +1075,9 @@ class TrazoPropiedades(BaseModel):
         default_factory=list,
         description="Extremos del muro que continúan en otro (D-629): el plano cierra la esquina al dibujar el cuerpo.",
     )
+    servicio: Literal["agua", "agua_caliente", "drenaje", "electrica", "gas"] | None = Field(
+        default=None, description="Si el trazo es el recorrido de una instalación, de qué servicio: el plano lo dibuja de su color."
+    )
     medicion_id: UUID | None = Field(
         default=None, description="La medición a la que pertenece el trazo (0088); `null` = suelto."
     )
@@ -1235,6 +1239,7 @@ async def trazos_de_plano(
                     espacio_comparte_id=trazo.get("espacio_comparte_id"),
                     espacio_reparto_pct=trazo.get("espacio_reparto_pct"),
                     conexiones=[ConexionDeMuro(**c) for c in trazo.get("conexiones", [])],
+                    servicio=servicio_del_recorrido(*trazo["recorrido"]) if trazo.get("recorrido") else None,
                     medicion_id=trazo.get("medicion_id"),
                     forma=trazo.get("forma"),
                     n_huecos=int(trazo.get("n_huecos") or 0),
@@ -2086,6 +2091,9 @@ async def fusionar_muros(
 
 class VanoEnPlanoRespuesta(BaseModel):
     version_id: UUID | None = None
+    como_abre: Literal["una_hoja", "dos_hojas", "corrediza", "fija", "proyeccion"] | None = Field(
+        default=None, description="Cómo abre, según su tipo de vano; vacío: sin elegir. Solo para dibujarlo."
+    )
     concepto: ConceptoDelVanoRespuesta | None = None
     concepto_propio_id: UUID | None = None
     concepto_propuesto: bool = False

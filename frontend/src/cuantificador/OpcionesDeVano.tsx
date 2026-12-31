@@ -25,7 +25,7 @@ import { queryClient } from '@/app/queryClient';
 import { CampoDecimal } from './CampoDecimal';
 import { LoQueLlevaElVano } from './LoQueLlevaElVano';
 import { numeroTecleado } from './volumen';
-import { TIPOS_DE_VANO, llevaAntepecho, type TipoDeVano } from './vanos';
+import { FORMAS_DE_ABRIR_POR_TIPO, NOMBRE_DE_COMO_ABRE, TIPOS_DE_VANO, llevaAntepecho, type TipoDeVano } from './vanos';
 
 /** Dónde del vano cae el clic: a lo largo del muro (i/c/d) y a lo ancho (i = una cara, c = centro, d = la otra). */
 export interface AnclaDeVano {
@@ -110,6 +110,7 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
   const delTipo = versiones.filter((v) => v.tipo === opciones.tipo);
   const version = versionDelVano(versiones, opciones);
   const esVentana = llevaAntepecho(opciones.tipo);
+  const formasDeAbrir = FORMAS_DE_ABRIR_POR_TIPO[opciones.tipo] ?? [];
 
   const [clave, setClave] = useState('');
   const [ancho, setAncho] = useState('');
@@ -166,6 +167,19 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
       onAviso(pide ? `Los vanos ${version.clave} llevan castillos en las jambas.` : `Los vanos ${version.clave} ya no piden castillos en las jambas.`);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'No se pudo guardar las jambas.');
+      recargar();
+    }
+  }
+
+  /** Cómo abre el tipo: cambia el dibujo de los vanos puestos, ninguna medida. Elegir la activa la quita. */
+  async function elegirComoAbre(forma: (typeof formasDeAbrir)[number]) {
+    if (!version || !puedeDefinir) return;
+    try {
+      await cambiar.mutateAsync({ versionId: version.id, data: { como_abre: version.como_abre === forma ? null : forma } });
+      recargar();
+      void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/vanos') });
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'No se pudo guardar cómo abre.');
       recargar();
     }
   }
@@ -385,6 +399,25 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
               />
             </label>
           </div>
+          {version && formasDeAbrir.length > 0 && (
+            <>
+              <div className="text-xs text-mute">Cómo abre{version.como_abre ? '' : ' · Sin elegir'}</div>
+              <div className="row" role="group" aria-label="Cómo abre" style={{ gap: 4, flexWrap: 'wrap' }}>
+                {formasDeAbrir.map((forma) => (
+                  <button
+                    key={forma}
+                    type="button"
+                    className={version.como_abre === forma ? 'btn btn--sm btn--primary' : 'btn btn--sm'}
+                    aria-pressed={version.como_abre === forma}
+                    disabled={!puedeDefinir || cambiar.isPending}
+                    onClick={() => void elegirComoAbre(forma)}
+                  >
+                    {NOMBRE_DE_COMO_ABRE[forma]}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </>
       ) : (
         <div style={{ display: 'grid', gap: 6 }}>

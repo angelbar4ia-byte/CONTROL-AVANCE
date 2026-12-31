@@ -40,7 +40,7 @@ CONCEPTO_DE_PARTIDA = {"P-01": "CAR-02010", "P-02": "CAR-02010", "P-03": "CAR-02
 
 # El tipo con su concepto por pieza: el que se le puso o, si propuso uno nuevo por la bandeja y ya se autorizó, el que se dio de alta.
 _SELECT = """
-    select vv.id, vv.tipo, vv.clave, vv.ancho_m, vv.alto_m, vv.antepecho_m, vv.jambas, vv.propuesta_clave, vv.propuesta_subcontrato_clave, vv.artefacto_raiz_id,
+    select vv.id, vv.tipo, vv.clave, vv.ancho_m, vv.alto_m, vv.antepecho_m, vv.jambas, vv.como_abre, vv.propuesta_clave, vv.propuesta_subcontrato_clave, vv.artefacto_raiz_id,
            cc.id as concepto_id, cc.clave as concepto_clave, cc.descripcion as concepto_descripcion, uc.clave as concepto_unidad,
            (select p.estado from propuesta_de_estructura p
              where vv.propuesta_clave is not null and p.org_id = vv.org_id and upper(p.concepto_clave) = upper(vv.propuesta_clave) and p.clase = 'concepto_nuevo'
@@ -123,19 +123,20 @@ class RepositorioVanosVersionSQL:
         self, *, tipo: str, clave: str, ancho_m: Decimal, alto_m: Decimal, antepecho_m: Decimal, autor_id: UUID,
         concepto_id: UUID | None = None, jambas: bool = False, propuesta_clave: str | None = None,
         concepto_subcontrato_id: UUID | None = None, propuesta_subcontrato_clave: str | None = None, artefacto_raiz_id: UUID | None = None,
+        como_abre: str | None = None,
     ) -> UUID:
         return (
             await self._sesion.execute(
                 text(
-                    "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, jambas, propuesta_clave, concepto_subcontrato_id, propuesta_subcontrato_clave, artefacto_raiz_id) "
+                    "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, jambas, propuesta_clave, concepto_subcontrato_id, propuesta_subcontrato_clave, artefacto_raiz_id, como_abre) "
                     "values (cast(current_setting('app.org_id') as uuid), :tipo, :clave, :a, :h, :s, :autor, cast(:concepto as uuid), :jambas, :propuesta, cast(:subcontrato as uuid), :propuesta_sub, "
-                    "cast(:artefacto as uuid)) returning id"
+                    "cast(:artefacto as uuid), :como_abre) returning id"
                 ),
                 {
                     "tipo": tipo, "clave": clave, "a": ancho_m, "h": alto_m, "s": antepecho_m, "autor": str(autor_id),
                     "concepto": str(concepto_id) if concepto_id else None, "jambas": jambas, "propuesta": propuesta_clave,
                     "subcontrato": str(concepto_subcontrato_id) if concepto_subcontrato_id else None, "propuesta_sub": propuesta_subcontrato_clave,
-                    "artefacto": str(artefacto_raiz_id) if artefacto_raiz_id else None,
+                    "artefacto": str(artefacto_raiz_id) if artefacto_raiz_id else None, "como_abre": como_abre,
                 },
             )
         ).scalar_one()

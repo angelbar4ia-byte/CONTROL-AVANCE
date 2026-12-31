@@ -817,6 +817,8 @@ class ColocarArtefactos:
                     "version_para_actualizar": con if con and con > c["version"] else None,
                     "ya_contados": de_vanos.get(str(c["id"]), {}).get("ya_contados", {}),
                     "caras": de_vanos.get(str(c["id"]), {}).get("caras"), "medidas": de_vanos.get(str(c["id"]), {}).get("medidas", []),
+                    "cara_izquierda": de_vanos.get(str(c["id"]), {}).get("cara_izquierda"),
+                    "cara_derecha": de_vanos.get(str(c["id"]), {}).get("cara_derecha"),
                     "recorridos": recorridos.get(str(c["id"]), []), "aviso_de_recorrido": None, "lineas": lineas.get(str(c["id"]), []),
                 }
             )

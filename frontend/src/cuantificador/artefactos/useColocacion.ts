@@ -17,6 +17,9 @@ import type { Punto } from '../geometria';
 
 import { ES_DE_ARTEFACTOS } from './EditorDeArtefacto';
 
+/** La lista mientras no llega: siempre la misma, para que lo que depende de ella no se rehaga en cada pintada. */
+const SIN_COLOCADOS: readonly ArtefactoColocado[] = [];
+
 export function useColocacion(planoId: string, onAviso: (aviso: string) => void) {
   const qc = useQueryClient();
   const [activo, setActivo] = useState<Artefacto | null>(null);
@@ -194,5 +197,5 @@ export function useColocacion(planoId: string, onAviso: (aviso: string) => void)
     return hecho;
   }
 
-  return { juego, tipo, setTipo, elegirJuego, pendientes, encolar, esperar, colocarVarios, colocarJuego, activo, puestos, elegir, colocar, ponerEnVano, recolocar, copiaDe, colocados: consulta.data ?? [], refrescar, descontar: () => setPuestos((n) => Math.max(0, n - 1)) };
+  return { juego, tipo, setTipo, elegirJuego, pendientes, encolar, esperar, colocarVarios, colocarJuego, activo, puestos, elegir, colocar, ponerEnVano, recolocar, copiaDe, colocados: consulta.data ?? SIN_COLOCADOS, cargando: consulta.isLoading, refrescar, descontar: () => setPuestos((n) => Math.max(0, n - 1)) };
 }

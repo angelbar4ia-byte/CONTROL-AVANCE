@@ -233,6 +233,7 @@ import {
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
 import { ALTURA_DE_HERRAMIENTA_M, alturaBaseDeLaPlantilla } from './alturaDeHerramienta';
 import { useListarPlantillasApiV1MuroPlantillasGet } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
+import { useOrigenesDeLaHojaApiV1PlanosPlanoIdOrigenesDeInstalacionGet } from '@/api/generado/instalaciones-autotrazadas/instalaciones-autotrazadas';
 import {
   getVerRedApiV1PlanosPlanoIdRedDeMurosGetQueryKey,
   useMoverNodoApiV1RedDeMurosNodosNodoIdPatch,
@@ -320,6 +321,7 @@ import { resumenDePantalla, type TrazoParaResumen } from './resumen';
 import { confirmarSiYaEsSalida, puntosDeSalida } from './salidas/unaSolaVez';
 import { ReemplazarEnlace } from './ReemplazarEnlace';
 import { Visor, type NotaVisible, type Seleccion, type TrazoVisible } from './Visor';
+import { datosDelDibujo, type TrazoDeDatos } from './dibujo/datos';
 import {
   PUNTOS_MINIMOS_DE_HUECO,
   aWkt,
@@ -997,6 +999,7 @@ export function EspacioDeTrazo({
         porRevisar: f.properties.por_revisar,
         aprobado: f.properties.aprobado_en != null,
         resaltado: trazosDeLaMedicion.has(f.id),
+        conColor: filtrando,
         // El color de su medición; sin medición, el de su concepto (para distinguir los trazos de cada concepto).
         ...(() => {
           const deMedicion = f.properties.medicion_id ? coloresDeMedicion.get(f.properties.medicion_id) : undefined;
@@ -1019,7 +1022,7 @@ export function EspacioDeTrazo({
               )
             : undefined,
       })),
-    [featuresVisibles, unidadesPorMetro, trazosDeLaMedicion, coloresDeMedicion],
+    [featuresVisibles, unidadesPorMetro, trazosDeLaMedicion, coloresDeMedicion, filtrando],
   );
   // Las marcas de la solicitud se pintan como una capa propia con su color: no son trazos del proyecto.
   const lineasDelPlano = useMemo(() => trazosDeLineas(colocacion.colocados), [colocacion.colocados]);
@@ -1039,6 +1042,22 @@ export function EspacioDeTrazo({
       })),
     ],
     [trazosVisibles, marcasDelPlanoSolicitud, lineasDelPlano],
+  );
+  // El dibujo del plano (muros, muebles, salidas, tuberías…). Sin escala calibrada no hay metros con qué dibujarlo: se ve como siempre.
+  const origenesDeLaHoja = useOrigenesDeLaHojaApiV1PlanosPlanoIdOrigenesDeInstalacionGet(planoElegido, { query: { enabled: planoElegido !== '' } });
+  // El muro sin material propio toma el de su plantilla (la misma consulta de arriba, que aquí se pide si algún muro la necesita).
+  const plantillasDelDibujo = useListarPlantillasApiV1MuroPlantillasGet({
+    query: { enabled: features.some((f) => f.properties.muro_plantilla_id != null && !f.properties.muro_material) },
+  });
+  const materialDePlantilla = useMemo(() => new Map((plantillasDelDibujo.data ?? []).map((p) => [p.id, p.material])), [plantillasDelDibujo.data]);
+  const dibujo = useMemo(
+    () =>
+      escalaDelPlano !== null && escalaDelPlano > 0
+        ? datosDelDibujo(featuresVisibles as unknown as readonly TrazoDeDatos[], colocacion.colocados, {
+            unidadesPorMetro, materialDePlantilla, origenes: origenesDeLaHoja.data,
+          })
+        : null,
+    [escalaDelPlano, featuresVisibles, colocacion.colocados, unidadesPorMetro, materialDePlantilla, origenesDeLaHoja.data],
   );
   const notasConsulta = useNotasDePlanoApiV1PlanosPlanoIdNotasGet<
     NotaPlanoDetalleRespuesta[],
@@ -1243,22 +1262,29 @@ export function EspacioDeTrazo({
     query: { enabled: planoElegido !== '', retry: false },
   });
   /** Los vanos del plano ya listos para dibujar: el ancho viene en unidades de plano. */
-  const vanosVisibles = (vanosConsulta.data ?? []).map((v) => ({
-    id: v.id,
-    trazoId: v.trazo_id,
-    x: v.x,
-    y: v.y,
-    angulo: v.angulo,
-    anchoPlano: v.ancho_plano,
-    clave: v.clave,
-    tipo: v.tipo,
-    piezas: v.piezas,
-    bisagra: v.bisagra,
-    ladoHoja: v.lado_hoja,
-    aperturaGrados: v.apertura_grados,
-    ladoMuro: v.lado_muro,
-    grosorPlano: v.grosor_plano,
-  }));
+  const vanosVisibles = useMemo(
+    () =>
+      (vanosConsulta.data ?? []).map((v) => ({
+        id: v.id,
+        trazoId: v.trazo_id,
+        x: v.x,
+        y: v.y,
+        angulo: v.angulo,
+        anchoPlano: v.ancho_plano,
+        clave: v.clave,
+        tipo: v.tipo,
+        piezas: v.piezas,
+        bisagra: v.bisagra,
+        ladoHoja: v.lado_hoja,
+        aperturaGrados: v.apertura_grados,
+        ladoMuro: v.lado_muro,
+        grosorPlano: v.grosor_plano,
+        anchoM: Number(v.ancho_m),
+        altoM: Number(v.alto_m),
+        comoAbre: v.como_abre,
+      })),
+    [vanosConsulta.data],
+  );
   const [anguloLibre, setAnguloLibre] = useState('15');
 
   const refrescarHistorial = () => setVersionHistorial((v) => v + 1);
@@ -3303,9 +3329,10 @@ export function EspacioDeTrazo({
   const etiquetasConZonas = useMemo(
     () => [
       ...etiquetas,
-      ...etiquetasDeZonas(featuresVisibles, zonasDelPlano.data?.zonas ?? []),
+      // Con el plano dibujado, el nombre de la losa va en una esquina y deja ver lo que hay adentro.
+      ...etiquetasDeZonas(featuresVisibles, zonasDelPlano.data?.zonas ?? [], dibujo !== null),
     ],
-    [etiquetas, featuresVisibles, zonasDelPlano.data],
+    [etiquetas, featuresVisibles, zonasDelPlano.data, dibujo],
   );
   const cotas = useMemo(
     () => (mostrarCotas ? featuresVisibles.flatMap((f) => cotasDe(f.geometry, escalaDelPlano, f.properties.pendiente_pct)) : []),
@@ -4686,6 +4713,8 @@ export function EspacioDeTrazo({
                 claveDePlano={planoElegido}
                 vistaDelPlano={vistaDelPlano}
                 fondoUrl={fondoUrl}
+                // Al abrir se arma una sola vez, con todo ya en la mano, y no una por cada respuesta que llega.
+                dibujo={colocacion.cargando || vanosConsulta.isLoading || castillosDeLaRed.isLoading || origenesDeLaHoja.isLoading ? null : dibujo}
                 trazos={trazosConMarcas}
                 caraMarcada={trazoDeLaCaraMarcada}
                 empalme={empalmeAbierto ? fantasmasPorTraer.map((f) => ({ id: f.id, geometry: f.geometry })) : undefined}

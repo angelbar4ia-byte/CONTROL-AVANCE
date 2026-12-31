@@ -2519,8 +2519,8 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
    rellenaría y parecería que no descuenta. */
 .visor__trazo path { fill-rule: evenodd; }
 .visor__trazo circle { stroke-width: 1; fill: var(--c-trazo, var(--c-accent)); }
-.visor__trazo path { fill-opacity: .45; }
-.visor__trazo.is-selected path { stroke: var(--c-accent-strong); stroke-width: 3.5; fill-opacity: .7; }
+.visor__trazo path { fill-opacity: .16; }
+.visor__trazo.is-selected path { stroke: var(--c-accent-strong); stroke-width: 3.5; fill-opacity: .3; }
 .visor__trazo.is-selected circle { fill: var(--c-accent-strong); }
 .visor__trazo.is-por-revisar path,
 .visor__trazo.is-por-revisar circle { stroke: var(--c-warn); stroke-dasharray: 6 4; }
@@ -3606,6 +3606,138 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 .visor__artefacto--movible { pointer-events: auto; cursor: move; }
 .visor__artefacto--guardando { opacity: 0.6; }
 .visor__artefacto--propuesta circle { fill: var(--c-warn-soft); stroke: var(--c-warn); stroke-width: 2; stroke-dasharray: 3 2; }
+
+/* ── El dibujo del plano (`cuantificador/dibujo`): muros con trama, puertas y ventanas, muebles, salidas, tuberías y rótulos ──
+   La capa no recibe el puntero. Lo que se toca es lo de siempre, que queda debajo o encima sin verse (`is-dibujado`). */
+.visor {
+  --d-papel: #ffffff; --d-tinta: #1d2430; --d-tinta2: #5a6473;
+  --d-tabique: #f5dfd3; --d-tabique-l: #c07a5e; --d-cantera: #f8dcde; --d-cantera-l: #b96f76; --d-sillar: #f7ecc9; --d-sillar-l: #ae8f33;
+  --d-block: #eaedf1; --d-block-l: #808a9a; --d-concreto: #e1e4e8; --d-concreto-l: #6d7686;
+  --d-vidrio: #d5eaf8; --d-vidrio-l: #2468a2; --d-madera: #ecd2a2; --d-marco: #cda566;
+  --d-af: #1f77d0; --d-ac: #cf4226; --d-dr: #8d6235; --d-el: #7a45c4; --d-ga: #946700; --d-ch: #117f74; --d-td: #4353b5;
+  --d-losa: #3b68b8; --d-aviso: #b86e00; --d-bien: #1d7f4e; --d-elige: #1f6fe0;
+}
+html[data-theme="oscuro"] .visor {
+  --d-papel: #14181f; --d-tinta: #eef1f5; --d-tinta2: #a3adbb;
+  --d-tabique: #452c23; --d-tabique-l: #c98467; --d-cantera: #54343a; --d-cantera-l: #e0a4ab; --d-sillar: #443a1c; --d-sillar-l: #d8ba5d;
+  --d-block: #2d333d; --d-block-l: #98a2b2; --d-concreto: #343a44; --d-concreto-l: #a5aebd;
+  --d-vidrio: #1b3d54; --d-vidrio-l: #85c4ef; --d-madera: #6f5733; --d-marco: #9a7a48;
+  --d-af: #62b0f5; --d-ac: #f5866a; --d-dr: #cfa06c; --d-el: #bb9bf5; --d-ga: #e5b94a; --d-ch: #4fc7b9; --d-td: #93a1f2;
+  --d-losa: #86aef0; --d-aviso: #f0b04e; --d-bien: #63c994; --d-elige: #7db4ff;
+}
+/* La hoja se atenúa para que lo dibujado mande; en oscuro se invierte sin perder sus colores. */
+.visor__papel { fill: var(--d-papel); }
+.visor__hoja { opacity: .62; }
+html[data-theme="oscuro"] .visor__hoja { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; opacity: .6; }
+
+/* Con colores transparentes y no con `opacity`: cada `opacity` es una capa más que el navegador compone en cada movimiento. */
+.visor__trazo.is-dibujado path, .visor__trazo.is-dibujado polygon, .visor__trazo.is-dibujado circle { fill: transparent !important; stroke: transparent !important; }
+/* El punto elegido se ve como asa: por él se arrastra. */
+.visor__trazo.is-dibujado.is-selected circle { fill: var(--d-papel) !important; stroke: var(--d-elige) !important; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.visor__vano-grupo.is-dibujado .visor__vano, .visor__vano-grupo.is-dibujado .visor__rotulo { fill: transparent !important; stroke: transparent !important; }
+.visor__castillo.is-dibujado:not(.is-elegido):not(.is-del-muro):not(.is-ajustado) .visor__castillo-pieza { fill: transparent; stroke: transparent; }
+.visor__castillo.is-dibujado.is-del-muro:not(.is-elegido) .visor__castillo-pieza, .visor__castillo.is-dibujado.is-ajustado:not(.is-elegido) .visor__castillo-pieza { fill: none; }
+.visor__castillo.is-dibujado:not(.is-elegido):not(:hover) .visor__rotulo:not(.visor__lectura) { fill: transparent; stroke: transparent; }
+.visor__artefacto--dibujado circle, .visor__artefacto--dibujado line, .visor__artefacto--dibujado text { fill: transparent !important; stroke: transparent !important; }
+.visor__rotulo-medida--esquina .visor__rotulo-caja, .visor__rotulo-medida--esquina .visor__rotulo-barra { fill: transparent; stroke: transparent; }
+.visor__rotulo-medida--esquina .visor__rotulo-titulo, .visor__rotulo-medida--esquina .visor__rotulo-valor {
+  fill: var(--d-losa); paint-order: stroke; stroke: var(--d-papel); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke;
+}
+
+/* El plano en su propia capa del navegador: lo que cambia fuera de él (las coordenadas al mover el puntero) no lo vuelve a componer entero. */
+svg.visor { will-change: transform; }
+.visor__dibujo { pointer-events: none; }
+.visor__dibujo * { vector-effect: none; }
+.visor__dibujo text { font-family: var(--f-mono); font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.visor__dibujo .t-tabique { fill: var(--d-tabique); }
+.visor__dibujo .t-cantera { fill: var(--d-cantera); }
+.visor__dibujo .t-sillar { fill: var(--d-sillar); }
+.visor__dibujo .t-block { fill: var(--d-block); }
+.visor__dibujo .t-concreto { fill: var(--d-concreto); }
+.visor__dibujo .t-liso { fill: var(--d-papel); }
+.visor__dibujo .l-tabique, .visor__dibujo .l-cantera, .visor__dibujo .l-sillar, .visor__dibujo .l-block, .visor__dibujo .l-concreto { fill: none; stroke-width: 1; }
+.visor__dibujo .l-tabique { stroke: var(--d-tabique-l); }
+.visor__dibujo .l-cantera { stroke: var(--d-cantera-l); }
+.visor__dibujo .l-sillar { stroke: var(--d-sillar-l); }
+.visor__dibujo .l-block { stroke: var(--d-block-l); }
+.visor__dibujo .l-concreto { stroke: var(--d-concreto-l); }
+.visor__dibujo .m-borde { fill: var(--d-tinta); stroke: var(--d-tinta); stroke-width: 2.6; stroke-linejoin: miter; }
+.visor__dibujo .m-color { fill-opacity: .45; }
+.visor__dibujo .v-corte { fill: var(--d-papel); }
+.visor__dibujo .v-jamba { fill: none; stroke: var(--d-tinta); stroke-width: 1.6; }
+.visor__dibujo .v-umbral { fill: none; stroke: var(--d-tinta2); stroke-width: .9; stroke-opacity: .55; }
+.visor__dibujo .v-chambrana { fill: var(--d-marco); stroke: var(--d-tinta); stroke-width: 1; }
+.visor__dibujo .v-hoja { fill: var(--d-madera); stroke: var(--d-tinta); stroke-width: 1.3; }
+.visor__dibujo .v-barre { fill: var(--d-marco); fill-opacity: .13; }
+.visor__dibujo .v-arco { fill: none; stroke: var(--d-tinta2); stroke-width: 1.1; }
+.visor__dibujo .v-gozne { fill: var(--d-tinta); }
+.visor__dibujo .v-chapa { fill: none; stroke: var(--d-tinta); stroke-width: 1.5; stroke-linejoin: round; }
+.visor__dibujo .v-vidrio { fill: var(--d-vidrio); }
+.visor__dibujo .v-borde { fill: none; stroke: var(--d-tinta); stroke-width: 1; }
+.visor__dibujo .v-cristal { fill: var(--d-papel); stroke: var(--d-vidrio-l); stroke-width: 1.1; }
+.visor__dibujo .v-luna { fill: none; stroke: var(--d-vidrio-l); stroke-width: 1.5; }
+.visor__dibujo .v-montante { fill: var(--d-vidrio-l); }
+.visor__dibujo .v-riel { fill: none; stroke: var(--d-tinta2); stroke-width: .8; }
+.visor__dibujo .v-poste { fill: var(--d-tinta); }
+.visor__dibujo .v-flecha { fill: none; stroke: var(--d-tinta); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.visor__dibujo .v-proy { fill: none; stroke: var(--d-tinta2); stroke-width: 1.2; stroke-dasharray: 5 3.5; }
+.visor__dibujo .v-cantera { fill: var(--d-cantera); stroke: var(--d-cantera-l); stroke-width: 1.3; }
+.visor__dibujo .v-repison { fill-opacity: .55; }
+.visor__dibujo .k-pieza { fill: var(--d-tinta); }
+.visor__dibujo .k-estribo { fill: none; stroke: var(--d-papel); stroke-width: 1.2; }
+.visor__dibujo .k-varilla { fill: var(--d-papel); }
+.visor__dibujo .l-losa { fill: none; stroke: var(--d-losa); stroke-width: 1.2; stroke-dasharray: 9 4; }
+.visor__dibujo .l-losa--elegida { fill: var(--d-losa); fill-opacity: .12; stroke-width: 2; }
+.visor__dibujo .s-af { --c: var(--d-af); }
+.visor__dibujo .s-ac { --c: var(--d-ac); }
+.visor__dibujo .s-dr { --c: var(--d-dr); }
+.visor__dibujo .s-el { --c: var(--d-el); }
+.visor__dibujo .s-ga { --c: var(--d-ga); }
+.visor__dibujo .s-ch { --c: var(--d-ch); }
+.visor__dibujo .s-td { --c: var(--d-td); }
+.visor__dibujo .s-otra { --c: var(--d-tinta2); }
+.visor__dibujo .tubos path { fill: none; stroke: var(--c); stroke-width: 1.3; stroke-linecap: round; stroke-opacity: .8; }
+.visor__dibujo .tubos.s-dr path { stroke-width: 2; stroke-dasharray: 7 4; stroke-linecap: butt; }
+.visor__dibujo .linea path { fill: none; stroke: var(--c); stroke-width: 3.4; stroke-linejoin: round; stroke-linecap: round; }
+.visor__dibujo .linea .linea-orla { stroke: var(--d-papel); stroke-width: 7; stroke-opacity: .85; stroke-dasharray: none; }
+.visor__dibujo .linea.s-ac .linea-eje { stroke-dasharray: 10 7; }
+.visor__dibujo .linea.s-dr .linea-eje { stroke-width: 4.6; }
+.visor__dibujo .linea.s-ch .linea-eje { stroke-dasharray: 1 7; }
+.visor__dibujo .linea.s-td .linea-eje { stroke-dasharray: 14 6 1 6; }
+.visor__dibujo .linea.s-ga .linea-eje { stroke-dasharray: 9 4 2 4; }
+.visor__dibujo .origen-fondo { fill: var(--c); stroke: var(--d-papel); stroke-width: 1.5; }
+.visor__dibujo .origen-letra { fill: var(--d-papel); }
+.visor__dibujo .s-c { fill: var(--d-papel); stroke: var(--d-tinta); stroke-width: 1.25; stroke-linejoin: round; }
+.visor__dibujo .s-f { fill: none; stroke: var(--d-tinta2); stroke-width: .95; stroke-linecap: round; stroke-linejoin: round; }
+.visor__dibujo .s-t { fill: var(--d-tinta); stroke: none; }
+.visor__dibujo .s-l { fill: none; stroke: var(--d-tinta); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.visor__dibujo .salida .s-c, .visor__dibujo .salida .s-l { stroke: var(--c); stroke-width: 1.5; }
+.visor__dibujo .salida .s-t { fill: var(--c); }
+.visor__dibujo .punto { fill: var(--c); }
+.visor__dibujo .rotulo text { fill: var(--d-tinta); paint-order: stroke; stroke: var(--d-papel); stroke-width: 3.5px; stroke-linejoin: round; }
+.visor__dibujo .r-vano rect { fill: var(--d-papel); stroke: var(--d-tinta); stroke-width: 1; }
+.visor__dibujo .r-vano text { stroke: none; }
+.visor__dibujo .r-linea rect { fill: var(--c); }
+.visor__dibujo .rotulo.r-linea text { fill: var(--d-papel); stroke: none; }
+.visor__dibujo .rotulo.r-fino text { fill: var(--d-tinta2); }
+.visor__dibujo .rotulo.r-salida text { fill: var(--c); font-weight: 500; }
+.visor__dibujo .e-halo { fill: none; stroke: var(--d-elige); stroke-width: 7; stroke-opacity: .35; }
+.visor__dibujo .e-revisa { fill: none; stroke: var(--d-aviso); stroke-width: 2.2; stroke-dasharray: 6 4; }
+.visor__dibujo .e-sello-fondo { stroke: var(--d-papel); stroke-width: 2; }
+.visor__dibujo .e-sello--revisa .e-sello-fondo { fill: var(--d-aviso); }
+.visor__dibujo .e-sello--aprobado .e-sello-fondo { fill: var(--d-bien); }
+.visor__dibujo .e-sello-texto { fill: var(--d-papel); font-size: 12px; }
+.visor__dibujo .e-sello-palomita { fill: none; stroke: var(--d-papel); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.visor__dibujo.de-lejos .linea path { stroke-width: 2; stroke-dasharray: none; }
+.visor__dibujo.de-lejos .linea .linea-orla { stroke-width: 4; }
+.visor__dibujo.de-lejos .linea.s-ac .linea-eje { stroke-dasharray: 5 3; }
+.visor__dibujo.de-lejos .linea.s-dr .linea-eje { stroke-width: 2.8; }
+.visor__dibujo.de-lejos .tubos path { stroke-width: .9; }
+.visor__dibujo.de-lejos .tubos.s-dr path { stroke-width: 1.2; stroke-dasharray: 4 3; }
+.visor__dibujo.de-lejos .m-borde { stroke-width: 1.8; }
+.visor__dibujo.de-lejos .l-losa { stroke-width: .9; stroke-dasharray: 5 3; }
+.visor__dibujo.de-lejos .s-c, .visor__dibujo.de-lejos .v-hoja, .visor__dibujo.de-lejos .v-jamba { stroke-width: 1; }
+.visor__dibujo.de-lejos .s-f { stroke-width: .7; }
 .instalaciones { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .instalaciones__acciones { display: flex; flex-wrap: wrap; gap: 6px; }
 .instalaciones__grupo { margin: 4px 0 2px; font-size: var(--fs-sm); }

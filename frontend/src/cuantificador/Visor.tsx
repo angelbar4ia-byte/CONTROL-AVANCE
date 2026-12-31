@@ -29,14 +29,19 @@
  * lo acercan o alejan (pellizco) con el punto medio como centro. Con la herramienta Zoom un clic acerca y Mayús/Alt + clic aleja.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { renglonesDeRotulos, type CastilloEnPlanta } from './castillosDeLaRed';
 import type { Cota, EtiquetaDeMedida } from './etiquetas';
 import { vaAlLado } from './artefactos/marcas';
 import type { Forma as FormaPrevia } from './dibujo';
+import { CapaDeDibujo } from './dibujo/CapaDeDibujo';
+import type { DatosDelDibujo } from './dibujo/datos';
+import { armarEscena, figuraDeCastillo, figuraDeVano } from './dibujo/escena';
+import { g as grupo } from './dibujo/nodo';
+import type { ComoAbre } from './dibujo/vanos';
 import { NOMBRE_DE_REFERENCIA, type Referencia } from './referencias';
-import { cajaTransformada, transformacionDeVista, VISTA_NORMAL, vistaDeCaja, type VistaDelPlano } from './vista';
+import { cajaTransformada, transformacionDeVista, VISTA_NORMAL, vistaDeCaja, type Transformacion, type VistaDelPlano } from './vista';
 
 import {
   VISTA_VACIA,
@@ -87,6 +92,10 @@ export interface VanoVisible {
   /** De qué cara del muro se colocó (-1, 0, 1) y su grosor en unidades de plano, para dibujarlo con su cuerpo. */
   readonly ladoMuro?: number;
   readonly grosorPlano?: number;
+  /** Medidas en metros y cómo abre su tipo, para dibujarlo y rotularlo. */
+  readonly anchoM?: number;
+  readonly altoM?: number;
+  readonly comoAbre?: ComoAbre | null;
 }
 
 /** Un castillo de la red dibujado a escala sobre su muro (ver `CastilloEnPlanta` en `castillosDeLaRed.ts`). */
@@ -103,6 +112,8 @@ export interface TrazoVisible {
   readonly color?: string;
   /** Es de la medición activa (la capa sombra): se dibuja con un halo. */
   readonly resaltado?: boolean;
+  /** Su concepto está elegido en el árbol: el muro dibujado se tiñe de su color (también el de la medición activa). */
+  readonly conColor?: boolean;
   /** El cuerpo de una línea con grosor (un muro), ya como anillo en coordenadas de plano. */
   readonly banda?: readonly Punto[];
   /** Tramo de una línea principal (agua o drenaje): se dibuja más grueso y con su color. */
@@ -153,6 +164,8 @@ export interface Seleccion {
 interface Props {
   /** URL de la imagen de fondo, o `null` si no hay (o no es una imagen). */
   readonly fondoUrl: string | null;
+  /** Qué dibujar encima de los trazos (muros, puertas, muebles…); `null` sin escala calibrada: el plano se ve como siempre. */
+  readonly dibujo?: DatosDelDibujo | null;
   readonly trazos: readonly TrazoVisible[];
   readonly notas: readonly NotaVisible[];
   readonly seleccion: Seleccion | null;
@@ -302,6 +315,7 @@ export function Visor({
   propuestas = [],
   onAlternarPropuesta,
   fondoUrl,
+  dibujo = null,
   trazos,
   notas,
   seleccion,
@@ -594,6 +608,77 @@ export function Visor({
     window.addEventListener('keydown', alTeclear);
   }
 
+  // El dibujo del plano. La escena se rehace al cambiar los datos, la escala de la vista o lo elegido; no al moverla ni al mover el cursor.
+  // Mientras quien traza acerca o aleja, se queda como estaba (crece y encoge con el plano) y se rehace al detenerse.
+  const [escalaAsentada, setEscalaAsentada] = useState(porPixel);
+  useEffect(() => {
+    if (!vistaTocada.current) {
+      setEscalaAsentada(porPixel);
+      return;
+    }
+    const reloj = window.setTimeout(() => setEscalaAsentada(porPixel), ESPERA_DEL_DIBUJO_MS);
+    return () => window.clearTimeout(reloj);
+  }, [porPixel]);
+  const escalaDeLaCapa = vistaTocada.current ? escalaAsentada : porPixel;
+  const idDeTramas = `trama-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const estados = useMemo(
+    () => new Map(trazos.map((t) => [t.id, { porRevisar: t.porRevisar, aprobado: t.aprobado, ...(t.color && (t.resaltado || t.conColor) ? { color: t.color } : {}) }])),
+    [trazos],
+  );
+  const elegidosDelPlano = useMemo(
+    () => new Set([...(seleccionados ?? []), ...(seleccion?.tipo === 'trazo' ? [seleccion.id] : [])]),
+    [seleccion, seleccionados],
+  );
+  // Las píldoras de las losas ocupan su esquina: ningún rótulo del plano cae encima. Como texto, para no rehacer la escena si no cambian.
+  const esquinas = JSON.stringify(
+    etiquetas.filter((e) => e.esquina).map((e) => [e.esquina, tamanoDeRotulo(e).ancho, tamanoDeRotulo(e).alto]),
+  );
+  const ocupadoDeLaCapa = useMemo(
+    () =>
+      (JSON.parse(esquinas) as [Punto[], number, number][]).map(([anillo, ancho, alto]) => {
+        // La escena mide en píxeles: la vista del anillo, entre lo que mide un píxel.
+        const [vx, vy] = esquinaEnVista(anillo, T, MARGEN_DE_ESQUINA * escalaDeLaCapa);
+        return { x1: vx / escalaDeLaCapa - ancho, y1: vy / escalaDeLaCapa - alto, x2: vx / escalaDeLaCapa, y2: vy / escalaDeLaCapa };
+      }),
+    [esquinas, escalaDeLaCapa, T],
+  );
+  const escena = useMemo(
+    () =>
+      // Antes del encuadre no se arma: se rehacería entera en cuanto la vista llega a su lugar.
+      dibujo && encuadrado && escalaDeLaCapa > 0
+        ? armarEscena(dibujo, {
+            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos, castilloElegidoId, ocupado: ocupadoDeLaCapa,
+          })
+        : null,
+    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castilloElegidoId, ocupadoDeLaCapa],
+  );
+  // Lo que se arrastra se redibuja solo, sin rehacer la escena.
+  const arrastrado = arrastreVano?.id ?? arrastreCastillo?.id ?? arrastreMarca?.trazoId ?? null;
+  const arrastreDeLaCapa =
+    // Sin arrastre no hay nada que cambiar: así la capa no se vuelve a pintar al mover el cursor.
+    escena === null || dibujo === null || arrastrado === null
+      ? null
+      : {
+          id: arrastrado,
+          pieza: (p: { readonly clave: string; readonly nodo: Parameters<typeof grupo>[1][number] }) => {
+            if (arrastreVano && p.clave.startsWith('vano-')) {
+              const v = vanos.find((x) => x.id === arrastreVano.id);
+              if (!v) return p.nodo;
+              const rad = (v.angulo * Math.PI) / 180;
+              const movido =
+                arrastreVano.modo === 'mover'
+                  ? { ...v, x: arrastreVano.x, y: arrastreVano.y, angulo: arrastreVano.angulo }
+                  : { ...v, x: v.x + arrastreVano.corrimiento * Math.cos(rad), y: v.y + arrastreVano.corrimiento * Math.sin(rad), anchoPlano: arrastreVano.ancho };
+              return figuraDeVano(movido, dibujo, escalaDeLaCapa, dibujo.muros.find((m) => m.id === v.trazoId)?.corrimiento ?? 0, true);
+            }
+            if (arrastreCastillo && p.clave.startsWith('castillo-')) {
+              const c = castillos.find((x) => x.id === arrastreCastillo.id);
+              return c ? figuraDeCastillo({ ...c, x: arrastreCastillo.x, y: arrastreCastillo.y }, escalaDeLaCapa) : p.nodo;
+            }
+            return arrastreMarca ? grupo({ transform: `translate(${arrastreMarca.dx / escalaDeLaCapa} ${arrastreMarca.dy / escalaDeLaCapa})` }, [p.nodo]) : p.nodo;
+          },
+        };
+
   function alPresionar(e: React.PointerEvent<SVGSVGElement>) {
     if (e.button > 2) return;
     // Quien ya pulsó en el plano está trabajando sobre esta vista: guardar su primer trazo no la reencuadra (acercaba a ese
@@ -836,7 +921,10 @@ export function Visor({
     >
       <g transform={T.svg} data-testid="plano-girado" data-rotacion={rotacionGrados} data-volteo={`${volteoH ? 'h' : ''}${volteoV ? 'v' : ''}`}>
       {fondoUrl && imagen && !fondoRoto && (
-        <image href={fondoUrl} x={0} y={0} width={imagen.ancho} height={imagen.alto} />
+        <>
+          <rect className="visor__papel" x={0} y={0} width={imagen.ancho} height={imagen.alto} />
+          <image className="visor__hoja" href={fondoUrl} x={0} y={0} width={imagen.ancho} height={imagen.alto} />
+        </>
       )}
 
       {empalme.length > 0 && (
@@ -916,6 +1004,7 @@ export function Visor({
           t.aprobado && 'is-aprobado',
           t.resaltado && 'is-medicion',
           t.lineaPrincipal && `is-linea-principal is-linea-${t.lineaPrincipal}`,
+          dibujo?.dibujados.has(t.id) && 'is-dibujado',
           // Una línea abierta no se rellena: con 3 o más puntos SVG la cerraría y pintaría un triángulo.
           ['LineString', 'MultiLineString'].includes(String(t.geometry.type)) && 'is-linea',
         ]
@@ -937,6 +1026,8 @@ export function Visor({
           </g>
         );
       })}
+
+      {escena && dibujo && <CapaDeDibujo escena={escena} porPixel={escalaDeLaCapa} vista={T} idDeTramas={idDeTramas} arrastre={arrastreDeLaCapa} />}
 
       {caraMarcada && caraMarcada.length > 1 && (
         <polyline
@@ -968,7 +1059,7 @@ export function Visor({
               key={v.id}
               data-vano-id={v.id}
               data-tipo={v.tipo}
-              className={elegido ? 'visor__vano-grupo is-elegido' : 'visor__vano-grupo'}
+              className={['visor__vano-grupo', elegido && 'is-elegido', escena?.vanosDibujados.has(v.id) && 'is-dibujado'].filter(Boolean).join(' ')}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 if (herramienta === 'borrar') {
@@ -1061,7 +1152,7 @@ export function Visor({
                 data-castillo-id={c.id}
                 data-tipo={c.tipo}
                 data-elegido={elegido ? 'si' : 'no'}
-                className={['visor__castillo', elegido && 'is-elegido', delMuro && 'is-del-muro', ajuste && 'is-ajustado'].filter(Boolean).join(' ')}
+                className={['visor__castillo', elegido && 'is-elegido', delMuro && 'is-del-muro', ajuste && 'is-ajustado', escena && 'is-dibujado'].filter(Boolean).join(' ')}
                 onPointerDown={castillosInteractivos ? (e) => empezarArrastreCastillo(e, c) : undefined}
               >
                 <g transform={`translate(${x} ${y}) rotate(${c.angulo})`}>
@@ -1236,6 +1327,7 @@ export function Visor({
                 key={i}
                 e={e}
                 px={px}
+                dibujado={escena !== null && e.estado === undefined && (e.eje !== undefined || (e.trazoId !== undefined && (dibujo?.dibujados.has(e.trazoId) ?? false)))}
                 contragiro={T.contragiro(e.punto[0], e.punto[1])}
                 aLado={vaAlLado(e.eje, T.anguloEnPantalla)}
                 arrastre={arrastreMarca !== null && arrastreMarca.trazoId === e.trazoId ? arrastreMarca : null}
@@ -1250,7 +1342,7 @@ export function Visor({
                 </text>
               </g>
             ) : e.titulo ? (
-              <RotuloDeMedida key={i} e={e} px={px} contragiro={T.contragiro(e.punto[0], e.punto[1])} />
+              <RotuloDeMedida key={i} e={e} px={px} T={T} />
             ) : (
               <text
                 key={i}
@@ -1355,7 +1447,10 @@ function MarcaDeArtefacto({
   arrastre,
   onEmpezar,
   onQuitar,
+  dibujado,
 }: {
+  /** El dibujo del plano ya lo enseña: la marca se queda para tocarla, sin verse. */
+  readonly dibujado: boolean;
   readonly aLado: boolean;
   readonly onQuitar: (() => void) | null;
   readonly e: EtiquetaDeMedida;
@@ -1368,7 +1463,7 @@ function MarcaDeArtefacto({
   const movible = onEmpezar !== null && e.trazoId !== undefined;
   return (
     <g
-      className={`visor__artefacto${movible || onQuitar ? ' visor__artefacto--movible' : ''}${e.estado ? ` visor__artefacto--${e.estado}` : ''}`}
+      className={`visor__artefacto${movible || onQuitar ? ' visor__artefacto--movible' : ''}${e.estado ? ` visor__artefacto--${e.estado}` : ''}${dibujado ? ' visor__artefacto--dibujado' : ''}`}
       data-testid={e.estado === 'propuesta' ? 'marca-propuesta' : 'marca-de-artefacto'}
       onPointerDown={
         onQuitar
@@ -1398,14 +1493,35 @@ function MarcaDeArtefacto({
   );
 }
 
-function RotuloDeMedida({ e, px, contragiro }: { readonly e: EtiquetaDeMedida; readonly px: number; readonly contragiro: string | undefined }) {
+/** Lo que se espera, sin más acercamientos, antes de rehacer el dibujo del plano. */
+const ESPERA_DEL_DIBUJO_MS = 140;
+
+/** El tamaño de la píldora de una medida, en píxeles de pantalla. */
+const tamanoDeRotulo = (e: EtiquetaDeMedida) => ({ ancho: Math.max((e.titulo ?? '').length * 0.92, e.texto.length * 1.25) * 6.2 + 22, alto: 33 });
+
+/** Píxeles entre la píldora de una losa y la esquina de su contorno: por dentro del muro. */
+const MARGEN_DE_ESQUINA = 18;
+
+/** El punto, en la vista, donde termina la píldora: el vértice que se ve más abajo y a la derecha, metido `margen` hacia adentro. */
+function esquinaEnVista(anillo: readonly Punto[], T: Transformacion, margen: number): Punto {
+  const vistos = anillo.map((p) => T.aplicar(p));
+  const [x, y] = vistos.reduce((mejor, p) => (p[0] + p[1] > mejor[0] + mejor[1] ? p : mejor), vistos[0] as Punto);
+  return [x - margen, y - margen];
+}
+
+function RotuloDeMedida({ e, px, T }: { readonly e: EtiquetaDeMedida; readonly px: number; readonly T: Transformacion }) {
   const titulo = e.titulo ?? '';
-  const ancho = (Math.max(titulo.length * 0.92, e.texto.length * 1.25) * 6.2 + 22) * px;
-  const alto = 33 * px;
-  const x = e.punto[0] - ancho / 2;
-  const y = e.punto[1] - alto / 2;
+  const tamano = tamanoDeRotulo(e);
+  const ancho = tamano.ancho * px;
+  const alto = tamano.alto * px;
+  // En una esquina (la de una losa) la píldora queda hacia adentro, no centrada.
+  const punto = e.esquina ? T.invertir(esquinaEnVista(e.esquina, T, MARGEN_DE_ESQUINA * px)) : e.punto;
+  const contragiro = T.contragiro(punto[0], punto[1], e.giro ?? 0);
+  const [cx, cy] = punto;
+  const x = cx - (e.esquina ? ancho : ancho / 2);
+  const y = cy - (e.esquina ? alto : alto / 2);
   return (
-    <g className="visor__rotulo-medida" data-testid="rotulo-de-medida" transform={contragiro} style={e.color ? { ['--c-rotulo' as string]: e.color } : undefined}>
+    <g className={e.esquina ? 'visor__rotulo-medida visor__rotulo-medida--esquina' : 'visor__rotulo-medida'} data-testid="rotulo-de-medida" transform={contragiro} style={e.color ? { ['--c-rotulo' as string]: e.color } : undefined}>
       <rect className="visor__rotulo-caja" x={x} y={y} width={ancho} height={alto} rx={7 * px} ry={7 * px} style={{ strokeWidth: 1.2 * px }} />
       <rect className="visor__rotulo-barra" x={x} y={y} width={5 * px} height={alto} rx={2.5 * px} />
       <text className="visor__rotulo-titulo" x={x + 13 * px} y={y + 12 * px} fontSize={8.6 * px}>

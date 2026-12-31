@@ -18,6 +18,8 @@ import type { ArtefactoColocadoVersionParaActualizar } from "./artefactoColocado
 import type { ArtefactoColocadoYaContados } from "./artefactoColocadoYaContados";
 import type { ArtefactoColocadoCaras } from "./artefactoColocadoCaras";
 import type { MedidaDeElemento } from "./medidaDeElemento";
+import type { ArtefactoColocadoCaraIzquierda } from "./artefactoColocadoCaraIzquierda";
+import type { ArtefactoColocadoCaraDerecha } from "./artefactoColocadoCaraDerecha";
 
 export interface ArtefactoColocado {
   id: string;
@@ -50,4 +52,8 @@ export interface ArtefactoColocado {
   caras?: ArtefactoColocadoCaras;
   /** En una puerta o ventana: lo que mide cada elemento que le aplica. */
   medidas?: MedidaDeElemento[];
+  /** En una puerta o ventana: a qué da el lado izquierdo del muro, según como corre su línea en la hoja. Para dibujarla. */
+  cara_izquierda?: ArtefactoColocadoCaraIzquierda;
+  /** Lo mismo del lado derecho. */
+  cara_derecha?: ArtefactoColocadoCaraDerecha;
 }

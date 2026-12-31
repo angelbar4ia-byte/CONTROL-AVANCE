@@ -24,6 +24,8 @@ export interface EtiquetaDeMedida {
   readonly estado?: 'propuesta' | 'guardando';
   /** El segmento de línea sobre el que va la marca: si en pantalla va más vertical que horizontal, el texto se pone a un lado. */
   readonly eje?: readonly [Punto, Punto];
+  /** El contorno en cuya esquina de abajo a la derecha (como se ve) va la píldora, en vez de centrada en `punto`: la de una losa. */
+  readonly esquina?: readonly Punto[];
 }
 
 export interface Cota {

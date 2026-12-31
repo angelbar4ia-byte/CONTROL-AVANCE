@@ -44,6 +44,7 @@ __all__ = [
     "capas_que_aplican",
     "cara_en_la_base",
     "caras_del_hueco",
+    "caras_del_hueco_por_lado",
     "caras_por_ubicacion",
     "intervalos_frente_a",
     "partida_de_capa",
@@ -334,6 +335,29 @@ def caras_del_hueco(pedazos: Sequence[Pedazo], s0: float, s1: float, z0: float, 
         p.cara for p in en_largo if min(z1, max(p.tope(max(s0, p.s0)), p.tope(min(s1, p.s1)))) - max(z0, p.z0) > _TOCA_M
     }
     return frozenset(tocadas or {p.cara for p in en_largo} or {p.cara for p in pedazos})
+
+
+def caras_del_hueco_por_lado(pedazos: Sequence[Pedazo], s0: float, s1: float, z0: float, z1: float) -> dict[str, str | None]:
+    """A qué da una puerta o ventana de cada lado del muro (``a``: la izquierda de su línea; ``b``: la derecha), para dibujar su marco y su vuelo. Mira los
+    mismos pedazos que :func:`caras_del_hueco`; si de un lado toca las dos caras gana la de más superficie, y con empate (o sin pedazos) no se dice ninguna."""
+    salida: dict[str, str | None] = {}
+    for lado in LADOS_DE_MURO:
+        del_lado = [p for p in pedazos if p.lado == lado]
+        en_largo = [p for p in del_lado if min(s1, p.s1) - max(s0, p.s0) > _TOCA_M]
+        superficie: dict[str, float] = {}
+        for p in en_largo:
+            a, b = max(s0, p.s0), min(s1, p.s1)
+            if min(z1, max(p.tope(a), p.tope(b))) - max(z0, p.z0) > _TOCA_M:
+                alto = max(0.0, min(z1, p.tope((a + b) / 2)) - max(z0, p.z0))
+                superficie[p.cara] = superficie.get(p.cara, 0.0) + (b - a) * alto
+        if not superficie:  # el hueco queda arriba del muro: las de su tramo a cualquier altura y, si tampoco, las del lado
+            for p in en_largo or del_lado:
+                largo = min(s1, p.s1) - max(s0, p.s0) if en_largo else p.s1 - p.s0
+                superficie[p.cara] = superficie.get(p.cara, 0.0) + largo
+        orden = sorted(superficie.items(), key=lambda x: -x[1])
+        empate = len(orden) > 1 and orden[0][1] - orden[1][1] <= _EPS
+        salida[lado] = None if not orden or empate else orden[0][0]
+    return salida
 
 
 def capas_que_aplican(
