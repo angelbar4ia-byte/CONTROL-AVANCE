@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { datosDelDibujo, type TrazoDeDatos } from '@/cuantificador/dibujo/datos';
 import { armarEscena } from '@/cuantificador/dibujo/escena';
 import { desdeLaFachada, laminaVano, llevaLamina, renglonesDeLamina, type VanoDeLamina } from '@/cuantificador/dibujo/lamina';
-import { avisosSinSumar, categoriasPresentes, trazosOcultos } from '@/cuantificador/dibujo/mostrar';
+import { avisosSinSumar, categoriasPresentes, porPrender, recienColocados, sinApagados, sinLoApagado, trazosOcultos } from '@/cuantificador/dibujo/mostrar';
 import type { Nodo, Punto } from '@/cuantificador/dibujo/nodo';
 import { encuadreLibre, transformacionDeVista, VISTA_NORMAL } from '@/cuantificador/vista';
 
@@ -66,8 +66,52 @@ const VENTANA: VanoDeLamina = {
   caraIzquierda: 'interior', caraDerecha: 'fachada', marco: [1], boquilla: true, sellado: true,
 };
 
+describe('lo apagado y lo elegido', () => {
+  it('al apagar una clase se suelta lo elegido de ella; lo que solo se atenúa se queda', () => {
+    expect(sinLoApagado(['muro', 'agua'], DATOS.categorias, 'agua')).toEqual(['muro']);
+    expect(sinLoApagado(['muro', 'agua'], DATOS.categorias, 'muros')).toEqual(['muro', 'agua']);
+  });
+
+  it('elegir o colocar algo de una clase apagada la prende; un muro atenuado no hace falta', () => {
+    expect(porPrender(['agua', 'muro', 'luz'], DATOS.categorias, new Set(['agua', 'muros']))).toEqual(['agua']);
+  });
+
+  it('lo apagado no queda en la lista de la que salen las cotas y el enganche; el muro atenuado sí', () => {
+    const apagados = trazosOcultos(DATOS.categorias, new Set(['agua', 'muros']));
+    expect(sinApagados([{ id: 'muro' }, { id: 'agua' }, { id: 'luz' }], apagados).map((t) => t.id)).toEqual(['muro', 'luz']);
+  });
+
+  it('lo recién colocado son los trazos nuevos, sin las líneas que llegan con su mueble', () => {
+    const t = (id: string, servicio?: string) => ({ id, properties: { servicio } });
+    expect(recienColocados([t('a'), t('wc'), t('tubo', 'agua_fria')], new Set(['a']))).toEqual(['wc']);
+    expect(recienColocados([t('a'), t('tubo', 'agua_fria')], new Set(['a']))).toEqual(['tubo']);
+  });
+});
+
+describe('el rótulo de la losa de lejos', () => {
+  // Una losa tan chica en pantalla que la píldora cruza sus muros por las cuatro esquinas.
+  const esquinas = (porPixel: number, elegidos: ReadonlySet<string> = new Set()) =>
+    armarEscena(DATOS, {
+      porPixel, vista: transformacionDeVista(VISTA_NORMAL), idDeTramas: 't', trazos: new Map(), elegidos, vanoElegidoId: null, castillos: [], castilloElegidoId: null, vanos: [], ocultas: new Set(),
+      pildoras: [{ anillo: [[0, -200], [400, -200], [400, 200], [0, 200]], ancho: 170, alto: 200, trazoId: 'losa' }],
+    }).esquinasDeLosa;
+
+  it('sin esquina libre no se pone, salvo que la losa esté elegida o se esté cerca', () => {
+    expect(esquinas(4)).toEqual([null]);
+    expect(esquinas(4, new Set(['losa']))[0]).not.toBeNull();
+    expect(esquinas(0.4)[0]).not.toBeNull(); // De cerca se pone aunque no haya lugar libre.
+  });
+});
+
 describe('la lámina del vano', () => {
   const nodos = (v: Partial<VanoDeLamina>) => laminaVano({ ...VENTANA, ...v }, 'l').nodos;
+
+  it('con un antepecho muy bajo queda la medida y no la palabra, que caería sobre el marco', () => {
+    const bajo = textos(nodos({ antepecho: 0.1, llegaAlPiso: false }));
+    expect(bajo).toContain('0.10');
+    expect(bajo).not.toContain('antepecho');
+    expect(textos(nodos({ antepecho: 0.9, llegaAlPiso: false }))).toContain('antepecho');
+  });
 
   it('la puerta de una hoja y la de dos, de frente; sin «cómo abre», de una', () => {
     const puerta = { tipo: 'puerta', antepecho: 0, llegaAlPiso: true, alto: 2.1, ancho: 0.9 } as const;

@@ -751,10 +751,10 @@ export function Visor({
   );
   // Las píldoras de las losas ocupan su esquina: ningún rótulo del plano cae encima. Como texto, para no rehacer la escena si no cambian.
   const esquinas = JSON.stringify(
-    etiquetas.filter((e) => e.esquina).map((e) => [e.esquina, tamanoDeRotulo(e).ancho, tamanoDeRotulo(e).alto]),
+    etiquetas.filter((e) => e.esquina).map((e) => [e.esquina, tamanoDeRotulo(e).ancho, tamanoDeRotulo(e).alto, e.deTrazo]),
   );
   const pildorasDeLaCapa = useMemo(
-    () => (JSON.parse(esquinas) as [Punto[], number, number][]).map(([anillo, ancho, alto]) => ({ anillo, ancho, alto })),
+    () => (JSON.parse(esquinas) as [Punto[], number, number, string?][]).map(([anillo, ancho, alto, trazoId]) => ({ anillo, ancho, alto, trazoId })),
     [esquinas],
   );
   /** Las que tienen esquina, en el orden en que se le pidieron a la escena. */
@@ -1461,7 +1461,9 @@ export function Visor({
                 </text>
               </g>
             ) : e.titulo ? (
-              <RotuloDeMedida key={i} e={e} px={px} T={T} lugar={escena?.esquinasDeLosa[conEsquina.indexOf(e)] ?? LUGAR_DE_SIEMPRE} />
+              e.esquina && escena?.esquinasDeLosa[conEsquina.indexOf(e)] === null ? null : (
+                <RotuloDeMedida key={i} e={e} px={px} T={T} lugar={escena?.esquinasDeLosa[conEsquina.indexOf(e)] ?? LUGAR_DE_SIEMPRE} />
+              )
             ) : (
               <text
                 key={i}

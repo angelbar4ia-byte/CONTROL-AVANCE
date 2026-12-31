@@ -76,6 +76,9 @@ function cristal(x: number, y: number, ancho: number, alto: number): Nodo[] {
 
 const flecha = (x: number, y: number, d: number): Nodo => trazo(`M${n(x - d * 13)} ${n(y)}h${n(26 * d)}m${n(-6 * d)} -5l${n(6 * d)} 5l${n(-6 * d)} 5`, 'lam-trazo');
 
+/** Los píxeles que necesita «antepecho» bajo el vano. */
+const ALTO_DE_LA_PALABRA = 16;
+
 export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
   const v = desdeLaFachada(original);
   // Cabe a lo ancho (con sus cotas a la izquierda) y a lo alto.
@@ -161,7 +164,12 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
 
   const xc = x1 - a - 12;
   s.push(...cotaH(x1, x2, y1 - a - 10, v.ancho.toFixed(2)), ...cotaV(xc, y1, y2, v.alto.toFixed(2)));
-  if (v.antepecho > 0) s.push(...cotaV(xc, y2, PISO, v.antepecho.toFixed(2), Math.min((y2 + PISO) / 2, PISO - 10)), nota(xc + 8, Math.min((y2 + PISO) / 2, PISO - 10), 'antepecho'));
+  if (v.antepecho > 0) {
+    const y = Math.min((y2 + PISO) / 2, PISO - 10);
+    s.push(...cotaV(xc, y2, PISO, v.antepecho.toFixed(2), y));
+    // La palabra solo si cabe entre el vano (con su marco) y el piso; si no, queda la medida.
+    if (PISO - (y2 + a) >= ALTO_DE_LA_PALABRA) s.push(nota(xc + 8, y, 'antepecho'));
+  }
   s.push(trazo(`M0 ${PISO}H${ANCHO_DE_LAMINA}`, 'lam-suelo'));
 
   // El corte en planta, alineado con lo de arriba; la fachada queda abajo.

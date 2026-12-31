@@ -5,7 +5,7 @@
 
 import type { CastilloEnPlanta } from '../castillosDeLaRed';
 import type { Transformacion } from '../vista';
-import { esquinaLibre, type LugarDePildora } from './esquinas';
+import { esquinaLibre, LUGAR_DE_SIEMPRE, pildoraEnEsquina, type LugarDePildora } from './esquinas';
 import { formatoDeMetros } from './formato';
 import { categoriaDeServicio, type Categoria } from './mostrar';
 import type { DatosDelDibujo, PiezaADibujar } from './datos';
@@ -55,7 +55,7 @@ export interface OpcionesDeEscena {
   readonly castillos: readonly CastilloEnPlanta[];
   readonly castilloElegidoId: string | null;
   /** Las píldoras de las losas (su contorno en el plano y su tamaño en píxeles): la escena les busca esquina y ningún otro rótulo cae encima. */
-  readonly pildoras?: readonly { readonly anillo: readonly Punto[]; readonly ancho: number; readonly alto: number }[];
+  readonly pildoras?: readonly { readonly anillo: readonly Punto[]; readonly ancho: number; readonly alto: number; readonly trazoId?: string }[];
   /** Lo apagado en «Mostrar»: muros y vanos se atenúan; lo demás no se dibuja. */
   readonly ocultas?: ReadonlySet<Categoria>;
 }
@@ -79,7 +79,7 @@ export interface Escena {
   /** Lo que ocupa cada mueble dibujado, en unidades del plano y de 12 px por lado como mínimo: ahí se toca. */
   readonly huellas: ReadonlyMap<string, readonly Punto[]>;
   /** La esquina de cada píldora de losa, en el orden en que se pidieron. */
-  readonly esquinasDeLosa: readonly LugarDePildora[];
+  readonly esquinasDeLosa: readonly (LugarDePildora | null)[];
 }
 
 /** El lado más chico de la zona que se toca, en píxeles. */
@@ -415,8 +415,12 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   }
 
   const esquinasDeLosa = (o.pildoras ?? []).map((p) => {
-    const { esquina, margen, caja } = esquinaLibre(p.anillo.map((q) => ver(P(q))), p.ancho, p.alto, [...ocupado, ...paredes], recorridos);
-    ocupado.push(caja);
+    const anillo = p.anillo.map((q) => ver(P(q)));
+    const libre = esquinaLibre(anillo, p.ancho, p.alto, [...ocupado, ...paredes], recorridos);
+    // De lejos la píldora mide lo que la casa: sin esquina libre no se pone, salvo que la losa esté elegida.
+    if (!libre && lejos && !(p.trazoId && o.elegidos.has(p.trazoId))) return null;
+    const { esquina, margen } = libre ?? LUGAR_DE_SIEMPRE;
+    ocupado.push(pildoraEnEsquina(anillo, esquina, p.ancho, p.alto, margen));
     return { esquina, margen };
   });
   const rotulos = colocarRotulos(oculta('rotulos') ? [] : peticiones, ocupado, paredes).map((r) => {

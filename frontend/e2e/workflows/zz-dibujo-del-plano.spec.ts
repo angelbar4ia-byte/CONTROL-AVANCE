@@ -175,6 +175,54 @@ test.describe('Cuantificador · el dibujo del plano', () => {
     await expect(dibujo.locator('g.mueble')).toHaveCount(1);
     await expect(dibujo.locator('.salida, .punto')).toHaveCount(1);
     await expect(marcaDelWc).toHaveCount(1);
+    await page.getByRole('button', { name: 'Mostrar', exact: true }).click();
+
+    // Un segundo WC, para que la clase siga en el menú al borrar uno.
+    const colocados = await llamarApi<{ nombre: string; artefacto_id: string }[]>(request, 'control', 'GET', `/planos/${e.planoId}/artefactos`);
+    await llamarApi(request, 'control', 'POST', `/planos/${e.planoId}/artefactos`, {
+      artefacto_id: colocados.find((c) => c.nombre.startsWith('Inodoro'))!.artefacto_id, version_plano: 1, instancias: [{ geometria_wkt: 'POINT(280 330)' }],
+    });
+    await page.reload();
+    await planoQuieto(page, lienzo);
+    await expect(dibujo.locator('g.mueble')).toHaveCount(2);
+
+    // Al apagar su clase, el WC elegido se suelta: Supr no pide borrar algo que no se ve.
+    const mostrar = page.getByRole('button', { name: 'Mostrar', exact: true });
+    const muebles = menu.getByRole('button', { name: 'Muebles' });
+    const elegidos = lienzo.locator('[data-trazo-id].is-selected');
+    const elWc = async () => {
+      const c = (await dibujo.locator('g.mueble').first().boundingBox())!;
+      await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
+      await expect(elegidos).toHaveCount(1);
+      return (await elegidos.getAttribute('data-trazo-id'))!;
+    };
+    await elWc();
+    await mostrar.click();
+    await muebles.click();
+    await expect(elegidos).toHaveCount(0);
+    await mostrar.click();
+    await page.keyboard.press('Delete');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Desde la lista de trazos, elegirlo prende su clase.
+    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    const filas = page.getByRole('list', { name: 'Todos los trazos del plano' }).getByRole('listitem');
+    await mostrar.click();
+    for (let i = 0; i < (await filas.count()) && (await muebles.getAttribute('aria-pressed')) === 'false'; i++) await filas.nth(i).click();
+    await expect(muebles).toHaveAttribute('aria-pressed', 'true');
+    await expect(elegidos).toHaveCount(1);
+    await mostrar.click();
+
+    // Y lo que vuelve a ponerse (deshacer su borrado) con la clase apagada, también.
+    await page.keyboard.press('Delete');
+    await page.getByRole('dialog').getByRole('button', { name: /^(Borrar|Sí, borrar)/ }).click();
+    await expect(dibujo.locator('g.mueble')).toHaveCount(1);
+    await mostrar.click();
+    await muebles.click();
+    await expect(muebles).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Control+z');
+    await expect(muebles).toHaveAttribute('aria-pressed', 'true');
+    await expect(dibujo.locator('g.mueble')).toHaveCount(2);
   });
 });
 

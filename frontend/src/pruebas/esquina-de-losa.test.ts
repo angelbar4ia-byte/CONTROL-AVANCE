@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cruza, ESQUINAS, esquinaLibre } from '../cuantificador/dibujo/esquinas';
+import { cruza, esquinaLibre } from '../cuantificador/dibujo/esquinas';
 import type { Punto } from '../cuantificador/dibujo/nodo';
 
 const LOSA: Punto[] = [[0, 0], [400, 0], [400, 300], [0, 300]];
@@ -16,11 +16,11 @@ describe('la esquina del rótulo de la losa', () => {
   });
   it('con una pieza o una línea encima, la primera libre', () => {
     const pieza = { x1: 290, y1: 240, x2: 390, y2: 290 };
-    expect(en([pieza]).esquina).toEqual([-1, 1]);
-    expect(en([pieza], [[[0, 270], [150, 270]], [[0, 245], [150, 245]]]).esquina).toEqual([1, -1]);
+    expect(en([pieza])!.esquina).toEqual([-1, 1]);
+    expect(en([pieza], [[[0, 270], [150, 270]], [[0, 245], [150, 245]]])!.esquina).toEqual([1, -1]);
   });
-  it('si ninguna está libre, la de siempre', () => {
-    expect(en([{ x1: 0, y1: 0, x2: 400, y2: 300 }]).esquina).toEqual(ESQUINAS[0]);
+  it('si ninguna está libre, no hay lugar', () => {
+    expect(en([{ x1: 0, y1: 0, x2: 400, y2: 300 }])).toBeNull();
   });
   it('un tramo cruza la caja aunque sus puntas queden fuera, y no si pasa de largo', () => {
     const caja = { x1: 10, y1: 10, x2: 20, y2: 20 };

@@ -1,6 +1,6 @@
 /**
  * En qué esquina de su losa va la píldora con su nombre: la primera de las cuatro que no se encime con piezas ni líneas (pegada a la esquina o un poco
- * más adentro, por lo que corre junto a los muros); si ninguna está libre, la de siempre (abajo a la derecha). Todo en la vista, como se ve: con el plano girado o en espejo, «abajo» sigue siendo abajo en la pantalla.
+ * más adentro, por lo que corre junto a los muros); si ninguna está libre, no hay lugar (`null`) (abajo a la derecha). Todo en la vista, como se ve: con el plano girado o en espejo, «abajo» sigue siendo abajo en la pantalla.
  */
 
 import type { Punto } from './nodo';
@@ -56,10 +56,10 @@ export function esquinaLibre(
   alto: number,
   cajas: readonly Caja[],
   tramos: readonly (readonly [Punto, Punto])[],
-): LugarDePildora & { readonly caja: Caja } {
+): (LugarDePildora & { readonly caja: Caja }) | null {
   const en = ({ esquina, margen }: LugarDePildora) => ({ esquina, margen, caja: pildoraEnEsquina(anillo, esquina, ancho, alto, margen) });
   const libre = ESQUINAS.flatMap((esquina) => MARGENES.map((margen) => en({ esquina, margen }))).find(
     ({ caja }) => !cajas.some((c) => caja.x1 < c.x2 && caja.x2 > c.x1 && caja.y1 < c.y2 && caja.y2 > c.y1) && !tramos.some(([a, b]) => cruza(a, b, caja)),
   );
-  return libre ?? en(LUGAR_DE_SIEMPRE);
+  return libre ?? null;
 }

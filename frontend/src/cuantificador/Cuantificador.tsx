@@ -210,7 +210,7 @@ import {
 } from '@/api/generado/solicitud-en-plano/solicitud-en-plano';
 import { OpcionesDeHerramienta } from './OpcionesDeHerramienta';
 import { useMemoriaDelCuantificador } from './memoria';
-import { avisosSinSumar, categoriasPresentes, trazosOcultos, type Categoria } from './dibujo/mostrar';
+import { avisosSinSumar, categoriasPresentes, porPrender, recienColocados, sinApagados, sinLoApagado, trazosOcultos, type Categoria } from './dibujo/mostrar';
 import { MostrarDelPlano } from './MostrarDelPlano';
 import { LaminaDelVano } from './LaminaDelVano';
 import { desfaseDeTexto, porTraer, versionesAnteriores } from './empalme';
@@ -988,7 +988,6 @@ export function EspacioDeTrazo({
     () => (filtrando ? trazosDeConceptos(features, elegidos) : features),
     [features, elegidos, filtrando],
   );
-  const geometriasVisibles = useMemo(() => featuresVisibles.map((f) => f.geometry), [featuresVisibles]);
   const marcasDelPlanoSolicitud = useMemo(() => {
     // La vista de Control (solo lectura) manda sobre el borrador del residente.
     if (solicitudEnVista) {
@@ -1073,13 +1072,15 @@ export function EspacioDeTrazo({
   const trazosApagados = useMemo(() => (dibujo ? trazosOcultos(dibujo.categorias, ocultas) : new Set<string>()), [dibujo, ocultas]);
   /** La misma lista mientras no cambie: los trazos no se vuelven a armar al mover el plano. */
   const trazosALaVista = useMemo(
-    () => (trazosApagados.size === 0 ? trazosConMarcas : trazosConMarcas.filter((t) => !trazosApagados.has(t.id))),
+    () => sinApagados(trazosConMarcas, trazosApagados) as TrazoVisible[],
     [trazosApagados, trazosConMarcas],
   );
   const featuresEnPantalla = useMemo(
-    () => (trazosApagados.size === 0 ? featuresVisibles : featuresVisibles.filter((f) => !trazosApagados.has(String(f.id)))),
+    () => sinApagados(featuresVisibles, trazosApagados) as typeof featuresVisibles,
     [featuresVisibles, trazosApagados],
   );
+  /** Con lo que engancha al trazar: lo apagado no cuenta; muros y vanos, que solo se atenúan, sí. */
+  const geometriasVisibles = useMemo(() => featuresEnPantalla.map((f) => f.geometry), [featuresEnPantalla]);
   const noSuman = useMemo(() => {
     if (!filasSinSumar) return [];
     const avisos = avisosSinSumar(filasSinSumar);
@@ -1124,6 +1125,39 @@ export function EspacioDeTrazo({
   useEffect(() => {
     if (seleccion === null && extras.size > 0) setExtras(new Set());
   }, [seleccion, extras]);
+
+  /** «Mostrar»: al apagar una clase, lo elegido de ella se suelta, para que no se pueda borrar ni mover sin verlo. */
+  function alternarCategoria(c: Categoria) {
+    if (dibujo && !ocultas.has(c)) {
+      const quedan = sinLoApagado(idsElegidos, dibujo.categorias, c);
+      if (quedan.length < idsElegidos.length) {
+        setSeleccion(quedan[0] ? { tipo: 'trazo', id: quedan[0] } : null);
+        setExtras(new Set(quedan.slice(1)));
+        setMenuDelTrazo(null);
+      }
+    }
+    useMemoriaDelCuantificador.getState().alternarOculto(usuarioId, c);
+  }
+  // Y lo que se elige desde una lista (o con «Ubicar»), o se acaba de colocar, prende su clase: si no, parece que no está.
+  const trazosConocidos = useRef<{ readonly plano: string; readonly ids: ReadonlySet<string> } | null>(null);
+  const porVerse = useRef(new Set<string>());
+  const hayTrazos = trazosConsulta.data !== undefined;
+  useEffect(() => {
+    if (!hayTrazos) return;
+    const antes = trazosConocidos.current;
+    if (antes?.plano === planoElegido) for (const id of recienColocados(features, antes.ids)) porVerse.current.add(id);
+    else porVerse.current.clear();
+    trazosConocidos.current = { plano: planoElegido, ids: new Set(features.map((f) => String(f.id))) };
+  }, [hayTrazos, features, planoElegido]);
+  useEffect(() => {
+    if (!dibujo) return;
+    const elegidosAhora = seleccion?.tipo === 'trazo' ? [seleccion.id, ...extras] : [];
+    for (const c of porPrender([...elegidosAhora, ...porVerse.current], dibujo.categorias, ocultas)) {
+      useMemoriaDelCuantificador.getState().alternarOculto(usuarioId, c);
+    }
+    // Ya se sabe de qué clase es: no se vuelve a mirar, aunque después se apague.
+    for (const id of porVerse.current) if (dibujo.categorias.has(id)) porVerse.current.delete(id);
+  }, [dibujo, seleccion, extras, ocultas, usuarioId]);
   const notaElegida =
     seleccion?.tipo === 'nota' ? (listaDeNotas.find((n) => n.id === seleccion.id) ?? null) : null;
   const enlaceAReemplazar = seleccionado?.properties.enlaces.find((e) => e.enlace_id === reemplazando);
@@ -3369,8 +3403,8 @@ export function EspacioDeTrazo({
     [etiquetas, featuresEnPantalla, zonasDelPlano.data, dibujo, ocultas],
   );
   const cotas = useMemo(
-    () => (mostrarCotas ? featuresVisibles.flatMap((f) => cotasDe(f.geometry, escalaDelPlano, f.properties.pendiente_pct)) : []),
-    [mostrarCotas, featuresVisibles, escalaDelPlano],
+    () => (mostrarCotas ? featuresEnPantalla.flatMap((f) => cotasDe(f.geometry, escalaDelPlano, f.properties.pendiente_pct)) : []),
+    [mostrarCotas, featuresEnPantalla, escalaDelPlano],
   );
   const resumen = useMemo(
     () => resumenDePantalla(featuresVisibles as unknown as readonly TrazoParaResumen[], escalaDelPlano),
@@ -4456,7 +4490,7 @@ export function EspacioDeTrazo({
           <MostrarDelPlano
             presentes={dibujo ? categoriasPresentes(dibujo.categorias.values(), vanosVisibles.length > 0) : []}
             ocultas={ocultas}
-            onAlternar={(c) => useMemoriaDelCuantificador.getState().alternarOculto(usuarioId, c)}
+            onAlternar={alternarCategoria}
           />
         )}
         <BarraDeNivelesDePisoATecho

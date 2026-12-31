@@ -34,6 +34,11 @@ export function trazosOcultos(categorias: ReadonlyMap<string, Categoria>, oculta
   return new Set([...categorias].filter(([, c]) => ocultas.has(c) && !SE_ATENUAN.has(c)).map(([id]) => id));
 }
 
+/** Lo que sigue en pantalla: se dibuja, se toca, se acota y engancha. */
+export function sinApagados<T extends { readonly id?: unknown }>(lista: readonly T[], apagados: ReadonlySet<string>): readonly T[] {
+  return apagados.size === 0 ? lista : lista.filter((x) => !apagados.has(String(x.id)));
+}
+
 /** La marca «–» de cada trazo con algo que no suma: qué parte y por qué, según las filas de «Sin sumar». */
 export function avisosSinSumar(
   filas: readonly { readonly trazo_id: string | null; readonly trazo_ids?: readonly string[]; readonly parte: string; readonly texto: string }[],
@@ -47,4 +52,32 @@ export function avisosSinSumar(
     }
   }
   return new Map([...porTrazo].map(([id, partes]) => [id, `No suma · ${[...partes].join(' · ')}`]));
+}
+
+/** Lo que sigue elegido al apagar una clase: nada de ella. Lo que solo se atenúa se queda. */
+export function sinLoApagado(elegidos: readonly string[], categorias: ReadonlyMap<string, Categoria>, apagada: Categoria): readonly string[] {
+  return SE_ATENUAN.has(apagada) ? elegidos : elegidos.filter((id) => categorias.get(id) !== apagada);
+}
+
+/** Las clases apagadas que hay que prender para que se vean estos trazos (recién colocados, o elegidos desde una lista). */
+export function porPrender(ids: Iterable<string>, categorias: ReadonlyMap<string, Categoria>, ocultas: ReadonlySet<Categoria>): Categoria[] {
+  const salida = new Set<Categoria>();
+  for (const id of ids) {
+    const c = categorias.get(id);
+    if (c && ocultas.has(c) && !SE_ATENUAN.has(c)) salida.add(c);
+  }
+  return [...salida];
+}
+
+/**
+ * Lo que se acaba de colocar. Las líneas de recorrido que llegan junto con su mueble o su salida no cuentan: se colocó el mueble, no su tubería. Si solo
+ * llegan líneas, sí.
+ */
+export function recienColocados(
+  trazos: readonly { readonly id?: unknown; readonly properties: { readonly servicio?: string | null } }[],
+  conocidos: ReadonlySet<string>,
+): string[] {
+  const nuevos = trazos.filter((t) => !conocidos.has(String(t.id)));
+  const propios = nuevos.filter((t) => !t.properties.servicio);
+  return (propios.length > 0 ? propios : nuevos).map((t) => String(t.id));
 }
