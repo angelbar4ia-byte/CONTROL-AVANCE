@@ -26,9 +26,10 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f frontend/e2e/soporte/semilla.sql
 node frontend/e2e/soporte/auth-falsa.mjs 54321 &
 
 # 3. API, con el rol que NO es dueño de las tablas (RLS debe aplicar).
+# `--timeout-keep-alive`: que no cierre a los 5 s la conexión que la prueba va a reutilizar (ECONNRESET).
 cd backend && DATABASE_URL=postgresql+asyncpg://obractrl_api:...@localhost:5432/obractrl \
   JWT_SECRET=$JWT_SECRET CORS_ORIGENES=http://localhost:5173 \
-  python -m uvicorn obractrl.main:app --port 8000 &
+  python -m uvicorn obractrl.main:app --port 8000 --timeout-keep-alive 600 &
 
 # 4. Los specs (Playwright levanta la web solo, pero hay que apuntarla a lo de arriba).
 cd frontend

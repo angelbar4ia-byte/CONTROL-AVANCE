@@ -78,6 +78,7 @@ function HojaMarcable({ plano, titulo, testid, puntos, onPuntos, superpuestos = 
         <Visor
           claveDePlano={plano.id}
           fondoUrl={fondoUrl}
+          hojaPdf={pdf.hoja}
           trazos={todos}
           notas={[]}
           seleccion={null}

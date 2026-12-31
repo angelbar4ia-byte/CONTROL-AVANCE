@@ -32,6 +32,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { renglonesDeRotulos, type CastilloEnPlanta } from './castillosDeLaRed';
+import { DetalleNitido } from './DetalleNitido';
 import type { Cota, EtiquetaDeMedida } from './etiquetas';
 import { vaAlLado } from './artefactos/marcas';
 import type { Forma as FormaPrevia } from './dibujo';
@@ -42,6 +43,7 @@ import { armarEscena, figuraDeCastillo, figuraDeVano } from './dibujo/escena';
 import { LUGAR_DE_SIEMPRE, pildoraEnEsquina, type LugarDePildora } from './dibujo/esquinas';
 import { g as grupo } from './dibujo/nodo';
 import type { ComoAbre } from './dibujo/vanos';
+import type { HojaPdf } from './pdf';
 import { NOMBRE_DE_REFERENCIA, type Referencia } from './referencias';
 import { cajaTransformada, encuadreLibre, transformacionDeVista, VISTA_NORMAL, vistaDeCaja, type Transformacion, type VistaDelPlano } from './vista';
 
@@ -167,6 +169,8 @@ export interface Seleccion {
 interface Props {
   /** URL de la imagen de fondo, o `null` si no hay (o no es una imagen). */
   readonly fondoUrl: string | null;
+  /** Si el fondo es un PDF: su tamaño en unidades de plano manda sobre el de la imagen, y al acercar se redibuja lo visible. */
+  readonly hojaPdf?: HojaPdf | null;
   /** Qué dibujar encima de los trazos (muros, puertas, muebles…); `null` sin escala calibrada: el plano se ve como siempre. */
   readonly dibujo?: DatosDelDibujo | null;
   /** Lo apagado en «Mostrar». */
@@ -325,6 +329,7 @@ export function Visor({
   propuestas = [],
   onAlternarPropuesta,
   fondoUrl,
+  hojaPdf = null,
   dibujo = null,
   ocultas,
   noSuman,
@@ -449,14 +454,14 @@ export function Visor({
     if (!fondoUrl) return;
     const cargando = new Image();
     cargando.onload = () =>
-      setImagen({ ancho: cargando.naturalWidth || 1, alto: cargando.naturalHeight || 1 });
+      setImagen({ ancho: hojaPdf?.ancho ?? (cargando.naturalWidth || 1), alto: hojaPdf?.alto ?? (cargando.naturalHeight || 1) });
     cargando.onerror = () => setFondoRoto(true);
     cargando.src = fondoUrl;
     return () => {
       cargando.onload = null;
       cargando.onerror = null;
     };
-  }, [fondoUrl]);
+  }, [fondoUrl, hojaPdf]);
 
   useEffect(() => {
     const el = svg.current;
@@ -1053,7 +1058,11 @@ export function Visor({
       {fondoUrl && imagen && !fondoRoto && (
         <>
           <rect className="visor__papel" x={0} y={0} width={imagen.ancho} height={imagen.alto} />
-          <image className={escena && escena.piezas.length > 0 ? 'visor__hoja visor__hoja--atenuada' : 'visor__hoja'} href={fondoUrl} x={0} y={0} width={imagen.ancho} height={imagen.alto} />
+          {/* En un grupo: la base y el detalle se atenúan e invierten juntos, sin verse más oscuros donde se enciman. */}
+          <g className={escena && escena.piezas.length > 0 ? 'visor__hoja visor__hoja--atenuada' : 'visor__hoja'}>
+            <image href={fondoUrl} x={0} y={0} width={imagen.ancho} height={imagen.alto} preserveAspectRatio={hojaPdf ? 'none' : undefined} />
+            {hojaPdf && <DetalleNitido key={fondoUrl} hoja={hojaPdf} vista={vista} T={T} lienzo={svg} ocupado={() => gesto.current?.movido === true || pinza.current !== null} />}
+          </g>
         </>
       )}
 
