@@ -37,11 +37,12 @@ import { vaAlLado } from './artefactos/marcas';
 import type { Forma as FormaPrevia } from './dibujo';
 import { CapaDeDibujo } from './dibujo/CapaDeDibujo';
 import type { DatosDelDibujo } from './dibujo/datos';
+import type { Categoria } from './dibujo/mostrar';
 import { armarEscena, figuraDeCastillo, figuraDeVano } from './dibujo/escena';
 import { g as grupo } from './dibujo/nodo';
 import type { ComoAbre } from './dibujo/vanos';
 import { NOMBRE_DE_REFERENCIA, type Referencia } from './referencias';
-import { cajaTransformada, transformacionDeVista, VISTA_NORMAL, vistaDeCaja, type Transformacion, type VistaDelPlano } from './vista';
+import { cajaTransformada, encuadreLibre, transformacionDeVista, VISTA_NORMAL, vistaDeCaja, type Transformacion, type VistaDelPlano } from './vista';
 
 import {
   VISTA_VACIA,
@@ -166,6 +167,11 @@ interface Props {
   readonly fondoUrl: string | null;
   /** Qué dibujar encima de los trazos (muros, puertas, muebles…); `null` sin escala calibrada: el plano se ve como siempre. */
   readonly dibujo?: DatosDelDibujo | null;
+  /** Lo apagado en «Mostrar». */
+  readonly ocultas?: ReadonlySet<Categoria>;
+  /** Trazos con algo que no suma: se marcan con «–», que al pasar o pulsar dice qué parte y por qué. */
+  readonly noSuman?: readonly { readonly id: string; readonly punto: Punto; readonly texto: string }[];
+  readonly onNoSuma?: (texto: string) => void;
   readonly trazos: readonly TrazoVisible[];
   readonly notas: readonly NotaVisible[];
   readonly seleccion: Seleccion | null;
@@ -316,6 +322,9 @@ export function Visor({
   onAlternarPropuesta,
   fondoUrl,
   dibujo = null,
+  ocultas,
+  noSuman,
+  onNoSuma,
   trazos,
   notas,
   seleccion,
@@ -399,6 +408,22 @@ export function Visor({
   encuadreActual.current = encuadre;
   const vistaTocada = useRef(false);
   const hayTrazos = trazos.length > 0;
+  /** El encuadre de siempre, salvo que deje trazos debajo de una paleta: entonces cabe en lo que queda libre. */
+  const sinPaletasEncima = useCallback(
+    (base: Vista): Vista => {
+      const lienzo = svg.current?.getBoundingClientRect();
+      const caja = cajaDePuntos(trazos.flatMap((t) => puntosDe(t.geometry)));
+      if (!lienzo || !caja) return base;
+      const paletas = [...(svg.current?.closest('.estacion__lienzo')?.querySelectorAll('.paleta') ?? [])].map((p) => {
+        const r = p.getBoundingClientRect();
+        return { x1: r.left - lienzo.left, y1: r.top - lienzo.top, x2: r.right - lienzo.left, y2: r.bottom - lienzo.top };
+      });
+      return encuadreLibre(base, cajaTransformada(caja, T), { ancho: lienzo.width, alto: lienzo.height }, paletas);
+    },
+    [trazos, T],
+  );
+  const apartar = useRef(sinPaletasEncima);
+  apartar.current = sinPaletasEncima;
   useEffect(() => {
     vistaTocada.current = false;
   }, [claveDePlano, rotacionGrados, volteoH, volteoV]);
@@ -406,7 +431,7 @@ export function Visor({
   // existen pero en otro lugar y con otro tamaño: quien pulse una marca (o una prueba) espera a `data-encuadre="listo"`.
   const [encuadrado, setEncuadrado] = useState(false);
   useEffect(() => {
-    if (!vistaTocada.current) setVista(encuadreActual.current);
+    if (!vistaTocada.current) setVista(apartar.current(encuadreActual.current));
     setEncuadrado(hayTrazos || imagen !== null);
   }, [claveDePlano, imagen, hayTrazos, rotacionGrados, volteoH, volteoV]);
 
@@ -647,10 +672,10 @@ export function Visor({
       // Antes del encuadre no se arma: se rehacería entera en cuanto la vista llega a su lugar.
       dibujo && encuadrado && escalaDeLaCapa > 0
         ? armarEscena(dibujo, {
-            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos, castilloElegidoId, ocupado: ocupadoDeLaCapa,
+            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos, castilloElegidoId, ocupado: ocupadoDeLaCapa, ocultas,
           })
         : null,
-    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castilloElegidoId, ocupadoDeLaCapa],
+    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castilloElegidoId, ocupadoDeLaCapa, ocultas],
   );
   // Lo que se arrastra se redibuja solo, sin rehacer la escena.
   const arrastrado = arrastreVano?.id ?? arrastreCastillo?.id ?? arrastreMarca?.trazoId ?? null;
@@ -1123,6 +1148,16 @@ export function Visor({
             </g>
           );
         })}
+      {noSuman?.map((m) => {
+        const [x, y] = [m.punto[0], m.punto[1]];
+        return (
+          <g key={m.id} className="visor__no-suma" data-testid="marca-no-suma" data-trazo={m.id} transform={T.contragiro(x, y)} onPointerDown={(e) => e.stopPropagation()} onClick={() => onNoSuma?.(m.texto)}>
+            <title>{m.texto}</title>
+            <circle cx={x - 14 * porPixel} cy={y - 14 * porPixel} r={9.5 * porPixel} />
+            <path d={`M${x - 18.5 * porPixel} ${y - 14 * porPixel}h${9 * porPixel}`} />
+          </g>
+        );
+      })}
       </g>
 
       {castillos.length > 0 && (

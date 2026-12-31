@@ -8,6 +8,7 @@ import type { ArtefactoColocado, OrigenDeInstalacion, TrazoPropiedades } from '@
 import { claseDeLinea, type ClaseDeLinea } from '../artefactos/marcas';
 import { desplazarPolilinea } from '../formas';
 import { partesDe, type GeometriaGeoJson } from '../geometria';
+import { categoriaDeServicio, type Categoria } from './mostrar';
 import { MUEBLES } from './muebles';
 import type { Punto } from './nodo';
 import { claveDeSalida, SALIDAS } from './salidas';
@@ -75,6 +76,8 @@ export interface DatosDelDibujo {
   readonly marcos: ReadonlyMap<string, MarcoDeVano>;
   /** Los trazos que la capa dibuja: su figura de siempre se queda (para tocarla) pero no se ve. */
   readonly dibujados: ReadonlySet<string>;
+  /** A qué clase de «Mostrar» pertenece cada trazo dibujado. */
+  readonly categorias: ReadonlyMap<string, Categoria>;
 }
 
 export interface TrazoDeDatos {
@@ -203,5 +206,14 @@ export function datosDelDibujo(trazos: readonly TrazoDeDatos[], colocados: reado
     dibujados.add(origen.trazo_id);
   }
 
-  return { unidadesPorMetro: u, muros, losas, tubos, lineas, muebles, salidas, origenes, marcos, dibujados };
+  const categorias = new Map<string, Categoria>();
+  const poner = (id: string, c: Categoria | null) => c && categorias.set(id, c);
+  muros.forEach((m) => poner(m.id, 'muros'));
+  losas.forEach((l) => poner(l.id, 'losa'));
+  [...tubos, ...lineas].forEach((t) => poner(t.id, categoriaDeServicio(t.clase)));
+  muebles.forEach((m) => poner(m.id, 'muebles'));
+  salidas.forEach((s) => poner(s.id, categoriaDeServicio(SALIDAS[s.clave]!.servicio)));
+  origenes.forEach((q) => poner(q.id, categoriaDeServicio(q.clase)));
+
+  return { unidadesPorMetro: u, muros, losas, tubos, lineas, muebles, salidas, origenes, marcos, dibujados, categorias };
 }

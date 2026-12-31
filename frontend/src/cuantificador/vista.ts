@@ -117,3 +117,31 @@ export function cajaTransformada(caja: Caja, t: Transformacion): Caja {
 export function vistaDeCaja(caja: Caja): Vista {
   return { x: caja.minX, y: caja.minY, ancho: caja.maxX - caja.minX, alto: caja.maxY - caja.minY };
 }
+
+export interface Tapa {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+}
+
+/**
+ * Que ningún trazo quede debajo de una paleta al abrir la hoja. Si con `base` los trazos (`caja`, ya girada) quedan libres, se devuelve igual; si no,
+ * lo que `base` enseña se acomoda entre las paletas. `pantalla` y `tapas`, en píxeles del lienzo.
+ */
+export function encuadreLibre(base: Vista, caja: Caja, pantalla: { readonly ancho: number; readonly alto: number }, tapas: readonly Tapa[]): Vista {
+  if (!(pantalla.ancho > 0 && pantalla.alto > 0 && base.ancho > 0 && base.alto > 0) || tapas.length === 0) return base;
+  const escala = Math.min(pantalla.ancho / base.ancho, pantalla.alto / base.alto);
+  const x0 = (pantalla.ancho - base.ancho * escala) / 2 - base.x * escala;
+  const y0 = (pantalla.alto - base.alto * escala) / 2 - base.y * escala;
+  const [ax, bx, ay, by] = [x0 + caja.minX * escala, x0 + caja.maxX * escala, y0 + caja.minY * escala, y0 + caja.maxY * escala];
+  if (!tapas.some((t) => ax < t.x2 && bx > t.x1 && ay < t.y2 && by > t.y1)) return base;
+  const izquierda = Math.max(0, ...tapas.filter((t) => (t.x1 + t.x2) / 2 < pantalla.ancho / 2).map((t) => t.x2));
+  const derecha = Math.min(pantalla.ancho, ...tapas.filter((t) => (t.x1 + t.x2) / 2 >= pantalla.ancho / 2).map((t) => t.x1));
+  const libre = derecha - izquierda;
+  // En un lienzo muy angosto apartarse dejaría el plano ilegible: se queda como estaba.
+  if (libre < pantalla.ancho * 0.4) return base;
+  const nueva = Math.min(libre / base.ancho, pantalla.alto / base.alto);
+  const [ancho, alto] = [pantalla.ancho / nueva, pantalla.alto / nueva];
+  return { x: base.x + base.ancho / 2 - (izquierda + libre / 2) / nueva, y: base.y + base.alto / 2 - alto / 2, ancho, alto };
+}

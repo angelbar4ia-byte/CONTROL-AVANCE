@@ -37,4 +37,6 @@ export interface FilaSinSumar {
   trazo_id: FilaSinSumarTrazoId;
   /** Cuántos muros tienen este mismo problema; la fila es una sola y suma sus cantidades. */
   muros?: number;
+  /** Los trazos que comparten la fila, para marcarlos en el plano. */
+  trazo_ids?: string[];
 }

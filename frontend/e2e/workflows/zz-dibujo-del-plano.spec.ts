@@ -134,5 +134,33 @@ test.describe('Cuantificador · el dibujo del plano', () => {
     await expect(puerta.locator('.v-hoja')).toHaveCount(2);
     expect(await sinComoAbre()).toEqual(medidas);
     await capturar(page, '3-dos-hojas', lienzo);
+
+    // La puerta elegida se ve de frente y en planta.
+    await page.keyboard.press('Escape');
+    await lienzo.locator(`[data-vano-id="${e.puerta}"] .visor__vano-zona`).click({ force: true });
+    const lamina = page.getByTestId('lamina-del-vano');
+    await expect(lamina.getByRole('img', { name: `${e.clave}: de frente y en planta` })).toBeVisible();
+    await expect(lamina.getByText('No lleva')).toHaveCount(3);
+    await capturar(page, '4-lamina', lamina);
+    await page.keyboard.press('Escape');
+
+    // «Mostrar» apaga los muebles y la eléctrica, y los regresa; lo apagado no se puede tocar.
+    const marcaDelWc = page.getByTestId('marca-de-artefacto').filter({ hasText: 'WC' });
+    await page.getByRole('button', { name: 'Mostrar', exact: true }).click();
+    const menu = page.getByRole('group', { name: 'Qué se muestra en el plano' });
+    await menu.getByRole('button', { name: 'Muebles' }).click();
+    await menu.getByRole('button', { name: 'Eléctrica' }).click();
+    await menu.getByRole('button', { name: 'Muros' }).click();
+    await expect(dibujo.locator('g.mueble')).toHaveCount(0);
+    await expect(dibujo.locator('.salida, .punto')).toHaveCount(0);
+    await expect(marcaDelWc).toHaveCount(0);
+    await expect(dibujo.locator('.visor__tenue .m-borde')).toHaveCount(1);
+    await capturar(page, '5-mostrar', lienzo);
+    await menu.getByRole('button', { name: 'Muebles' }).click();
+    await menu.getByRole('button', { name: 'Eléctrica' }).click();
+    await menu.getByRole('button', { name: 'Muros' }).click();
+    await expect(dibujo.locator('g.mueble')).toHaveCount(1);
+    await expect(dibujo.locator('.salida, .punto')).toHaveCount(1);
+    await expect(marcaDelWc).toHaveCount(1);
   });
 });

@@ -114,6 +114,7 @@ class FilaSinSumar(BaseModel):
     que_hacer: str
     trazo_id: UUID | None = Field(description="Para ubicarlo en el plano; `null` si no es un trazo.")
     muros: int = Field(default=1, description="Cuántos muros tienen este mismo problema; la fila es una sola y suma sus cantidades.")
+    trazo_ids: list[UUID] = Field(default_factory=list, description="Los trazos que comparten la fila, para marcarlos en el plano.")
 
 
 class ResumenDelRastro(BaseModel):
