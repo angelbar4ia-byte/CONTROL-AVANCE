@@ -177,8 +177,11 @@ test.describe('Cuantificador · láminas constructivas', () => {
     for (const h of hojas) {
       expect(h.ancho).toBeCloseTo(431.8, 1);
       expect(h.alto).toBeCloseTo(279.4, 1);
-      expect(h.textos.map((t) => t.texto)).toEqual(expect.arrayContaining(['BORRADOR', 'No construir con esta lámina', '1:50']));
+      expect(h.textos.map((t) => t.texto)).toEqual(expect.arrayContaining(['BORRADOR', 'No construir con esta lámina']));
       expect(h.textos.some((t) => /^(ALB|VAN)-\d{2}$/.test(t.texto))).toBe(true);
+      // La de albañilería sale a 1:50; la de puertas y ventanas, a la escala más grande en que cabe en una hoja.
+      const esVan = h.textos.some((t) => /^VAN-\d{2}$/.test(t.texto));
+      expect(h.textos.some((t) => (esVan ? ['1:25', '1:50'] : ['1:50']).includes(t.texto))).toBe(true);
     }
     // La de puertas y ventanas: cada clave con su vista de frente, dónde va y su área, con las medidas a la escala.
     const van = hojas.filter((h) => h.textos.some((t) => /^VAN-\d{2}$/.test(t.texto))).flatMap((h) => h.textos.map((t) => t.texto));

@@ -411,11 +411,12 @@ describe('puertas, ventanas y canceles (VAN)', () => {
   it('dice medidas, cómo abre, dónde va, piezas y área, con la clave VAN de la hoja', () => {
     const texto = escritoVan(con());
     for (const t of ['VAN-03', '1.50', '1.20', '0.90', 'Corrediza · 2 piezas', 'Cocina, al exterior', '3.60 m²', 'DÓNDE VA CADA UNO']) expect(texto).toContain(t);
-    expect(texto).toContain('Las flechas dicen hacia dónde corre cada hoja.');
+    expect(texto).toContain('Las flechas dicen que la hoja corre; cuántas hojas lleva se confirma con el fabricante.');
+    expect(texto).toContain('De frente; los de fachada, vistos desde afuera. Escala 1:25');
   });
 
   it('la vista de frente va a escala: 1.50 m miden 30.0 mm a 1:50 y 60.0 mm a 1:25', () => {
-    for (const [escala, unidades] of [['auto', 300], [25, 600]] as const) {
+    for (const [escala, unidades] of [[50, 300], [25, 600]] as const) {
       const frente = todos({ e: 'g', a: {}, h: [...hojasDe(con({ escala }))[0]!.nodos] }).find((x) => x.a.className === 'frente')!;
       // La cota del ancho: su línea, dentro del grupo, por el doble con que se dibuja.
       const cota = todos(frente).find((x) => x.a.className === 'lam-cota')!;
@@ -452,6 +453,173 @@ describe('puertas, ventanas y canceles (VAN)', () => {
 
   it('una hoja sin vanos no lleva lámina y lo dice', () => {
     expect(laminaDeVanos(con({}, [])).motivo).toBe('No hay puertas ni ventanas en esta hoja');
+  });
+});
+
+describe('VAN: señas de cómo abre, escala y hojas', () => {
+  const base = { clave: 'V-1', tipo: 'ventana', que_es: 'Ventana', ancho_m: '1.5', alto_m: '1.2', antepecho_m: '0.9', piezas: 1, vano_ids: ['v1'], como_abre: 'fija', donde: ['Cocina, al exterior'], area_m2: '1.800000' };
+  const con = (tipo: string, comoAbre: string | null, cambios: Partial<EntradaDeLamina> = {}, cuantos = 1): EntradaDeLamina => ({
+    ...entrada({
+      datos: {
+        ...datos,
+        vanos: Array.from({ length: cuantos }, (_, i) => ({ ...base, clave: `V-${i + 1}`, tipo, como_abre: comoAbre as string })),
+      },
+    }),
+    vanos: [{ ...entrada().vanos[0]!, tipo, comoAbre: comoAbre as never }],
+    ...cambios,
+  });
+  const hojasDe = (e: EntradaDeLamina) => armarJuego(laminaDeVanos(e).laminas, { datos: e.datos, papel: e.papel, fecha: '31/12/2026', norte: null });
+  const senas = (e: EntradaDeLamina) => {
+    const nodos = hojasDe(e).flatMap((l) => l.nodos.flatMap(todos));
+    return {
+      punteadas: nodos.filter((x) => x.a.className === 'lam-abre').map((x) => String(x.a.d)),
+      texto: nodos.flatMap((x) => (x.texto !== undefined ? [x.texto] : [])),
+    };
+  };
+
+  it.each([
+    ['ventana', 'una_hoja', 1], ['ventana', 'dos_hojas', 2], ['puerta', 'una_hoja', 1], ['puerta', 'dos_hojas', 2], ['ventana', 'proyeccion', 1],
+  ])('%s %s lleva punteadas a la bisagra', (tipo, comoAbre, lineas) => {
+    const r = senas(con(tipo, comoAbre));
+    expect(r.punteadas).toHaveLength(lineas);
+    expect(r.texto).toContain('Las líneas punteadas apuntan a las bisagras.');
+    expect(r.texto).not.toContain('F: cristal fijo.');
+  });
+
+  it('en proyección las punteadas se juntan arriba', () => {
+    const [d] = senas(con('ventana', 'proyeccion')).punteadas;
+    const ys = [...d!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[2]));
+    expect(ys[1]).toBeLessThan(ys[0]!);
+    expect(ys[0]).toBe(ys[2]);
+  });
+
+  it('el cristal fijo lleva «F» y sin capturar no lleva señas', () => {
+    const fija = senas(con('cancel', 'fija'));
+    expect(fija.texto).toContain('F');
+    expect(fija.texto).toContain('F: cristal fijo.');
+    expect(fija.punteadas).toHaveLength(0);
+    const nada = senas(con('ventana', null));
+    expect(nada.punteadas).toHaveLength(0);
+    expect(nada.texto).not.toContain('F');
+  });
+
+  it('con puertas dice en qué lámina se ve hacia dónde abren', () => {
+    expect(senas(con('puerta', 'una_hoja')).texto.join(' ')).toContain('se ven en la planta de ALB-03.');
+    expect(senas(con('ventana', 'fija')).texto.join(' ')).not.toContain('bisagras y hacia dónde');
+  });
+
+  it('la escala automática es la mayor en que todo cabe en una hoja; si ninguna, 1:50 y sigue', () => {
+    const pocos = laminaDeVanos(con('ventana', 'fija'));
+    expect([pocos.escala, pocos.laminas.length]).toEqual([25, 1]);
+    const muchos = laminaDeVanos(con('ventana', 'fija', {}, 60));
+    expect(muchos.escala).toBe(50);
+    expect(muchos.laminas.length).toBeGreaterThan(1);
+  });
+
+  it('una hoja que solo lleva la lista no dice «De frente»', () => {
+    let vistos = 0;
+    for (let cuantos = 6; cuantos <= 30; cuantos += 2) {
+      for (const l of hojasDe(con('ventana', 'fija', { escala: 50 }, cuantos))) {
+        const conVistas = l.nodos.flatMap(todos).some((x) => x.a.className === 'frente');
+        const dice = l.nodos.flatMap(textos).some((x) => x.texto.startsWith('De frente'));
+        expect(dice).toBe(conVistas);
+        if (!conVistas) vistos += 1;
+      }
+    }
+    expect(vistos).toBeGreaterThan(0);
+  });
+
+  it('en la tabla, la letra que sigue a una cifra se separa', () => {
+    const { nodos } = dibujaTabla(listaDePiezas(con('ventana', 'fija').datos, false), 0, 0, 2000, 5000);
+    const x = (contenido: string) => Number(nodos.find((n) => n.texto === contenido)!.a.x);
+    // «Antepecho» termina en su borde derecho; «Cómo abre» empieza a 36 de ahí.
+    expect(x('Cómo abre') - x('Antepecho')).toBe(36);
+    expect(x('Fijo') - x('0.90')).toBe(36);
+  });
+});
+
+describe('planta: un pasillo con dos puertas encontradas y una al fondo', () => {
+  const linea = (id: string, a: [number, number], b: [number, number]) =>
+    ({ id, geometry: { type: 'LineString', coordinates: [a, b] }, properties: { grosor_m: '0.15', alineacion: 'centro', muro_material: 'tabique_rojo' } }) as unknown as TrazoDeDatos;
+  const muros = [
+    ...trazos,
+    linea('a', [0, 3.6], [3.4, 3.6]), linea('b', [4.6, 3.6], [8, 3.6]), linea('c', [3.4, 0], [3.4, 3.6]), linea('d', [4.6, 0], [4.6, 3.6]),
+    linea('f', [3.4, 2.6], [4.6, 2.6]),
+  ];
+  const puerta = (id: string, clave: string, x: number, y: number, angulo: number, ancho: number, ladoHoja: number) =>
+    ({ id, x, y, angulo, anchoPlano: ancho, grosorPlano: 0.15, tipo: 'puerta', clave, piezas: 1, ladoHoja, bisagra: 1, comoAbre: 'una_hoja' as const });
+  const casa = entrada({
+    dibujo: datosDelDibujo(muros, [], { unidadesPorMetro: 1 }),
+    vanos: [puerta('p1', 'P-02', 3.4, 3.1, 90, 0.8, 1), puerta('p2', 'P-02', 4.6, 3.1, 90, 0.8, -1), puerta('p3', 'P-03', 4, 2.6, 0, 0.7, -1)],
+    datos: {
+      ...datos,
+      trazos_de_muro: muros.map((m) => m.id!),
+      muros: [{ ...datos.muros![0]!, trazo_ids: muros.map((m) => m.id!) }],
+      ejes: [
+        ...[0, 3, 3.4, 4.6, 8].map((posicion, i) => ({ sentido: 'x' as const, rotulo: 'ABCDE'[i]!, posicion, vertical: true, distancia_m: null })),
+        ...[0, 3.6, 7, 11].map((posicion, i) => ({ sentido: 'y' as const, rotulo: String(i + 1), posicion, vertical: false, distancia_m: null })),
+      ],
+      vanos: [
+        { clave: 'P-02', tipo: 'puerta', que_es: 'Puerta', ancho_m: '0.8', alto_m: '2.1', antepecho_m: '0', piezas: 2, vano_ids: ['p1', 'p2'] },
+        { clave: 'P-03', tipo: 'puerta', que_es: 'Puerta', ancho_m: '0.7', alto_m: '2.1', antepecho_m: '0', piezas: 1, vano_ids: ['p3'] },
+      ],
+      cuartos: [
+        { nombre: 'Baño', x: 4, y: 1.3, area_m2: 3.55, ancho_m: 1.05, largo_m: 2.45 },
+        { nombre: 'Recámara 1', x: 1.7, y: 1.8, area_m2: 11.21, ancho_m: 3.25, largo_m: 3.45 },
+        { nombre: 'Recámara 2', x: 6.3, y: 1.8, area_m2: 11.21, ancho_m: 3.25, largo_m: 3.45 },
+      ] as never,
+    },
+    escala: 50,
+  });
+
+  const numeros = (d: unknown) => [...String(d).matchAll(/-?\d+(\.\d+)?/g)].map((m) => Number(m[0]));
+  const cajaDe = (xs: number[], ys: number[]): Caja => ({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) });
+  const deCamino = (d: unknown) => {
+    const v = numeros(d);
+    return cajaDe(v.filter((_, i) => i % 2 === 0), v.filter((_, i) => i % 2 === 1));
+  };
+
+  function rotulos(nodo: Nodo, girado = false): Caja[] {
+    const suyo = girado || String(nodo.a.transform ?? '').startsWith('rotate(-90');
+    const { className, x, y, width, height, rx } = nodo.a;
+    if (nodo.e === 'rect' && (className === 'papel' || (className === 'p18 papel' && rx))) {
+      const [w, h, px, py] = [Number(width), Number(height), Number(x), Number(y)];
+      const [cx, cy] = [px + w / 2, py + h / 2];
+      // La píldora de un muro vertical va girada alrededor de su centro; la cifra ya trae su caja girada.
+      return [suyo && rx ? { x1: cx - h / 2, x2: cx + h / 2, y1: cy - w / 2, y2: cy + w / 2 } : { x1: px, y1: py, x2: px + w, y2: py + h }];
+    }
+    if (nodo.e === 'path' && className === 'p18 papel') return [deCamino(nodo.a.d)];
+    return (nodo.h ?? []).flatMap((h) => rotulos(h, suyo));
+  }
+
+  const planta = () => todos({ e: 'g', a: {}, h: [...juego(casa)[0]!.nodos] }).find((x) => x.a.className === 'planta')!;
+
+  it('ningún rótulo se encima con otro', () => {
+    const cajas = rotulos(planta());
+    const textosDeLaPlanta = textos(planta()).map((x) => x.texto);
+    expect(textosDeLaPlanta).toEqual(expect.arrayContaining(['P-02', 'P-03', 'M-1', 'BAÑO']));
+    expect(cajas.length).toBeGreaterThan(20);
+    const encimados = cajas.flatMap((a, i) => cajas.slice(i + 1).filter((b) => seTocan(a, b)).map((b) => [a, b]));
+    expect(encimados).toEqual([]);
+  });
+
+  it('ninguna cadena interior cruza un muro intermedio', () => {
+    const todo = todos(planta());
+    const [dx, dy] = numeros(todo.find((x) => String(x.a.transform ?? '').includes('rotate(0) scale'))!.a.transform);
+    const paredes = todo.filter((x) => x.a.className === 'muro-borde').map((x) => deCamino(x.a.d)).map((c) => ({ x1: c.x1 + dx!, x2: c.x2 + dx!, y1: c.y1 + dy!, y2: c.y2 + dy! }));
+    const casaEntera = cajaDe(paredes.flatMap((c) => [c.x1, c.x2]), paredes.flatMap((c) => [c.y1, c.y2]));
+    const cadenas = todo
+      .filter((x) => x.a.className === 'fino' && x.e === 'path')
+      .map((x) => numeros(x.a.d))
+      .map((v) => cajaDe([v[0]!, v.at(-2)!], [v[1]!, v.at(-1)!]))
+      .filter((c) => Math.max(c.x2 - c.x1, c.y2 - c.y1) > 60 && c.x1 > casaEntera.x1 && c.x2 < casaEntera.x2 && c.y1 > casaEntera.y1 && c.y2 < casaEntera.y2);
+    expect(cadenas.length).toBeGreaterThanOrEqual(2);
+    for (const c of cadenas) {
+      // En los extremos la cadena llega al muro donde termina.
+      const acostada = c.x2 - c.x1 > c.y2 - c.y1;
+      const dentro = acostada ? { x1: c.x1 + 26, x2: c.x2 - 26, y1: c.y1 - 1, y2: c.y1 + 1 } : { x1: c.x1 - 1, x2: c.x1 + 1, y1: c.y1 + 26, y2: c.y2 - 26 };
+      expect(paredes.filter((m) => seTocan(m, dentro))).toEqual([]);
+    }
   });
 });
 

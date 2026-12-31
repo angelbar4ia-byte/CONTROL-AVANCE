@@ -7,7 +7,7 @@ los cambia quien puede trazar en ella.
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
@@ -19,7 +19,7 @@ from obractrl.adapters.api.v1.cuantificacion import ROLES_QUE_TRAZAN
 
 router = APIRouter(tags=["láminas constructivas"])
 
-_NO_ENCONTRADO = {404: {"description": "La hoja no existe o está fuera de tu alcance."}}
+_NO_ENCONTRADO: dict[int | str, dict[str, Any]] = {404: {"description": "La hoja no existe o está fuera de tu alcance."}}
 
 
 class CajetinDeLamina(BaseModel):

@@ -20,8 +20,9 @@ import { claveDeLamina } from './lamina';
 import { escalaQueCabe, unidadesPorMetroEn } from './papel';
 import { medirPlanta } from './planta';
 
-/** La escala de las vistas de frente cuando no se pide otra. */
-const ESCALA_DE_FRENTE = 50;
+/** Sin escala pedida: la de dibujo más grande en que todo cabe en una hoja; si en ninguna, a 1:50 y sigue en otra. */
+const ESCALAS_DE_FRENTE = [25, 50, 75, 100] as const;
+const SI_NO_CABE_EN_UNA = 50;
 const COMO_ABRE: Record<string, string> = { una_hoja: 'Una hoja', dos_hojas: 'Dos hojas', corrediza: 'Corrediza', proyeccion: 'De proyección', fija: 'Fijo' };
 const SIN_HOJA = new Set(['arco', 'paso']);
 /** Lo mínimo que se le da a la planta chica y a la lista para empezar en una hoja. */
@@ -155,12 +156,26 @@ export function listaDePiezas(datos: LaminasRespuesta, cantidades: boolean): Tab
   return { titulo: 'Lista de piezas', vacia: 'No hay vanos en esta hoja.', columnas: quitar(columnas), filas: filas.map((f) => quitar(f)) };
 }
 
+/** Las notas explican solo las señas que la lámina trae. */
+function notasDeLasSenas(vanos: readonly VanoDeLaTabla[]): string[] {
+  const deFrente = vanos.filter((v) => llevaLamina(v.tipo) && !SIN_HOJA.has(v.tipo) && v.tipo !== 'cancel_bano');
+  const abre = new Set(deFrente.map((v) => (v.tipo === 'cancel_acceso' ? 'corrediza' : v.como_abre)));
+  return [
+    ...(['una_hoja', 'dos_hojas', 'proyeccion'].some((c) => abre.has(c)) ? ['Las líneas punteadas apuntan a las bisagras.'] : []),
+    ...(abre.has('fija') ? ['F: cristal fijo.'] : []),
+    ...(abre.has('corrediza') ? ['Las flechas dicen que la hoja corre; cuántas hojas lleva se confirma con el fabricante.'] : []),
+  ];
+}
+
 function notasDe(datos: LaminasRespuesta): string[] {
   const vanos = datos.vanos ?? [];
   const sinAbrir = vanos.filter((v) => comoSeDiceQueAbre(v) === 'Sin capturar').map((v) => v.clave);
   return [
     'Medidas del vano en metros. Toma la medida en obra antes de fabricar.',
-    ...(vanos.some((v) => v.como_abre === 'corrediza') ? ['Las flechas dicen hacia dónde corre cada hoja.'] : []),
+    ...notasDeLasSenas(vanos),
+    ...(vanos.some((v) => v.tipo === 'puerta')
+      ? [`El lado de las bisagras y hacia dónde abre cada puerta se ven en la planta de ${claveDeLamina('ALB', datos)}.`]
+      : []),
     ...(datos.avisos ?? []),
     ...(sinAbrir.length ? [`Sin capturar: cómo abre de ${[...new Set(sinAbrir)].join(', ')}.`] : []),
     'Revisa en obra antes de construir y avisa a Control de obra si algo no coincide.',
@@ -168,10 +183,17 @@ function notasDe(datos: LaminasRespuesta): string[] {
 }
 
 export function laminaDeVanos(e: EntradaDeLamina): ResultadoDeLamina {
+  if (e.escala !== 'auto') return aEscala(e, e.escala);
+  const probadas = ESCALAS_DE_FRENTE.map((escala) => ({ escala, r: aEscala(e, escala) }));
+  const enUna = probadas.find((x) => x.r.laminas.length === 1);
+  const deSiempre = probadas.find((x) => x.escala >= SI_NO_CABE_EN_UNA && x.r.laminas.length > 0);
+  return (enUna ?? deSiempre ?? probadas.at(-1)!).r;
+}
+
+function aEscala(e: EntradaDeLamina, escala: number): ResultadoDeLamina {
   if (e.datos.motivo_sin_laminas) return { laminas: [], escala: null, motivo: e.datos.motivo_sin_laminas };
   const vanos = e.datos.vanos ?? [];
   if (vanos.length === 0) return { laminas: [], escala: null, motivo: 'No hay puertas ni ventanas en esta hoja' };
-  const escala = e.escala === 'auto' ? ESCALA_DE_FRENTE : e.escala;
   const { dibujo: area } = medidasDeLaHoja(e.papel);
   const fondo = area.y + area.alto - 20;
   const izquierda = area.x + 40;
@@ -197,19 +219,20 @@ export function laminaDeVanos(e: EntradaDeLamina): ResultadoDeLamina {
   const hojas: Nodo[][] = [];
   let nodos: Nodo[] = [];
   let y = 0;
-  const hojaNueva = () => {
+  // `conVistas`: una hoja que solo lleva la lista no dice desde dónde se ve ni a qué escala.
+  const hojaNueva = (conVistas = false) => {
     const titulo = 'PUERTAS, VENTANAS Y CANCELES';
     nodos = [
       t(izquierda, area.y + 50, titulo, 32, { peso: 600 }),
-      t(izquierda + anchoDe(titulo, 32, 600) + 28, area.y + 50, `De frente. Escala 1:${escala}`, 23),
+      ...(conVistas ? [t(izquierda + anchoDe(titulo, 32, 600) + 28, area.y + 50, `De frente; los de fachada, vistos desde afuera. Escala 1:${escala}`, 23)] : []),
     ];
     hojas.push(nodos);
     y = area.y + 80;
   };
-  hojaNueva();
+  hojaNueva(true);
   for (const renglon of renglones) {
     const alto = Math.max(...renglon.map((f) => f.alto));
-    if (y + alto + BAJO_EL_PISO > fondo) hojaNueva();
+    if (y + alto + BAJO_EL_PISO > fondo) hojaNueva(true);
     const piso = y + alto;
     // Las celdas se reparten el ancho sin separarse más de lo que ocupan.
     const celda = Math.min(util / renglon.length, Math.max(...renglon.map((f) => f.ancho)) * 1.25);
@@ -228,7 +251,7 @@ export function laminaDeVanos(e: EntradaDeLamina): ResultadoDeLamina {
   nodos.push(linea(izquierda, y + 10, izquierda + util, y + 10, 'p25'));
   y += 40;
   const anchoDePlanta = Math.round(util * 0.27);
-  nodos.push(g({ className: 'planta-chica' }, plantaChica(e, { x: izquierda, y, ancho: anchoDePlanta, alto: Math.min(fondo - y, 1300) })));
+  nodos.push(g({ className: 'planta-chica' }, plantaChica(e, { x: izquierda, y, ancho: anchoDePlanta, alto: fondo - y })));
   const x = izquierda + anchoDePlanta + 40;
   const ancho = util - anchoDePlanta - 40;
   let resto: Tabla | null = listaDePiezas(e.datos, e.cantidades);

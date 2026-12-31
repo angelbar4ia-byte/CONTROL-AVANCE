@@ -178,9 +178,12 @@ export interface Tabla {
 const TAM = 22;
 const RENGLON = 28;
 
+/** Una columna de letra después de una de cifras (alineada a la derecha) se separa: si no, casi se tocan. */
+const sangriaDe = (tabla: Tabla, i: number): number => (!tabla.columnas[i]!.derecha && tabla.columnas[i - 1]?.derecha ? 24 : 0);
+
 function altosDeFila(tabla: Tabla, anchos: readonly number[]): { alto: number; renglones: string[][] }[] {
   return tabla.filas.map((fila) => {
-    const renglones = fila.map((celda, i) => (typeof celda === 'string' ? partir(celda, TAM, anchos[i]! - 16) : []));
+    const renglones = fila.map((celda, i) => (typeof celda === 'string' ? partir(celda, TAM, anchos[i]! - 16 - sangriaDe(tabla, i)) : []));
     return { alto: Math.max(1, ...renglones.map((r) => r.length)) * RENGLON + 12, renglones };
   });
 }
@@ -202,7 +205,7 @@ export function dibujaTabla(tabla: Tabla, x: number, y: number, ancho: number, h
   let yy = y + 70;
   let cx = x;
   tabla.columnas.forEach((c, i) => {
-    s.push(t(c.derecha ? cx + anchos[i]! - 8 : cx + 4, yy, c.titulo, 20, { clase: 'gris-t', ...(c.derecha ? { ancla: 'end' as const } : {}) }));
+    s.push(t(c.derecha ? cx + anchos[i]! - 8 : cx + 4 + sangriaDe(tabla, i), yy, c.titulo, 20, { clase: 'gris-t', ...(c.derecha ? { ancla: 'end' as const } : {}) }));
     cx += anchos[i]!;
   });
   yy += 12;
@@ -220,7 +223,7 @@ export function dibujaTabla(tabla: Tabla, x: number, y: number, ancho: number, h
       const columna = tabla.columnas[j]!;
       if (typeof celda === 'string') {
         renglones[j]!.forEach((r, k) => {
-          const ax = columna.derecha ? cx + anchos[j]! - 8 : cx + 4;
+          const ax = columna.derecha ? cx + anchos[j]! - 8 : cx + 4 + sangriaDe(tabla, j);
           s.push(t(ax, yy + 30 + k * RENGLON, r, TAM, { ...(columna.derecha ? { ancla: 'end' as const } : {}), ...(j === 0 ? { peso: 600 as const } : {}) }));
         });
       } else if (celda.muestra === 'castillo') s.push(rect(cx + 14, yy + 10, 24, 24, 'k-pieza'));

@@ -33,6 +33,7 @@ export const ESTILO = [
   '.lam-chambrana{fill:#dcc59d;stroke:#14181f;stroke-width:.7}.lam-hoja{fill:#f9f4e8;stroke:#14181f;stroke-width:.8}',
   '.lam-aluminio{fill:#ffffff;stroke:#14181f;stroke-width:.7}.lam-vidrio{fill:#e1f0fa;stroke:#2468a2;stroke-width:.5}.lam-brillo{stroke:none}',
   '.lam-metal{fill:#14181f}.lam-trazo{fill:none;stroke:#14181f;stroke-width:1}.lam-sellado{fill:none;stroke:#2468a2;stroke-width:1.2;stroke-dasharray:4 2}',
+  '.lam-abre{fill:none;stroke:#14181f;stroke-width:.8;stroke-dasharray:4 3}',
   '.lam-cota{fill:none;stroke:#5a6473;stroke-width:.6}.lam-suelo{fill:none;stroke:#14181f;stroke-width:1.8}',
 ]
   .map((regla) => regla.replace(/(^|\})([^{}]+)\{/g, (_, fin: string, selectores: string) => `${fin}${selectores.split(',').map((s) => `.lamina ${s}`).join(',')}{`))

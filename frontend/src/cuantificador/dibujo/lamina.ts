@@ -86,6 +86,12 @@ function cristal(x: number, y: number, ancho: number, alto: number): Nodo[] {
 
 const flecha = (x: number, y: number, d: number): Nodo => trazo(`M${n(x - d * 13)} ${n(y)}h${n(26 * d)}m${n(-6 * d)} -5l${n(6 * d)} 5l${n(-6 * d)} 5`, 'lam-trazo');
 
+/** Las punteadas que apuntan a la bisagra, a un lado (`1` izquierda, `-1` derecha). */
+function haciaLaBisagra(x: number, y: number, ancho: number, alto: number, bisagra: number): Nodo {
+  const [chapa, eje] = bisagra > 0 ? [x + ancho, x] : [x, x + ancho];
+  return trazo(`M${n(chapa)} ${n(y)}L${n(eje)} ${n(y + alto / 2)}L${n(chapa)} ${n(y + alto)}`, 'lam-abre');
+}
+
 /** Los píxeles que necesita «antepecho» bajo el vano. */
 const ALTO_DE_LA_PALABRA = 16;
 
@@ -147,6 +153,8 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string, o: Opcion
       const cy = PISO - k;
       const mitad = alto * 0.5 - t * 1.4;
       s.push(rect(x, hy, an, alto, 'lam-hoja'), rect(x + t, hy + t, an - 2 * t, mitad, 'lam-hoja'), rect(x + t, hy + alto * 0.5 + t * 0.4, an - 2 * t, mitad, 'lam-hoja'));
+      // Solo en papel: en pantalla el panel tiene su planta, que ya lo dice.
+      if (o.soloFrente && (v.comoAbre === 'una_hoja' || v.comoAbre === 'dos_hojas')) s.push(haciaLaBisagra(x, hy, an, alto, bisagra));
       if (v.comoAbre === 'corrediza') s.push(rect(cx - 2.4, cy - 14, 4.8, 28, 'lam-metal', 2), flecha(x + an / 2, cy - 40, v.bisagra));
       else s.push(rect(cx - 2.4, cy - 9, 4.8, 18, 'lam-metal', 2), trazo(`M${n(cx)} ${n(cy - 2)}h${n(-bisagra * 11)}`, 'lam-trazo'));
     }
@@ -169,6 +177,10 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string, o: Opcion
           const d = i % 2 ? -1 : 1;
           s.push(flecha(x + an / 2, hy + alto * 0.78, d), rect(d > 0 ? x + 0.6 : x + an - 3, hy + alto / 2 - 9, 2.4, 18, 'lam-metal'));
         }
+        if (!o.soloFrente) continue;
+        if (abre === 'una_hoja' || abre === 'dos_hojas') s.push(haciaLaBisagra(x + t, hy + t, an - 2 * t, alto - 2 * t, abre === 'dos_hojas' ? (i ? -1 : 1) : v.bisagra));
+        if (abre === 'proyeccion') s.push(trazo(`M${n(x + t)} ${n(hy + alto - t)}L${n(x + an / 2)} ${n(hy + t)}L${n(x + an - t)} ${n(hy + alto - t)}`, 'lam-abre'));
+        if (abre === 'fija') s.push(texto(x + an / 2, hy + alto / 2, 'F', { textAnchor: 'middle' }));
       }
     }
     s.push(rect(i1, j1, i2 - i1, 5, 'lam-caida'));

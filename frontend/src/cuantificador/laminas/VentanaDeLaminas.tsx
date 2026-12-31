@@ -15,6 +15,7 @@ import {
   useGuardarEjesApiV1PlanosPlanoIdEjesPut,
   useVerLaminasApiV1PlanosPlanoIdLaminasGet,
 } from '@/api/generado/láminas-constructivas/láminas-constructivas';
+import { ErrorApi } from '@/api/cliente';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 
 import { datosDelDibujo, type TrazoDeDatos } from '../dibujo/datos';
@@ -40,6 +41,8 @@ const TIPOS: readonly { tipo: TipoDeLamina; nombre: string }[] = [
   { tipo: 'ALB', nombre: 'Albañilería (ALB)' },
   { tipo: 'VAN', nombre: 'Puertas, ventanas y canceles (VAN)' },
 ];
+
+const SIN_SERVICIO = 'Las láminas todavía no están disponibles: falta actualizar el servidor.';
 
 const hoy = (): string => new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -121,9 +124,11 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
     }
   };
 
-  const fallo = laminas.error ?? trazos.error ?? vanos.error ?? colocados.error;
+  // La web se publica antes que el servidor: mientras no tenga la ruta, contesta el 404 de ruta que no existe.
+  const sinServicio = laminas.error instanceof ErrorApi && laminas.error.status === 404 && laminas.error.message === 'Not Found';
+  const fallo = sinServicio ? null : (laminas.error ?? trazos.error ?? vanos.error ?? colocados.error);
   // Sin ninguna lámina que enseñar, el porqué ocupa la vista previa; con alguna, lo que no salió se dice arriba de ella.
-  const motivo = datos?.motivo_sin_laminas ?? (armado && armado.juego.length === 0 && armado.motivos.length ? armado.motivos.join('. ') : null);
+  const motivo = sinServicio ? SIN_SERVICIO : datos?.motivo_sin_laminas ?? (armado && armado.juego.length === 0 && armado.motivos.length ? armado.motivos.join('. ') : null);
 
   return (
     <div className="scrim">
@@ -173,7 +178,7 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
             <button
               type="button"
               className="btn btn--primary"
-              disabled={!armado?.juego.length || avance !== null}
+              disabled={sinServicio || !armado?.juego.length || avance !== null}
               onClick={() => armado && void descargar(armado.juego)}
             >
               Descargar PDF

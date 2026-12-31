@@ -14,7 +14,7 @@ import { achurado } from './achurado';
 import { cadena, type Cadena } from './cotas';
 import { t } from './hoja';
 import { anchoDe } from './letra';
-import { cajaDeSegmento, ocupacion, type CajaDeRotulo } from './lugares';
+import { cajaDeSegmento, ocupacion, seTocan, type CajaDeRotulo } from './lugares';
 import { unidadesPorMetroEn } from './papel';
 
 export interface DatosDePlanta {
@@ -37,6 +37,7 @@ const A_VANOS = 75;
 const A_EJES = 123;
 const A_TOTAL = 171;
 const A_GLOBO = 233;
+const RADIO_DE_GLOBO = 30;
 
 /** Las esquinas del cuerpo de cada tramo de muro, en unidades de plano; el cuerpo se alarga medio grosor donde llega a otro. */
 function cuerpos(d: DatosDePlanta) {
@@ -285,24 +286,42 @@ export function dibujaPlanta(d: DatosDePlanta, escala: number, origen: Punto): N
   const sitio = ocupacion();
   const cotas: Cotas = { lineas: [], segmentos: [], cifras: [] };
   // Los muros ocupan su lugar: ninguna cifra cae sobre uno que vaya derecho en la hoja.
+  const cajasDeMuro: CajaDeRotulo[] = [];
   for (const m of p.muros) {
     const esquinas = m.anillo.map((a) => p.ver(a)).map(([x, y]): Punto => [X(x), Y(y)]);
     const xs = esquinas.map((e) => e[0]);
     const ys = esquinas.map((e) => e[1]);
     const caja = { x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) };
-    if (Math.min(caja.x2 - caja.x1, caja.y2 - caja.y1) <= m.e * d.metrosPorUnidad * k + 2) sitio.ocupar(caja);
+    if (Math.min(caja.x2 - caja.x1, caja.y2 - caja.y1) <= m.e * d.metrosPorUnidad * k + 2) {
+      cajasDeMuro.push(caja);
+      sitio.ocupar(caja);
+    }
   }
 
   // ── Ejes: se dibujan primero, para que muros, vanos y castillos queden encima ──────────────────
   const cara = { arriba: Y(p.caja.y1), abajo: Y(p.caja.y2), izquierda: X(p.caja.x1), derecha: X(p.caja.x2) };
   const globos: Nodo[] = [];
-  for (const e of p.ejes) {
-    const globo: Punto = e.vertical ? [X(e.en), cara.arriba - A_GLOBO] : [cara.izquierda - A_GLOBO, Y(e.en)];
-    const fin: Punto = e.vertical ? [X(e.en), cara.abajo + 20] : [cara.derecha + 20, Y(e.en)];
-    const inicio: Punto = e.vertical ? [globo[0], globo[1] + 30] : [globo[0] + 30, globo[1]];
+  const ultimo = { vertical: -Infinity, acostado: -Infinity };
+  for (const e of [...p.ejes].sort((a, b) => a.en - b.en)) {
+    const sentido = e.vertical ? 'vertical' : 'acostado';
+    const enSuLinea = e.vertical ? X(e.en) : Y(e.en);
+    // Si su globo se encima con el anterior, se corre y su línea lleva un quiebre.
+    const u = Math.max(enSuLinea, ultimo[sentido] + 2 * RADIO_DE_GLOBO + 4);
+    ultimo[sentido] = u;
+    const borde = (e.vertical ? cara.arriba : cara.izquierda) - A_GLOBO;
+    const P = (a: number, v: number): Punto => (e.vertical ? [a, v] : [v, a]);
+    const globo = P(u, borde);
+    const fin = P(enSuLinea, e.vertical ? cara.abajo + 20 : cara.derecha + 20);
+    let inicio = P(u, borde + RADIO_DE_GLOBO);
+    if (u - enSuLinea > 0.5) {
+      const quiebre = P(enSuLinea, borde + RADIO_DE_GLOBO + 18);
+      s.push(linea(inicio[0], inicio[1], quiebre[0], quiebre[1], 'eje'));
+      sitio.ocupar(cajaDeSegmento(inicio, quiebre));
+      inicio = quiebre;
+    }
     s.push(linea(inicio[0], inicio[1], fin[0], fin[1], 'eje'));
     sitio.ocupar(cajaDeSegmento(inicio, fin), { x1: globo[0] - 30, y1: globo[1] - 30, x2: globo[0] + 30, y2: globo[1] + 30 });
-    globos.push(circulo(globo[0], globo[1], 30, 'p25 papel'), t(globo[0], globo[1] + 10, e.rotulo, 28, { ancla: 'middle', peso: 600 }));
+    globos.push(circulo(globo[0], globo[1], RADIO_DE_GLOBO, 'p25 papel'), t(globo[0], globo[1] + 10, e.rotulo, 28, { ancla: 'middle', peso: 600 }));
   }
   s.push(g({ transform: `translate(${n(X(0))} ${n(Y(0))}) rotate(${vista.rotacionGrados}) scale(${sx} ${sy})` }, geometria), ...globos);
 
@@ -324,52 +343,9 @@ export function dibujaPlanta(d: DatosDePlanta, escala: number, origen: Punto): N
     }
   }
 
-  // ── Cotas interiores: cada recta con vanos que no es de orilla, de eje a eje ──────────────────
-  const rectas = new Map<string, VanoVisto[]>();
-  for (const v of vanos.filter((x) => x.derecho && x.lado === null)) {
-    const llave = `${v.acostado} ${Math.round(v.centro[v.acostado ? 1 : 0] * 5)}`;
-    rectas.set(llave, [...(rectas.get(llave) ?? []), v]);
-  }
-  for (const grupo of rectas.values()) {
-    const acostada = grupo[0]!.acostado;
-    const cruzados = acostada ? p.ejesX : p.ejesY;
-    const i = acostada ? 0 : 1;
-    const desde = Math.min(...grupo.map((v) => v.centro[i] - v.ancho / 2));
-    const hasta = Math.max(...grupo.map((v) => v.centro[i] + v.ancho / 2));
-    const antes = [...cruzados].reverse().find((e) => e <= desde + 1e-6) ?? desde;
-    const despues = cruzados.find((e) => e >= hasta - 1e-6) ?? hasta;
-    const c = cadena([0, despues - antes, ...grupo.flatMap((v) => [v.centro[i] - v.ancho / 2 - antes, v.centro[i] + v.ancho / 2 - antes])]);
-    // Del lado contrario al que abren las puertas.
-    const lado = grupo.reduce((suma, v) => suma + (v.v.tipo === 'puerta' ? v.abre : 0), 0) > 0 ? -1 : 1;
-    const fija = acostada ? Y(grupo[0]!.centro[1]) + lado * 70 : X(grupo[0]!.centro[0]) + lado * 70;
-    trazaCadena(cotas, c, acostada, fija, (m) => (acostada ? X(m + antes) : Y(m + antes)), null);
-  }
-
-  s.push(...cotas.lineas);
-  sitio.ocupar(...cotas.segmentos);
-
-  // ── Claves de los vanos ───────────────────────────────────────────────────────────────────────
-  for (const v of vanos) {
-    const haciaFuera = v.lado === 'arriba' || v.lado === 'izquierda' ? -1 : v.lado ? 1 : -v.abre;
-    const [x, y] = [X(v.centro[0]), Y(v.centro[1])];
-    // En los interiores la clave va más allá de su cota, que corre a 70 del eje del muro.
-    const lejos = v.lado ? ((v.v.grosorPlano ?? 0) * d.metrosPorUnidad * k) / 2 + 26 : 112;
-    const [px, py] = v.acostado ? [x, y + haciaFuera * lejos] : [x + haciaFuera * lejos, y];
-    const ancho = anchoDe(v.v.clave, 22, 600) + 24;
-    const pildora: Nodo = { e: 'rect', a: { x: n(px - ancho / 2), y: n(py - 17), width: n(ancho), height: 34, rx: 17, className: 'p18 papel' } };
-    s.push(g(v.acostado ? {} : { transform: `rotate(-90 ${n(px)} ${n(py)})` }, [pildora, t(px, py + 8, v.v.clave, 22, { ancla: 'middle', peso: 600 })]));
-    const [mx, my] = v.acostado ? [ancho / 2, 17] : [17, ancho / 2];
-    sitio.ocupar({ x1: px - mx, y1: py - my, x2: px + mx, y2: py + my });
-    // Lo que barre una puerta: ahí no va ninguna clave de muro.
-    if (v.v.tipo === 'puerta') {
-      const radio = v.ancho * k;
-      sitio.ocupar(v.acostado
-        ? { x1: x - radio / 2, x2: x + radio / 2, y1: Math.min(y, y + v.abre * radio), y2: Math.max(y, y + v.abre * radio) }
-        : { y1: y - radio / 2, y2: y + radio / 2, x1: Math.min(x, x + v.abre * radio), x2: Math.max(x, x + v.abre * radio) });
-    }
-  }
-
-  // ── Los cuartos ───────────────────────────────────────────────────────────────────────────────
+  // ── Los cuartos: sus nombres apartan su lugar antes que las cotas interiores y las claves ──────
+  const nombres: Nodo[] = [];
+  const cajasDeNombre: CajaDeRotulo[] = [];
   for (const c of d.cuartos) {
     const [mx, my] = p.ver([c.x, c.y]);
     const [x, y] = [X(mx), Y(my)];
@@ -383,10 +359,147 @@ export function dibujaPlanta(d: DatosDePlanta, escala: number, origen: Punto): N
     ];
     for (const r of renglones) {
       const w = anchoDe(r.texto, r.tam, r.peso) + 6;
-      sitio.ocupar({ x1: x - w / 2, x2: x + w / 2, y1: r.y - r.tam * 0.8, y2: r.y + r.tam * 0.2 });
-      s.push(rect(x - w / 2, r.y - r.tam * 0.8, w, r.tam, 'papel'), t(x, r.y, r.texto, r.tam, { ancla: 'middle', peso: r.peso }));
+      cajasDeNombre.push({ x1: x - w / 2, x2: x + w / 2, y1: r.y - r.tam * 0.8, y2: r.y + r.tam * 0.2 });
+      nombres.push(rect(x - w / 2, r.y - r.tam * 0.8, w, r.tam, 'papel'), t(x, r.y, r.texto, r.tam, { ancla: 'middle', peso: r.peso }));
     }
   }
+  sitio.ocupar(...cajasDeNombre);
+
+  // Lo que barre cada puerta.
+  const radioDe = (v: VanoVisto): number =>
+    v.v.tipo !== 'puerta' || v.v.comoAbre === 'corrediza' ? 0 : v.ancho * k * (v.v.comoAbre === 'dos_hojas' ? 0.5 : 1);
+  const barridos = vanos.flatMap((v) => {
+    const radio = radioDe(v);
+    if (!radio) return [];
+    const [x, y] = [X(v.centro[0]), Y(v.centro[1])];
+    const medio = (v.ancho * k) / 2;
+    const caja: CajaDeRotulo = v.acostado
+      ? { x1: x - medio, x2: x + medio, y1: Math.min(y, y + v.abre * radio), y2: Math.max(y, y + v.abre * radio) }
+      : { y1: y - medio, y2: y + medio, x1: Math.min(x, x + v.abre * radio), x2: Math.max(x, x + v.abre * radio) };
+    return [{ v, caja }];
+  });
+  const medioGrosor = (v: VanoVisto) => ((v.v.grosorPlano ?? 0) * d.metrosPorUnidad * k) / 2;
+
+  /** La píldora con la clave de un vano; `en`: su centro. */
+  const caben = (v: VanoVisto, [px, py]: Punto): CajaDeRotulo => {
+    const ancho = anchoDe(v.v.clave, 22, 600) + 24;
+    const [mx, my] = v.acostado ? [ancho / 2, 17] : [17, ancho / 2];
+    return { x1: px - mx, y1: py - my, x2: px + mx, y2: py + my };
+  };
+  const ponClave = (v: VanoVisto, [px, py]: Punto) => {
+    const ancho = anchoDe(v.v.clave, 22, 600) + 24;
+    const pildora: Nodo = { e: 'rect', a: { x: n(px - ancho / 2), y: n(py - 17), width: n(ancho), height: 34, rx: 17, className: 'p18 papel' } };
+    s.push(g(v.acostado ? {} : { transform: `rotate(-90 ${n(px)} ${n(py)})` }, [pildora, t(px, py + 8, v.v.clave, 22, { ancla: 'middle', peso: 600 })]));
+    sitio.ocupar(caben(v, [px, py]));
+  };
+  /** A `lejos` del eje de su muro, del lado `q`, corrida `a` a lo largo. */
+  const junto = (v: VanoVisto, q: number, lejos: number, a = 0): Punto => {
+    const [x, y] = [X(v.centro[0]), Y(v.centro[1])];
+    return v.acostado ? [x + a, y + q * lejos] : [x + q * lejos, y + a];
+  };
+  // Las de las orillas van siempre junto a su muro, por fuera.
+  for (const v of vanos.filter((x) => x.lado !== null)) {
+    ponClave(v, junto(v, v.lado === 'arriba' || v.lado === 'izquierda' ? -1 : 1, medioGrosor(v) + 26));
+  }
+
+  // ── Cotas interiores: cada recta con vanos que no es de orilla, de eje a eje ──────────────────
+  const rectas = new Map<string, VanoVisto[]>();
+  for (const v of vanos.filter((x) => x.derecho && x.lado === null)) {
+    const llave = `${v.acostado} ${Math.round(v.centro[v.acostado ? 1 : 0] * 5)}`;
+    rectas.set(llave, [...(rectas.get(llave) ?? []), v]);
+  }
+  const trazadas: CajaDeRotulo[] = [...cotas.segmentos];
+  const reservadas: CajaDeRotulo[] = [];
+  const cotaDe = new Map<VanoVisto, { q: number; lejos: number }>();
+  for (const grupo of rectas.values()) {
+    const acostada = grupo[0]!.acostado;
+    const cruzados = acostada ? p.ejesX : p.ejesY;
+    const i = acostada ? 0 : 1;
+    const desde = Math.min(...grupo.map((v) => v.centro[i] - v.ancho / 2));
+    const hasta = Math.max(...grupo.map((v) => v.centro[i] + v.ancho / 2));
+    const antes = [...cruzados].reverse().find((e) => e <= desde + 1e-6) ?? desde;
+    const despues = cruzados.find((e) => e >= hasta - 1e-6) ?? hasta;
+    const c = cadena([0, despues - antes, ...grupo.flatMap((v) => [v.centro[i] - v.ancho / 2 - antes, v.centro[i] + v.ancho / 2 - antes])]);
+    if (c.tramos.length === 0) continue;
+    const lugar = (m: number) => (acostada ? X(m + antes) : Y(m + antes));
+    const eje = acostada ? Y(grupo[0]!.centro[1]) : X(grupo[0]!.centro[0]);
+    const [u0, u1] = [lugar(c.tramos[0]!.desde), lugar(c.tramos.at(-1)!.hasta)].sort((x, y) => x - y) as [number, number];
+    const raya = (a: number, recorte: number): CajaDeRotulo =>
+      acostada ? { x1: u0 + recorte, x2: u1 - recorte, y1: a - 2, y2: a + 2 } : { x1: a - 2, x2: a + 2, y1: u0 + recorte, y2: u1 - recorte };
+    // Hacia dónde abren las puertas de la recta; primero se prueba del otro lado.
+    const abren = grupo.reduce((suma, v) => suma + (v.v.tipo === 'puerta' ? v.abre : 0), 0) > 0 ? 1 : -1;
+    const barrido = Math.max(0, ...grupo.filter((v) => v.abre === abren).map(radioDe));
+    const lugares = [[-abren, 70], [abren, Math.max(70, barrido + 40)], [-abren, 110], [abren, 110], [-abren, 150], [abren, 150]] as const;
+    const choques = ([q, lejos]: readonly [number, number]) => {
+      const a = eje + q * lejos;
+      // Una cadena termina en los muros de sus extremos: ahí no cuenta que los toque.
+      const dentro = raya(a, 24);
+      const linea = raya(a, 1);
+      return (
+        cajasDeMuro.filter((m) => seTocan(m, dentro)).length +
+        barridos.filter((b) => seTocan(b.caja, linea)).length +
+        cajasDeNombre.filter((b) => seTocan(b, linea)).length +
+        trazadas.filter((b) => seTocan(b, linea)).length
+      );
+    };
+    const [q, lejos] = lugares.reduce((mejor, l) => (choques(l) < choques(mejor) ? l : mejor), lugares[0] as readonly [number, number]);
+    const fija = eje + q * lejos;
+    trazaCadena(cotas, c, acostada, fija, lugar, null);
+    trazadas.push(raya(fija, 0));
+    // Las líneas de referencia, desde los lados de cada vano.
+    for (const v of grupo) {
+      cotaDe.set(v, { q, lejos });
+      for (const borde of [v.centro[i] - v.ancho / 2 - antes, v.centro[i] + v.ancho / 2 - antes]) {
+        const P = (u: number, a: number): Punto => (acostada ? [u, a] : [a, u]);
+        const [desdeMuro, hastaCota] = [P(lugar(borde), eje + q * (medioGrosor(v) + 4)), P(lugar(borde), fija + q * 14)];
+        cotas.lineas.push(trazo(camino([desdeMuro, hastaCota]), 'tenue'));
+        cotas.segmentos.push(cajaDeSegmento(desdeMuro, hastaCota));
+      }
+    }
+    // El lugar donde cada cifra quiere ir, para que ninguna clave se lo quite.
+    for (const x of c.tramos) {
+      const [p0, p1] = [lugar(x.desde), lugar(x.hasta)].sort((m, o) => m - o) as [number, number];
+      const w = anchoDe(x.texto, CIFRA) + 4;
+      if (p1 - p0 < w + 6) continue;
+      const u = (p0 + p1) / 2;
+      reservadas.push(acostada ? { x1: u - w / 2, x2: u + w / 2, y1: fija - 27, y2: fija - 7 } : { x1: fija - 27, x2: fija - 7, y1: u - w / 2, y2: u + w / 2 });
+    }
+  }
+
+  s.push(...cotas.lineas);
+  sitio.ocupar(...cotas.segmentos);
+
+  // ── Claves de los vanos interiores ────────────────────────────────────────────────────────────
+  for (const v of vanos.filter((x) => x.lado === null)) {
+    const libre = (en: Punto, suyo: boolean) => {
+      const caja = caben(v, en);
+      return sitio.libre(caja) && !reservadas.some((r) => seTocan(r, caja)) && barridos.every((b) => (suyo && b.v === v) || !seTocan(b.caja, caja));
+    };
+    // Sin brincarse un muro: la clave se queda del lado del suyo.
+    const [x, y] = [X(v.centro[0]), Y(v.centro[1])];
+    const sinBrinco = (en: Punto) => {
+      const trayecto = cajaDeSegmento([x, y], en);
+      return !cajasDeMuro.some((m) => seTocan(m, trayecto) && !seTocan(m, { x1: x - 1, x2: x + 1, y1: y - 1, y2: y + 1 }));
+    };
+    const pared = medioGrosor(v) + 26;
+    const cota = cotaDe.get(v);
+    const masAlla = cota?.q === -v.abre ? [cota.lejos + 42, cota.lejos + 80] : [112, 150];
+    const radio = radioDe(v);
+    const holgura = (v.ancho * k - (anchoDe(v.v.clave, 22, 600) + 24)) / 2 - 8;
+    // Junto al muro puede correrse a lo largo de su propio vano antes de irse más lejos.
+    const aLoLargo = holgura > 0 ? [0, holgura, -holgura] : [0];
+    const fuera = [...aLoLargo.map((a) => junto(v, -v.abre, pared, a)), ...masAlla.map((l) => junto(v, -v.abre, l))].filter(sinBrinco);
+    // Dentro de lo que barre su puerta, sin llegar a las jambas, que es donde queda la hoja.
+    const dentro = radio && holgura >= 0
+      ? [pared + 10, radio * 0.4, radio * 0.6].flatMap((l) => [0, holgura, -holgura].map((a) => junto(v, v.abre, l, a)))
+      : [];
+    const otroLado = radio ? [] : [pared, 112].map((l) => junto(v, v.abre, l)).filter(sinBrinco);
+    const elegido = fuera.find((l) => libre(l, false)) ?? dentro.find((l) => libre(l, true)) ?? otroLado.find((l) => libre(l, false)) ?? junto(v, -v.abre, pared);
+    ponClave(v, elegido);
+  }
+  // Donde barre una puerta no va ninguna clave de muro ni de castillo.
+  sitio.ocupar(...barridos.map((b) => b.caja));
+  s.push(...nombres);
 
   // ── Las cifras, antes que las claves de muros y castillos (que tienen más dónde moverse) ───────
   const cifras = colocaCifras(cotas.cifras, sitio);

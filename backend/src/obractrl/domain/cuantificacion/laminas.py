@@ -43,8 +43,11 @@ __all__ = [
 ]
 
 _SEIS = Decimal("0.000001")
-NOMBRE_DEL_VANO = {"puerta": "Puerta", "ventana": "Ventana", "cancel": "Cancel", "arco": "Arco", "paso": "Paso sin puerta"}
-_ORDEN_DEL_VANO = {"puerta": 0, "ventana": 1, "cancel": 2, "arco": 3, "paso": 4}
+NOMBRE_DEL_VANO = {
+    "puerta": "Puerta", "ventana": "Ventana", "ventanal": "Ventanal", "cancel": "Cancel", "cancel_acceso": "Cancel de acceso", "arco": "Arco",
+    "paso": "Paso sin puerta",
+}
+_ORDEN_DEL_VANO = {tipo: i for i, tipo in enumerate(NOMBRE_DEL_VANO)}
 
 
 # ── Muros ────────────────────────────────────────────────────────────────────────────────────────────
@@ -296,7 +299,7 @@ VANO_A_CUARTO_SIN_CONFIRMAR = "un cuarto sin confirmar"
 VANO_A_HUECO_SIN_ESPACIO = "un hueco sin espacio"
 
 
-def donde_va_el_vano(x: float, y: float, angulo: float, distancia: float, cuartos: Sequence[tuple[Sequence[Sequence[float]], str]]) -> str:
+def donde_va_el_vano(x: float, y: float, angulo: float, distancia: float, cuartos: Sequence[tuple[Sequence[tuple[float, float]], str]]) -> str:
     """Entre qué cuartos queda: el punto a ``distancia`` a cada lado del muro, contra los contornos ``(contorno a paño, cómo se llama)``. El lado que
     no cae en ninguno da al exterior. Sin ningún contorno, o con los dos lados fuera, no se sabe y no se dice nada."""
     r = math.radians(angulo)
