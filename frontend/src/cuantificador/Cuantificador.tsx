@@ -4793,6 +4793,7 @@ export function EspacioDeTrazo({
                 claveDePlano={planoElegido}
                 vistaDelPlano={vistaDelPlano}
                 fondoUrl={fondoUrl}
+                hojaPdf={pdf.hoja}
                 // Al abrir se arma una sola vez, con todo ya en la mano, y no una por cada respuesta que llega.
                 ocultas={ocultas}
                 noSuman={noSuman}
@@ -5521,6 +5522,7 @@ export function EspacioDeTrazo({
         <TakeoffAutomatico
           planoId={plano.id}
           fondoUrl={fondoUrl}
+          tamanoDelFondo={pdf.hoja}
           actividades={actividades.map((a) => ({ id: a.id, etiqueta: etiquetaActividad(a, a.id), tipo: tipoDeMedicion(a.unidad) }))}
           escalaMPorUnidad={escalaDelPlano}
           onVistaPrevia={setPreviasAuto}
@@ -5540,6 +5542,7 @@ export function EspacioDeTrazo({
         <ConteoAutomatico
           planoId={plano.id}
           fondoUrl={fondoUrl}
+          tamanoDelFondo={pdf.hoja}
           puntoA={zonaDePlantilla[0]}
           puntoB={zonaDePlantilla[1]}
           muebles={(artefactosParaBuscar.data ?? []).filter((a) => esDeInstalacion(a) && sePuedePoner(a))}

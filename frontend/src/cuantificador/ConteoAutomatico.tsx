@@ -24,6 +24,8 @@ interface ActividadDeConteo {
 interface Props {
   readonly planoId: string;
   readonly fondoUrl: string;
+  /** El tamaño de la hoja en unidades de plano, si el fondo es un PDF. */
+  readonly tamanoDelFondo?: { readonly ancho: number; readonly alto: number } | null;
   readonly puntoA: Punto;
   readonly puntoB: Punto;
   readonly actividades: readonly ActividadDeConteo[];
@@ -44,6 +46,7 @@ interface Hallazgo {
 export function ConteoAutomatico({
   planoId,
   fondoUrl,
+  tamanoDelFondo,
   puntoA,
   puntoB,
   actividades,
@@ -74,7 +77,7 @@ export function ConteoAutomatico({
     vigente.current = true;
     (async () => {
       try {
-        const reducida = await cargarImagenGris(fondoUrl, (w, h) => factorDeReduccion(ancho, alto, w, h));
+        const reducida = await cargarImagenGris(fondoUrl, (w, h) => factorDeReduccion(ancho, alto, w, h), tamanoDelFondo);
         const f = reducida.factor;
         const plantilla = recortar(reducida.gris, x / f, y / f, ancho / f, alto / f);
         if (plantilla.ancho < 4 || plantilla.alto < 4) throw new Error('El símbolo marcado es muy chico: marca una zona más grande.');
@@ -97,7 +100,7 @@ export function ConteoAutomatico({
     return () => {
       vigente.current = false;
     };
-  }, [fondoUrl, x, y, ancho, alto]);
+  }, [fondoUrl, tamanoDelFondo, x, y, ancho, alto]);
 
   const vistas = useMemo(
     () => (hallazgo?.centros ?? []).filter((c) => c[2] * 100 >= umbral),

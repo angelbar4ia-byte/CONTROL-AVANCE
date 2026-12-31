@@ -26,14 +26,18 @@ function cargar(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** Carga la imagen y la reduce `factorPara(ancho, alto)` veces, en grises. */
+/**
+ * Carga la imagen y la reduce `factorPara(ancho, alto)` veces, en grises. `tamano` es el de la hoja en unidades de
+ * plano cuando la imagen no mide eso (la base de un PDF en un aparato que no pinta la hoja entera).
+ */
 export async function cargarImagenGris(
   url: string,
   factorPara: (ancho: number, alto: number) => number,
+  tamano?: { readonly ancho: number; readonly alto: number } | null,
 ): Promise<ImagenReducida> {
   const img = await cargar(url);
-  const anchoOriginal = img.naturalWidth;
-  const altoOriginal = img.naturalHeight;
+  const anchoOriginal = tamano?.ancho ?? img.naturalWidth;
+  const altoOriginal = tamano?.alto ?? img.naturalHeight;
   const factor = Math.max(1, factorPara(anchoOriginal, altoOriginal));
   const ancho = Math.max(1, Math.floor(anchoOriginal / factor));
   const alto = Math.max(1, Math.floor(altoOriginal / factor));

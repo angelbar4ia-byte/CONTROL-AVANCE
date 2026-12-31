@@ -28,6 +28,8 @@ interface ActividadPropuesta {
 interface Props {
   readonly planoId: string;
   readonly fondoUrl: string;
+  /** El tamaño de la hoja en unidades de plano, si el fondo es un PDF. */
+  readonly tamanoDelFondo?: { readonly ancho: number; readonly alto: number } | null;
   readonly actividades: readonly ActividadPropuesta[];
   /** Metros por unidad de plano, si el plano está calibrado: los límites se piden en metros. */
   readonly escalaMPorUnidad: number | null;
@@ -46,7 +48,7 @@ interface Hallazgo {
 
 const anillo = (puntos: readonly (readonly [number, number])[]) => [...puntos, puntos[0] as readonly [number, number]];
 
-export function TakeoffAutomatico({ planoId, fondoUrl, actividades, escalaMPorUnidad, onVistaPrevia, onCerrar, onPropuestas }: Props) {
+export function TakeoffAutomatico({ planoId, fondoUrl, tamanoDelFondo, actividades, escalaMPorUnidad, onVistaPrevia, onCerrar, onPropuestas }: Props) {
   const calibrado = escalaMPorUnidad !== null && escalaMPorUnidad > 0;
   const [modo, setModo] = useState<Modo>('areas');
   const [oscuridad, setOscuridad] = useState(110);
@@ -71,14 +73,14 @@ export function TakeoffAutomatico({ planoId, fondoUrl, actividades, escalaMPorUn
 
   useEffect(() => {
     vigente.current = true;
-    cargarImagenGris(fondoUrl, (w, h) => Math.ceil(Math.max(w, h) / LADO_MAXIMO)).then(
+    cargarImagenGris(fondoUrl, (w, h) => Math.ceil(Math.max(w, h) / LADO_MAXIMO), tamanoDelFondo).then(
       (r) => vigente.current && setImagen(r),
       (err: unknown) => vigente.current && setError(err instanceof Error ? err.message : 'No se pudo leer la imagen.'),
     );
     return () => {
       vigente.current = false;
     };
-  }, [fondoUrl]);
+  }, [fondoUrl, tamanoDelFondo]);
 
   // La búsqueda, con un respiro tras cada ajuste para no recalcular a cada pixel del control.
   useEffect(() => {

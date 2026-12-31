@@ -1,6 +1,6 @@
 /**
  * En qué esquina de su losa va la píldora con su nombre: la primera de las cuatro que no se encime con piezas ni líneas (pegada a la esquina o un poco
- * más adentro, por lo que corre junto a los muros); si ninguna está libre, no hay lugar (`null`) (abajo a la derecha). Todo en la vista, como se ve: con el plano girado o en espejo, «abajo» sigue siendo abajo en la pantalla.
+ * más adentro, por lo que corre junto a los muros); si ninguna está libre, no hay lugar (`null`). Todo en la vista, como se ve: con el plano girado o en espejo, «abajo» sigue siendo abajo en la pantalla.
  */
 
 import type { Punto } from './nodo';
