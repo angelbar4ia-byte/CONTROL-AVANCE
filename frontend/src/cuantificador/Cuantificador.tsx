@@ -322,6 +322,7 @@ import { confirmarSiYaEsSalida, puntosDeSalida } from './salidas/unaSolaVez';
 import { ReemplazarEnlace } from './ReemplazarEnlace';
 import { Visor, type NotaVisible, type Seleccion, type TrazoVisible } from './Visor';
 import { datosDelDibujo, type TrazoDeDatos } from './dibujo/datos';
+import { esperaLaPrimera } from './dibujo/espera';
 import {
   PUNTOS_MINIMOS_DE_HUECO,
   aWkt,
@@ -1162,9 +1163,9 @@ export function EspacioDeTrazo({
   const trazarTramo = useTrazarTramoApiV1PlanosPlanoIdRedDeMurosTramosPost<ErrorApi>();
   const moverNodoDeRed = useMoverNodoApiV1RedDeMurosNodosNodoIdPatch<ErrorApi>();
   const trazarDivisoria = useTrazarDivisoriaApiV1PlanosPlanoIdLineasDivisoriasPost<ErrorApi>();
-  // La red de muros del plano (2.1): los nodos que se enganchan al trazar y se mueven. Solo se pide con la herramienta «Trazar muro».
+  // La red de muros del plano (2.1): los nodos que se enganchan al trazar y se mueven. Se pide con cualquier herramienta: el dibujo pone los castillos sobre sus tramos.
   const redDeMuros = useVerRedApiV1PlanosPlanoIdRedDeMurosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
-    query: { enabled: planoElegido !== '' && plano !== undefined && (herramienta === 'muro' || herramienta === 'vano' || herramienta === 'seleccionar') },
+    query: { enabled: planoElegido !== '' && plano !== undefined },
   });
   const nodosDeLaRed = useMemo(() => redDeMuros.data?.nodos ?? [], [redDeMuros.data]);
   const tramosDeLaRed = useMemo(() => redDeMuros.data?.tramos ?? [], [redDeMuros.data]);
@@ -1173,15 +1174,15 @@ export function EspacioDeTrazo({
     query: { enabled: planoElegido !== '' && plano !== undefined },
   });
   const enCimentacion = cimentacionDeRed.data?.es_cimentacion === true;
-  // Castillos de la red (2.2): se piden con «Trazar muro», igual que la red.
+  // Castillos de la red (2.2): como la red, con cualquier herramienta.
   const castillosDeLaRed = useVerCastillosApiV1PlanosPlanoIdCastillosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
-    query: { enabled: planoElegido !== '' && plano !== undefined && (herramienta === 'muro' || herramienta === 'seleccionar' || seleccion?.tipo === 'trazo') },
+    query: { enabled: planoElegido !== '' && plano !== undefined },
   });
   const partirTramoDeRed = usePartirTramoApiV1RedDeMurosTramosTrazoIdPartirPost<ErrorApi>();
   const colocarCastillo = useColocarCastilloApiV1PlanosPlanoIdCastillosPost<ErrorApi>();
   const moverCastillo = useMoverCastilloApiV1CastillosCastilloIdPatch<ErrorApi>();
   const [partirAlColocar, setPartirAlColocar] = useState(false);
-  // Los castillos a escala sobre su muro: se ven con «Seleccionar» y con «Trazar muro».
+  // Los castillos a escala sobre su muro: el dibujo los lleva siempre; se tocan con «Seleccionar» y con «Trazar muro».
   const tramoElegidoDeLaRed = useMemo(
     () => (seleccion?.tipo === 'trazo' ? tramosDeLaRed.find((t) => t.trazo_id === seleccion.id) : undefined),
     [seleccion, tramosDeLaRed],
@@ -1197,9 +1198,13 @@ export function EspacioDeTrazo({
     const fin = nodosDeLaRed.find((n) => n.id === tramoElegidoDeLaRed.nodo_fin_id);
     return ini && fin ? { ini: [ini.x, ini.y] as const, fin: [fin.x, fin.y] as const, largoM: Number(tramoElegidoDeLaRed.largo_m) } : undefined;
   }, [nodosDeLaRed, tramoElegidoDeLaRed]);
+  const castillosDelDibujo = useMemo(
+    () => castillosEnPlanta(castillosDeLaRed.data?.castillos ?? [], nodosDeLaRed, tramosDeLaRed),
+    [castillosDeLaRed.data, nodosDeLaRed, tramosDeLaRed],
+  );
   const castillosEnLaPlanta = useMemo(
-    () => (herramienta === 'muro' || herramienta === 'seleccionar' ? castillosEnPlanta(castillosDeLaRed.data?.castillos ?? [], nodosDeLaRed, tramosDeLaRed) : []),
-    [herramienta, castillosDeLaRed.data, nodosDeLaRed, tramosDeLaRed],
+    () => (herramienta === 'muro' || herramienta === 'seleccionar' ? castillosDelDibujo : []),
+    [herramienta, castillosDelDibujo],
   );
   /** El castillo elegido en la planta: sobre él se cambia el tipo, se mueve, se elimina o se restaura. */
   const [castilloElegido, setCastilloElegido] = useState<string | null>(null);
@@ -4714,7 +4719,7 @@ export function EspacioDeTrazo({
                 vistaDelPlano={vistaDelPlano}
                 fondoUrl={fondoUrl}
                 // Al abrir se arma una sola vez, con todo ya en la mano, y no una por cada respuesta que llega.
-                dibujo={colocacion.cargando || vanosConsulta.isLoading || castillosDeLaRed.isLoading || origenesDeLaHoja.isLoading ? null : dibujo}
+                dibujo={colocacion.esperando || esperaLaPrimera(vanosConsulta) || esperaLaPrimera(castillosDeLaRed) || esperaLaPrimera(origenesDeLaHoja) ? null : dibujo}
                 trazos={trazosConMarcas}
                 caraMarcada={trazoDeLaCaraMarcada}
                 empalme={empalmeAbierto ? fantasmasPorTraer.map((f) => ({ id: f.id, geometry: f.geometry })) : undefined}
@@ -4781,6 +4786,7 @@ export function EspacioDeTrazo({
                 onCoordenadas={ponerCoordenadas}
                 onMenu={abrirMenuDelTrazo}
                 castillos={castillosEnLaPlanta}
+                castillosDibujados={castillosDelDibujo}
                 castilloElegidoId={castilloElegido}
                 muroDeCastillosId={seleccion?.tipo === 'trazo' ? seleccion.id : null}
                 castillosInteractivos={herramienta === 'seleccionar' || (herramienta === 'muro' && muros.cadena.length === 0)}

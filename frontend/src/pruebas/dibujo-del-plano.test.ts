@@ -234,4 +234,20 @@ describe('el plano entero', () => {
     expect(armarEscena(datos, { ...opciones, porPixel: 0.4 }).rotulos.map((r) => r.texto)).toEqual(['WC']);
     expect(armarEscena(datos, { ...opciones, porPixel: 2, elegidos: new Set(['wc']) }).rotulos.map((r) => r.texto)).toEqual(['WC']);
   });
+
+  it('elegir un muro agrega piezas y no cambia la clave de las demás, y el mueble dice dónde se toca', () => {
+    const opciones = {
+      porPixel: 2, vista: transformacionDeVista(VISTA_NORMAL), idDeTramas: 't', trazos: new Map(), vanos: [], vanoElegidoId: null, castillos: [], castilloElegidoId: null,
+    };
+    const antes = armarEscena(datos, { ...opciones, elegidos: new Set<string>() });
+    const despues = armarEscena(datos, { ...opciones, elegidos: new Set([datos.muros[0]!.id]) });
+    const claves = despues.piezas.map((p) => p.clave);
+    expect(claves).toHaveLength(antes.piezas.length + 1);
+    expect(claves).toEqual(expect.arrayContaining(antes.piezas.map((p) => p.clave)));
+    expect(new Set(claves).size).toBe(claves.length);
+    // La huella, en unidades del plano: nunca menos de 12 px por lado (con 2 unidades por píxel, 24).
+    const lejos = armarEscena(datos, { ...opciones, porPixel: 20, elegidos: new Set<string>() }).huellas.get('wc')!;
+    const lado = (i: number) => Math.hypot(lejos[i + 1]![0] - lejos[i]![0], lejos[i + 1]![1] - lejos[i]![1]);
+    expect(Math.min(lado(0), lado(1))).toBeCloseTo(240);
+  });
 });
