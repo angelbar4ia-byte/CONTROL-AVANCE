@@ -313,12 +313,14 @@ jobs:
       - name: Levantar la auth falsa y la API
         # En segundo plano; los registros van a archivos que se guardan si algo
         # falla. Sin Redis: estos workflows no encolan trabajos.
+        # `--timeout-keep-alive`: por omisión uvicorn cierra a los 5 s la conexión ociosa, y la
+        # prueba que la reutiliza en ese instante recibe ECONNRESET. 600 s es más que cualquier prueba.
         run: |
           nohup node frontend/e2e/soporte/auth-falsa.mjs 54321 > auth-falsa.log 2>&1 &
           (cd backend && \
             DATABASE_URL="postgresql+asyncpg://obractrl_api:ci@localhost:5432/obractrl" \
             ENTORNO=dev CORS_ORIGENES=http://localhost:5173 \
-            nohup python -m uvicorn obractrl.main:app --host 127.0.0.1 --port 8000 \
+            nohup python -m uvicorn obractrl.main:app --host 127.0.0.1 --port 8000 --timeout-keep-alive 600 \
             > ../api.log 2>&1 &)
           for i in $(seq 1 30); do
             if curl -fs http://127.0.0.1:8000/health >/dev/null; then
