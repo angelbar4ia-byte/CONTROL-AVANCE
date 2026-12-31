@@ -1,5 +1,7 @@
 """Las láminas constructivas de una hoja: lo que dice cada una, armado con las MISMAS funciones con que el Cuantificador mide y explica.
 
+Los acabados (ACA) van en `laminas_de_acabados` y las instalaciones (ELE, HID, SAN) en `laminas_de_instalaciones`.
+
 No hay una cuenta propia: los m² de un muro son los del rastro (`area_de_muro`), las cadenas y los castillos estimados son las instancias que se
 pagan (`instancias_de_plantillas`), los castillos de la red son los de su tabla, los elementos colocados son los de `trazos_de_la_obra` y los cuartos,
 los de los recintos. Solo se guardan los ejes y el norte de la hoja, que no entran en ninguna cantidad. Ninguna lámina lleva precios."""
@@ -17,6 +19,10 @@ from obractrl.application.casos_uso.cuantificar import (
     PlanoNoEncontrado,
     altura_del_muro,
     area_de_muro,
+)
+from obractrl.application.casos_uso.laminas_de_acabados import acabados_de_la_hoja
+from obractrl.application.casos_uso.laminas_de_instalaciones import (
+    instalaciones_de_la_hoja,
 )
 from obractrl.application.lecturas_recordadas import leer_de_una_vez, recordando_lecturas
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
@@ -64,7 +70,8 @@ _EN_EL_EJE_M = 0.20
 class ArmarLaminas:
     def __init__(
         self, *, planos: Any, laminas: Any, trazos: Any, tomas: Any, elementos: Any, castillos: Any, recintos: Any, capas: Any,
-        uow: UnidadDeTrabajo,
+        uow: UnidadDeTrabajo, acabados: Any, espacios: Any, zonas: Any, electricas: Any, hidrosanitarias: Any, gas: Any, muebles: Any, repo_muebles: Any,
+        artefactos: Any, origenes: Any, parametrico: Any,
     ) -> None:
         self._planos = planos
         self._laminas = laminas
@@ -75,6 +82,17 @@ class ArmarLaminas:
         self._recintos = recintos
         self._capas = capas
         self._uow = uow
+        self._acabados = acabados
+        self._espacios = espacios
+        self._zonas = zonas
+        self._electricas = electricas
+        self._hidrosanitarias = hidrosanitarias
+        self._gas = gas
+        self._muebles = muebles
+        self._repo_muebles = repo_muebles
+        self._artefactos = artefactos
+        self._origenes = origenes
+        self._parametrico = parametrico
 
     async def _plano(self, plano_id: UUID) -> dict[str, Any]:
         plano = await self._planos.obtener(plano_id)
@@ -147,7 +165,7 @@ class ArmarLaminas:
         m = float(escala)
 
         # Todo lo de abajo solo lee: lo que se repite muro por muro se lee una vez.
-        with recordando_lecturas(self._elementos):
+        with recordando_lecturas(self._elementos), recordando_lecturas(self._parametrico), recordando_lecturas(self._zonas):
             return await self._de_la_hoja_calibrada(plano, obra_id, m, cajetin, norte, base)
 
     async def _de_la_hoja_calibrada(
@@ -176,8 +194,20 @@ class ArmarLaminas:
         sin_validar = {
             str(f["plantilla_id"]) for f in con_artefacto if f["plantilla_validacion"] != "validada" or not f["plantilla_clave"]
         }
+        acabados = await acabados_de_la_hoja(
+            obra_id=obra_id, plano_id=plano_id, m=m, trazos_de_la_hoja=lineas, recintos=recintos, vanos=await self._trazos.vanos_del_plano(plano_id),
+            medidor=self._acabados, capas=self._capas, espacios=self._espacios, trazos=self._trazos, laminas=self._laminas,
+        )
+        instalaciones = await instalaciones_de_la_hoja(
+            obra_id=obra_id, plano_id=plano_id, m=m, trazos_de_la_hoja=lineas, zonas=self._zonas, electricas=self._electricas,
+            hidrosanitarias=self._hidrosanitarias, gas=self._gas, muebles=self._muebles, repo_muebles=self._repo_muebles, artefactos=self._artefactos,
+            origenes=self._origenes,
+        )
+
         return {
             **base,
+            "acabados": acabados,
+            "instalaciones": instalaciones,
             "motivo_sin_laminas": None,
             "m_por_unidad": m,
             "ejes": ejes,

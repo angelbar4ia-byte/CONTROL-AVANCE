@@ -42348,6 +42348,102 @@
         "type": "object",
         "title": "AcabadoDelTipo"
       },
+      "AcabadosDeLamina": {
+        "properties": {
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué no hay lámina de acabados."
+          },
+          "pisos": {
+            "items": {
+              "$ref": "#/components/schemas/FiguraDeAcabado"
+            },
+            "type": "array",
+            "title": "Pisos"
+          },
+          "muros": {
+            "items": {
+              "$ref": "#/components/schemas/FiguraDeAcabado"
+            },
+            "type": "array",
+            "title": "Muros"
+          },
+          "techos": {
+            "items": {
+              "$ref": "#/components/schemas/FiguraDeAcabado"
+            },
+            "type": "array",
+            "title": "Techos"
+          },
+          "cuartos": {
+            "items": {
+              "$ref": "#/components/schemas/CuartoDeAcabados"
+            },
+            "type": "array",
+            "title": "Cuartos"
+          },
+          "subzonas": {
+            "items": {
+              "$ref": "#/components/schemas/SubzonaDeAcabados"
+            },
+            "type": "array",
+            "title": "Subzonas"
+          },
+          "caras": {
+            "items": {
+              "$ref": "#/components/schemas/CaraDeAcabados"
+            },
+            "type": "array",
+            "title": "Caras"
+          },
+          "columnas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columnas"
+          },
+          "filas": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonDeAcabados"
+            },
+            "type": "array",
+            "title": "Filas"
+          },
+          "total": {
+            "$ref": "#/components/schemas/RenglonDeAcabados"
+          },
+          "notas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pisos",
+          "muros",
+          "techos",
+          "cuartos",
+          "subzonas",
+          "caras",
+          "columnas",
+          "filas",
+          "total",
+          "notas"
+        ],
+        "title": "AcabadosDeLamina"
+      },
       "Accion": {
         "type": "string",
         "enum": [
@@ -55548,6 +55644,66 @@
         ],
         "title": "CaraALaQueDa"
       },
+      "CaraDeAcabados": {
+        "properties": {
+          "x1": {
+            "type": "number",
+            "title": "X1"
+          },
+          "y1": {
+            "type": "number",
+            "title": "Y1"
+          },
+          "x2": {
+            "type": "number",
+            "title": "X2"
+          },
+          "y2": {
+            "type": "number",
+            "title": "Y2"
+          },
+          "nx": {
+            "type": "number",
+            "title": "Nx",
+            "description": "Hacia donde mira la cara (vector unitario en el plano)."
+          },
+          "ny": {
+            "type": "number",
+            "title": "Ny"
+          },
+          "muro": {
+            "type": "integer",
+            "title": "Muro"
+          },
+          "fachada": {
+            "type": "boolean",
+            "title": "Fachada"
+          },
+          "azulejo": {
+            "type": "boolean",
+            "title": "Azulejo"
+          },
+          "propia": {
+            "type": "boolean",
+            "title": "Propia",
+            "description": "Lleva su propio triángulo: no es la de la etiqueta de su cuarto."
+          }
+        },
+        "type": "object",
+        "required": [
+          "x1",
+          "y1",
+          "x2",
+          "y2",
+          "nx",
+          "ny",
+          "muro",
+          "fachada",
+          "azulejo",
+          "propia"
+        ],
+        "title": "CaraDeAcabados"
+      },
       "CaraDeTramoRespuesta": {
         "properties": {
           "trazo_id": {
@@ -68129,6 +68285,85 @@
         ],
         "title": "CuadrillaRespuesta"
       },
+      "CuartoDeAcabados": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "contorno": {
+            "items": {
+              "items": {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Contorno",
+            "description": "A paño, en unidades de plano: el exterior y sus huecos."
+          },
+          "piso": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piso"
+          },
+          "muro": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro",
+            "description": "El muro que más m² tiene en el cuarto."
+          },
+          "techo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Techo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "x",
+          "y",
+          "contorno"
+        ],
+        "title": "CuartoDeAcabados"
+      },
       "CuartoDeLamina": {
         "properties": {
           "nombre": {
@@ -80047,6 +80282,37 @@
         ],
         "title": "FamiliasDeInsumosRespuesta"
       },
+      "FiguraDeAcabado": {
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "title": "Numero",
+            "description": "El número de su figura: el mismo número es el mismo acabado en toda la hoja."
+          },
+          "capas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Capas",
+            "description": "Lo que lleva, de la base al acabado."
+          },
+          "donde": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Donde"
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero",
+          "capas",
+          "donde"
+        ],
+        "title": "FiguraDeAcabado"
+      },
       "FilaDeComparacion": {
         "properties": {
           "clave": {
@@ -85671,6 +85937,73 @@
         ],
         "title": "InstalacionDeLaZonaPeticion"
       },
+      "InstalacionDeLamina": {
+        "properties": {
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "piezas": {
+            "items": {
+              "$ref": "#/components/schemas/PiezaDeInstalacion"
+            },
+            "type": "array",
+            "title": "Piezas"
+          },
+          "tramos": {
+            "items": {
+              "$ref": "#/components/schemas/TramoDeInstalacion"
+            },
+            "type": "array",
+            "title": "Tramos"
+          },
+          "tubos": {
+            "items": {
+              "$ref": "#/components/schemas/TuboDeInstalacion"
+            },
+            "type": "array",
+            "title": "Tubos"
+          },
+          "muebles": {
+            "items": {
+              "$ref": "#/components/schemas/MuebleDeInstalacion"
+            },
+            "type": "array",
+            "title": "Muebles"
+          },
+          "origenes": {
+            "items": {
+              "$ref": "#/components/schemas/OrigenDeLamina"
+            },
+            "type": "array",
+            "title": "Origenes"
+          },
+          "notas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "piezas",
+          "tramos",
+          "tubos",
+          "muebles",
+          "origenes",
+          "notas"
+        ],
+        "title": "InstalacionDeLamina"
+      },
       "InstalacionElectricaCalculada": {
         "properties": {
           "clave": {
@@ -86415,6 +86748,32 @@
           "trazo_id"
         ],
         "title": "InstalacionElectricaDeLaZonaPeticion"
+      },
+      "InstalacionesDeLamina": {
+        "properties": {
+          "hay_gas": {
+            "type": "boolean",
+            "title": "Hay Gas",
+            "description": "La hoja tiene gas trazado, que todavía no tiene lámina."
+          },
+          "electrica": {
+            "$ref": "#/components/schemas/InstalacionDeLamina"
+          },
+          "hidraulica": {
+            "$ref": "#/components/schemas/InstalacionDeLamina"
+          },
+          "sanitaria": {
+            "$ref": "#/components/schemas/InstalacionDeLamina"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hay_gas",
+          "electrica",
+          "hidraulica",
+          "sanitaria"
+        ],
+        "title": "InstalacionesDeLamina"
       },
       "InstanciaEnsambleRespuesta": {
         "properties": {
@@ -88957,6 +89316,26 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/CorteDelMuro"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "acabados": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcabadosDeLamina"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instalaciones": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstalacionesDeLamina"
               },
               {
                 "type": "null"
@@ -93049,6 +93428,90 @@
           "grupo"
         ],
         "title": "MuebleCargado"
+      },
+      "MuebleDeInstalacion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "simbolo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simbolo"
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "fria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fria"
+          },
+          "caliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caliente"
+          },
+          "desague": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desague"
+          },
+          "piezas": {
+            "type": "integer",
+            "title": "Piezas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "piezas"
+        ],
+        "title": "MuebleDeInstalacion"
       },
       "MuebleOmitido": {
         "properties": {
@@ -97535,6 +97998,29 @@
         ],
         "title": "OrigenDeInstalacionPeticion"
       },
+      "OrigenDeLamina": {
+        "properties": {
+          "letra": {
+            "type": "string",
+            "title": "Letra"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "letra",
+          "x",
+          "y"
+        ],
+        "title": "OrigenDeLamina"
+      },
       "OrigenDeLasCotas": {
         "properties": {
           "arranque": {
@@ -100728,6 +101214,75 @@
           "etiqueta"
         ],
         "title": "PeriodoDeProgramaRespuesta"
+      },
+      "PiezaDeInstalacion": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "giro": {
+            "type": "number",
+            "title": "Giro",
+            "default": 0.0
+          },
+          "simbolo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simbolo",
+            "description": "El del artefacto; vacío en una salida suelta."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato",
+            "description": "El de una salida suelta de la zona."
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "x",
+          "y",
+          "nombre"
+        ],
+        "title": "PiezaDeInstalacion"
       },
       "PiezaDeJuego": {
         "properties": {
@@ -108376,6 +108931,59 @@
         "title": "RendimientoPorCuadrillaRespuesta",
         "description": "Lo que produjo cada cuadrilla (§5.1).\n\nSin contraparte presupuestada: el presupuesto es por concepto y no reparte\nel trabajo entre cuadrillas. Lo comparable es su `rendimiento` de catálogo."
       },
+      "RenglonDeAcabados": {
+        "properties": {
+          "espacio": {
+            "type": "string",
+            "title": "Espacio"
+          },
+          "piso": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piso"
+          },
+          "techo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Techo"
+          },
+          "capas": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Capas",
+            "description": "En el orden de `columnas`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio"
+        ],
+        "title": "RenglonDeAcabados"
+      },
       "RenglonDeCapaDelMuro": {
         "properties": {
           "uid": {
@@ -114137,6 +114745,61 @@
         ],
         "title": "SubcategoriaDeClasificacion"
       },
+      "SubzonaDeAcabados": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "contorno": {
+            "items": {
+              "items": {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Contorno"
+          },
+          "piso": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piso"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "x",
+          "y",
+          "contorno"
+        ],
+        "title": "SubzonaDeAcabados"
+      },
       "SubzonaPeticion": {
         "properties": {
           "nombre": {
@@ -116764,6 +117427,80 @@
         "title": "TramoDeConversion",
         "description": "Un tramo lógico del muro a lo largo de su eje (0138): su altura única o sus partes de altura."
       },
+      "TramoDeInstalacion": {
+        "properties": {
+          "x1": {
+            "type": "number",
+            "title": "X1"
+          },
+          "y1": {
+            "type": "number",
+            "title": "Y1"
+          },
+          "x2": {
+            "type": "number",
+            "title": "X2"
+          },
+          "y2": {
+            "type": "number",
+            "title": "Y2"
+          },
+          "clase": {
+            "type": "string",
+            "enum": [
+              "el",
+              "af",
+              "ac",
+              "dr",
+              "ch",
+              "td"
+            ],
+            "title": "Clase"
+          },
+          "principal": {
+            "type": "boolean",
+            "title": "Principal",
+            "description": "De una línea principal."
+          },
+          "rotulo": {
+            "type": "string",
+            "title": "Rotulo",
+            "description": "El diámetro del ramal o las letras de la línea."
+          },
+          "estilo": {
+            "type": "integer",
+            "title": "Estilo",
+            "description": "Cuál de los tubos de la tabla (sin contar las líneas principales)."
+          },
+          "carril": {
+            "type": "integer",
+            "title": "Carril",
+            "description": "0: sobre su línea; 1, -1…: corrido a un lado para no encimarse con otro tubo."
+          },
+          "recorridos": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Recorridos",
+            "description": "Los ramales que pasan por el tramo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "x1",
+          "y1",
+          "x2",
+          "y2",
+          "clase",
+          "principal",
+          "rotulo",
+          "estilo",
+          "carril",
+          "recorridos"
+        ],
+        "title": "TramoDeInstalacion"
+      },
       "TramoDeLaRed": {
         "properties": {
           "trazo_id": {
@@ -118473,6 +119210,66 @@
           "recalculos"
         ],
         "title": "TrazosEliminadosRespuesta"
+      },
+      "TuboDeInstalacion": {
+        "properties": {
+          "clase": {
+            "type": "string",
+            "enum": [
+              "el",
+              "af",
+              "ac",
+              "dr",
+              "ch",
+              "td"
+            ],
+            "title": "Clase"
+          },
+          "principal": {
+            "type": "boolean",
+            "title": "Principal"
+          },
+          "estilo": {
+            "type": "integer",
+            "title": "Estilo"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro"
+          },
+          "metros": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metros",
+            "description": "Lo trazado más sus subidas; vacío si algún tramo no se puede medir."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clase",
+          "principal",
+          "estilo",
+          "texto"
+        ],
+        "title": "TuboDeInstalacion"
       },
       "TuboDeLaSalida": {
         "properties": {

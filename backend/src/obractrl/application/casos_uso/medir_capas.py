@@ -129,6 +129,10 @@ class MuroMedido:
     huecos_sin_concepto: list[tuple[str, str, str, Decimal]] = field(default_factory=list)
     """``(capa, cara, desde dónde, m²)``: alturas de una cara para las que la capa no trae concepto."""
     avisos: list[str] = field(default_factory=list)
+    aplican: dict[str, dict[str, list[dict[str, Any]]]] = field(default_factory=dict)
+    """``lado → cara → capas``, en orden: las que se midieron en cada cara. Las leen las láminas."""
+    cubierto: dict[tuple[str, str, str, UUID | None], Decimal] = field(default_factory=dict)
+    """``(lado, capa, cara, espacio) → m²`` de pared que cubre cada capa, una sola vez aunque traiga varios conceptos en la misma altura."""
 
 
 @dataclass
@@ -561,6 +565,7 @@ class MedidorDeCapas:
             if any(x["nombre"] == _CERRADO_SIN_LOSA for x in medido.lados[lado].da_a) and _AVISO_CERRADO not in medido.avisos:
                 medido.avisos.append(_AVISO_CERRADO)
             aplican[lado] = {cara: capas_que_aplican(f["capas"], ajuste, cara=cara, cara_base=base)[0] for cara in caras}
+        medido.aplican = aplican
 
         huecos = self._vanos(obra.vanos.get(trazo, []), tramos, largo)
         huecos += self._azulejo(f, linea, tramos, obra, niveles)
@@ -582,6 +587,7 @@ class MedidorDeCapas:
         sumas: dict[tuple[Any, ...], float] = {}
         capa_de: dict[tuple[str, str], dict[str, Any]] = {}
         sin_concepto: dict[tuple[str, str, str], float] = {}
+        cubierto: dict[tuple[str, str, str, UUID | None], float] = {}
         for p in pedazos:
             espacio = espacio_de[p.lado] if p.cara == "interior" and p.z0 <= p.base_m + _EPS else None
             for capa in aplican[p.lado].get(p.cara, []):
@@ -601,15 +607,18 @@ class MedidorDeCapas:
                         unidas[-1] = (unidas[-1][0], max(unidas[-1][1], h))
                     else:
                         unidas.append((d, h))
-                falta = area_de_la_banda(p, huecos, sigue_debajo=sigue) - sum(
-                    area_de_la_banda(p, huecos, desde_m=d, hasta_m=None if h == math.inf else h, sigue_debajo=sigue) for d, h in unidas
-                )
+                entera = area_de_la_banda(p, huecos, sigue_debajo=sigue)
+                con_concepto = sum(area_de_la_banda(p, huecos, desde_m=d, hasta_m=None if h == math.inf else h, sigue_debajo=sigue) for d, h in unidas)
+                llave_cubierta = (p.lado, capa["uid"], p.cara, UUID(str(espacio)) if espacio else None)
+                cubierto[llave_cubierta] = cubierto.get(llave_cubierta, 0.0) + (con_concepto if unidas else entera)
+                falta = entera - con_concepto
                 if falta > 0.005:
                     fin = next((h for d, h in unidas if d <= _EPS), 0.0)
                     donde = f"arriba de {fin:.2f} m" if fin not in (0.0, math.inf) else "en esa altura"
                     llave_falta = (capa["nombre"], p.cara, donde)
                     sin_concepto[llave_falta] = sin_concepto.get(llave_falta, 0.0) + falta
         medido.huecos_sin_concepto = [(n, c, d, _m2(v)) for (n, c, d), v in sorted(sin_concepto.items())]
+        medido.cubierto = {k: _m2(v) for k, v in cubierto.items() if v > _DESDE_LO_VISIBLE_M2}
 
         for (lado, uid, concepto_id, clave, desde, hasta, cara, planta_id, espacio), area in sumas.items():
             if area <= _DESDE_LO_VISIBLE_M2:
