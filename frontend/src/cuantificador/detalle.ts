@@ -67,12 +67,29 @@ function recortar(caja: Caja, margen: number, hoja: Tamano): Caja {
   };
 }
 
-/** La caja ajustada a píxeles enteros del lienzo. */
-function enPixeles(caja: Caja, escala: number): Pedazo {
-  const [px, py] = [Math.floor(caja.minX * escala), Math.floor(caja.minY * escala)];
-  const pxAncho = Math.max(1, Math.ceil(caja.maxX * escala) - px);
-  const pxAlto = Math.max(1, Math.ceil(caja.maxY * escala) - py);
-  return { x: px / escala, y: py / escala, ancho: pxAncho / escala, alto: pxAlto / escala, escala, pxAncho, pxAlto };
+/**
+ * La fracción de píxel de pantalla que le falta a cada eje del plano para caer en la rejilla, sabiendo
+ * dónde cae su (0, 0). Girado de 90 en 90 o en espejo, cada eje del plano sigue a uno de la pantalla, al
+ * derecho o al revés.
+ */
+function faseDe(origen: Punto, T: Pick<Transformacion, 'aplicar'>): Punto {
+  const fase = (eje: Punto): number => {
+    const [dx, dy] = T.aplicar(eje);
+    const f = dx !== 0 ? Math.sign(dx) * origen[0] : Math.sign(dy) * origen[1];
+    return f - Math.floor(f);
+  };
+  return [fase([1, 0]), fase([0, 1])];
+}
+
+/**
+ * La caja ajustada a píxeles enteros del lienzo, que además caen en píxeles enteros de la pantalla: con
+ * medio píxel de corrimiento el navegador remuestrea la imagen y las líneas finas salen grises.
+ */
+function enPixeles(caja: Caja, escala: number, [fx, fy]: Punto): Pedazo {
+  const [px, py] = [Math.floor(caja.minX * escala + fx), Math.floor(caja.minY * escala + fy)];
+  const pxAncho = Math.max(1, Math.ceil(caja.maxX * escala + fx) - px);
+  const pxAlto = Math.max(1, Math.ceil(caja.maxY * escala + fy) - py);
+  return { x: (px - fx) / escala, y: (py - fy) / escala, ancho: pxAncho / escala, alto: pxAlto / escala, escala, pxAncho, pxAlto };
 }
 
 /**
@@ -84,13 +101,16 @@ function enPixeles(caja: Caja, escala: number): Pedazo {
 export function pedazoDeDetalle(datos: {
   readonly vista: Vista;
   readonly pantalla: Tamano;
-  readonly T: Pick<Transformacion, 'invertir'>;
+  readonly T: Pick<Transformacion, 'aplicar' | 'invertir'>;
   readonly hoja: Tamano;
   /** Píxeles de la imagen base por unidad de plano. */
   readonly escalaBase: number;
   readonly dpr: number;
+  /** Dónde cae el (0, 0) del plano, en píxeles del aparato. */
+  readonly origen?: Punto;
 }): Pedazo | null {
-  const { vista, pantalla, T, hoja, escalaBase, dpr } = datos;
+  const { vista, pantalla, T, hoja, escalaBase, dpr, origen = [0, 0] } = datos;
+  const fase = faseDe(origen, T);
   if (!(pantalla.ancho > 0 && pantalla.alto > 0 && vista.ancho > 0 && vista.alto > 0)) return null;
   const suficiente = escalaBase * 1.001;
   const porUnidad = pixelesPorUnidad(vista, pantalla);
@@ -104,16 +124,16 @@ export function pedazoDeDetalle(datos: {
   if (justo.maxX <= justo.minX || justo.maxY <= justo.minY) return null;
 
   const cabe = (p: Pedazo) => p.pxAncho * p.pxAlto <= TOPE_DE_PIXELES;
-  let pedazo = enPixeles(recortar(visible, MARGEN_DEL_DETALLE, hoja), escala);
+  let pedazo = enPixeles(recortar(visible, MARGEN_DEL_DETALLE, hoja), escala, fase);
   if (cabe(pedazo)) return pedazo;
 
-  pedazo = enPixeles(justo, escala);
+  pedazo = enPixeles(justo, escala, fase);
   if (cabe(pedazo)) {
     // El mayor margen que todavía cabe.
     let [menor, mayor] = [0, MARGEN_DEL_DETALLE];
     for (let i = 0; i < 12; i++) {
       const medio = (menor + mayor) / 2;
-      const prueba = enPixeles(recortar(visible, medio, hoja), escala);
+      const prueba = enPixeles(recortar(visible, medio, hoja), escala, fase);
       if (cabe(prueba)) [menor, pedazo] = [medio, prueba];
       else mayor = medio;
     }
@@ -121,10 +141,10 @@ export function pedazoDeDetalle(datos: {
   }
 
   escala = Math.sqrt(TOPE_DE_PIXELES / ((justo.maxX - justo.minX) * (justo.maxY - justo.minY)));
-  pedazo = enPixeles(justo, escala);
+  pedazo = enPixeles(justo, escala, fase);
   while (!cabe(pedazo)) {
     escala *= 0.999;
-    pedazo = enPixeles(justo, escala);
+    pedazo = enPixeles(justo, escala, fase);
   }
   return escala > suficiente ? pedazo : null;
 }

@@ -122,6 +122,43 @@ describe('Qué parte y a qué escala', () => {
   });
 });
 
+describe('El pedazo cae en píxeles enteros de la pantalla', () => {
+  const vistas: [string, Partial<VistaDelPlano>][] = [
+    ['derecha', {}],
+    ['girada 90°', { rotacionGrados: 90 }],
+    ['girada 180°', { rotacionGrados: 180 }],
+    ['girada 270°', { rotacionGrados: 270 }],
+    ['en espejo', { volteoH: true }],
+    ['de cabeza en espejo', { volteoV: true }],
+    ['girada 90° y en espejo', { rotacionGrados: 90, volteoH: true }],
+  ];
+  const origen: [number, number] = [13.49, -207.2];
+  const entero = (v: number) => expect(Math.abs(v - Math.round(v))).toBeLessThan(1e-6);
+
+  it.each(vistas)('con la hoja %s', (_nombre, v) => {
+    const T = con(v);
+    const centro = T.aplicar([2000.37, 1500.81]);
+    const vista = { x: centro[0] - 217, y: centro[1] - 130.2, ancho: 434, alto: 260.4 };
+    const dpr = 1.25;
+    const p = pedir(vista, { T, dpr, origen })!;
+    expect(p.escala).toBeCloseTo((1000 / 434) * dpr);
+    for (const esquina of [
+      [p.x, p.y],
+      [p.x + p.ancho, p.y + p.alto],
+    ] as [number, number][]) {
+      const [x, y] = T.aplicar(esquina);
+      entero(origen[0] + x * p.escala);
+      entero(origen[1] + y * p.escala);
+    }
+    // Y sigue cubriendo lo que se ve.
+    const visible = cajaVisible(vista, PANTALLA, T);
+    expect(p.x).toBeLessThanOrEqual(visible.minX);
+    expect(p.y).toBeLessThanOrEqual(visible.minY);
+    expect(p.x + p.ancho).toBeGreaterThanOrEqual(visible.maxX);
+    expect(p.y + p.alto).toBeGreaterThanOrEqual(visible.maxY);
+  });
+});
+
 describe('El tamaño de la imagen base', () => {
   const hasta = (limite: number) => (ancho: number, alto: number) => ancho * alto <= limite;
 

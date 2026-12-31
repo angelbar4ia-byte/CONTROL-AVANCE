@@ -16,9 +16,11 @@ import { calibrarUnoAUno, entrarComo, expect, llamarApi, test } from '../infraes
 
 // Hoja de 2600×1700 puntos (5200×3400 unidades de plano: 17.7 millones de píxeles, más de lo que pinta un iPad viejo).
 // Dos cuadros negros: el marcador, con centro en (2600, 1700) del plano, y otro más chico a su derecha y abajo.
+// Y un peine de líneas verticales finísimas (un píxel en el detalle) de x = 2628 a 2646 del plano.
 const MARCADOR: [number, number] = [2600, 1700];
 const SEGUNDO: [number, number] = [2660, 1730];
-const CONTENIDO = ['0 g', '1292 842 16 16 re f', '1327 832 6 6 re f', '0.25 w', '100 100 m 2500 1600 l S'].join('\n');
+const PEINE = Array.from({ length: 8 }, (_, i) => `${1314 + i * 1.3} 830 m ${1314 + i * 1.3} 870 l S`);
+const CONTENIDO = ['0 g', '1292 842 16 16 re f', '1327 832 6 6 re f', '0.25 w', '100 100 m 2500 1600 l S', '0 w', '0 G', ...PEINE].join('\n');
 const PDF = [
   '%PDF-1.4',
   '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj',
@@ -114,6 +116,70 @@ async function oscuridad(page: Page, puntos: [number, number][]): Promise<number
   }, { foto, enVista });
 }
 
+/** El detalle empieza y termina en píxeles enteros de la pantalla: si no, el navegador lo remuestrea. */
+async function alineadoConLaPantalla(page: Page) {
+  await expect
+    .poll(() =>
+      detalle(page).last().evaluate((el) => {
+        const m = (el as SVGImageElement).getScreenCTM()!;
+        const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => Number(el.getAttribute(a)));
+        const sueltos = [new DOMPoint(x, y), new DOMPoint(x! + w!, y! + h!)].flatMap((p) => {
+          const q = p.matrixTransform(m);
+          return [q.x, q.y].map((v) => Math.abs(v * window.devicePixelRatio - Math.round(v * window.devicePixelRatio)));
+        });
+        return Math.max(...sueltos);
+      }),
+    )
+    .toBeLessThan(0.02);
+}
+
+/**
+ * A lo largo del renglón que cruza el peine: cuánto se aparta la pantalla de la imagen del detalle, píxel
+ * por píxel, y qué tan oscura es la línea más oscura (0 negro). Con medio píxel de corrimiento el
+ * navegador remuestrea: la pantalla deja de ser la imagen y las líneas salen grises.
+ */
+async function peine(page: Page): Promise<{ diferencia: number; masOscuro: number }> {
+  const [a, b] = [await enPantalla(page, [2625, 1700]), await enPantalla(page, [2649, 1700])];
+  const foto = (await page.screenshot({ scale: 'css' })).toString('base64');
+  return detalle(page).last().evaluate(async (el, { foto, a, b }) => {
+    const leer = async (src: string) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const lienzo = document.createElement('canvas');
+      lienzo.width = img.width;
+      lienzo.height = img.height;
+      const c = lienzo.getContext('2d')!;
+      c.drawImage(img, 0, 0);
+      return c;
+    };
+    const pantalla = await leer(`data:image/png;base64,${foto}`);
+    const dibujo = await leer(el.getAttribute('href')!);
+    const aLaImagen = (el as SVGImageElement).getScreenCTM()!.inverse();
+    const n = (atributo: string) => Number(el.getAttribute(atributo));
+    const escala = n('data-escala');
+    const pasos = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
+    let diferencia = 0;
+    let masOscuro = 255;
+    for (let i = 0; i <= pasos; i++) {
+      const x = Math.floor(a.x + ((b.x - a.x) * i) / pasos);
+      const y = Math.floor(a.y + ((b.y - a.y) * i) / pasos);
+      const visto = pantalla.getImageData(x, y, 1, 1).data[0]!;
+      const q = new DOMPoint(x + 0.5, y + 0.5).matrixTransform(aLaImagen);
+      const dibujado = dibujo.getImageData(Math.floor((q.x - n('x')) * escala), Math.floor((q.y - n('y')) * escala), 1, 1).data[0]!;
+      diferencia = Math.max(diferencia, Math.abs(visto - dibujado));
+      masOscuro = Math.min(masOscuro, visto);
+    }
+    return { diferencia, masOscuro };
+  }, { foto, a, b });
+}
+
+/** Las líneas finas del detalle llegan a la pantalla tal como se dibujaron. */
+async function lineasSinRemuestrear(page: Page) {
+  await expect.poll(async () => (await peine(page)).diferencia).toBeLessThan(8);
+  expect((await peine(page)).masOscuro).toBeLessThan(128);
+}
+
 /** El marcador y el cuadro chico caen donde el plano dice, y a sus lados hay hoja en blanco. */
 async function cadaCuadroEnSuLugar(page: Page) {
   const [a, b, fueraA, fueraB, enEspejo] = await oscuridad(page, [
@@ -159,6 +225,8 @@ test.describe('Cuantificador · hoja nítida al acercar', () => {
     await expect.poll(() => nitidez(page)).toBeGreaterThanOrEqual(0.99);
     await expect(detalle(page)).toHaveAttribute('pointer-events', 'none');
     await cadaCuadroEnSuLugar(page);
+    await alineadoConLaPantalla(page);
+    await lineasSinRemuestrear(page);
 
     // El trazo encima del detalle se elige como siempre.
     const sobreElTrazo = await enPantalla(page, [2580, 1660]);
@@ -215,6 +283,8 @@ test.describe('Cuantificador · hoja nítida al acercar', () => {
       await expect(detalle(page)).toHaveCount(1);
       await expect.poll(() => nitidez(page)).toBeGreaterThanOrEqual(0.99);
       await cadaCuadroEnSuLugar(page);
+      await alineadoConLaPantalla(page);
+      await lineasSinRemuestrear(page);
     }
     await expect(page.getByTestId('plano-girado')).toHaveAttribute('data-rotacion', '90');
     await expect(page.getByTestId('plano-girado')).toHaveAttribute('data-volteo', 'h');

@@ -72,7 +72,11 @@ export function DetalleNitido({ hoja, vista, T, lienzo, ocupado }: Props) {
         reloj = window.setTimeout(intentar, ESPERA_DEL_DETALLE_MS);
         return;
       }
-      const pedazo = pedazoDeDetalle({ vista, pantalla, T, hoja, escalaBase: hoja.escalaBase, dpr: window.devicePixelRatio || 1 });
+      const dpr = window.devicePixelRatio || 1;
+      // Dónde cae el (0, 0) del plano: el giro y el espejo son alrededor de él, así que es el origen de la vista.
+      const matriz = lienzo.current?.getScreenCTM?.();
+      const origen: [number, number] = matriz ? [matriz.e * dpr, matriz.f * dpr] : [0, 0];
+      const pedazo = pedazoDeDetalle({ vista, pantalla, T, hoja, escalaBase: hoja.escalaBase, dpr, origen });
       if (!pedazo) {
         soltar();
         return;
@@ -89,7 +93,7 @@ export function DetalleNitido({ hoja, vista, T, lienzo, ocupado }: Props) {
       window.clearTimeout(reloj);
       dibujo?.cancelar();
     };
-  }, [hoja, vista, T, pantalla]);
+  }, [hoja, vista, T, pantalla, lienzo]);
 
   // Las imágenes que dejaron de pintarse se liberan; al salir, todas.
   useEffect(() => {
