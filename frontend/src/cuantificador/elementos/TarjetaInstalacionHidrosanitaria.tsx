@@ -4,7 +4,7 @@
  *
  * - Salida: se elige el aparato, la variante (sanitaria), la ranura en muro y el mueble. Salen los conceptos del catálogo vigente que toma (salida, ranura, mueble) y el tubo que ya trae.
  * - Recorrido: se captura el largo, el diámetro, la subida a Planta Alta y las salidas que alimenta. **Solo cuenta el exceso**: sale el largo medido, **la resta del tubo de cada salida
- *   conectada** y el exceso que paga el concepto nuevo por ml (EJ-870…876, clave provisional, sin precio, sin destajo ni mano de obra); solo Control de obra lo autoriza.
+ *   conectada** y el exceso que paga el concepto nuevo por ml (EJ-870…878, clave provisional, sin precio, sin destajo ni mano de obra); solo Control de obra lo autoriza.
  *
  * Las salidas y recorridos de una zona real del plano (con su punto o línea, su espacio y su partida) están en el panel de zonas de la pestaña Trazos.
  */
@@ -309,16 +309,22 @@ export function TarjetaInstalacionHidrosanitaria({ clave, rol }: Props) {
             </div>
           </section>
 
-          {calculo.insumos.length > 0 && (
+          {(calculo.forma === 'recorrido' || calculo.insumos.length > 0) && (
             <section className="mct__bloque" aria-label="Insumos de la instalación">
               <h3>Insumos</h3>
-              <ul className="text-xs">
-                {calculo.insumos.map((i) => (
-                  <li key={`${i.parte}-${i.clave}`} data-insumo={i.clave}>
-                    <span className="mono">{i.clave}</span> {i.descripcion}: {num(i.cantidad, 3)} {i.unidad} <span className="text-mute">{i.nota}</span>
-                  </li>
-                ))}
-              </ul>
+              {calculo.insumos.length === 0 ? (
+                <p className="text-sm" data-testid="instalacion-sin-insumo">
+                  Falta el tubo de este diámetro: el catálogo no lo trae y hay que darlo de alta.
+                </p>
+              ) : (
+                <ul className="text-xs">
+                  {calculo.insumos.map((i) => (
+                    <li key={`${i.parte}-${i.clave}`} data-insumo={i.clave}>
+                      <span className="mono">{i.clave}</span> {i.descripcion}: {num(i.cantidad, 3)} {i.unidad} <span className="text-mute">{i.nota}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
 

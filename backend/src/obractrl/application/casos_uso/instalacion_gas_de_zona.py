@@ -41,3 +41,6 @@ class GestionarInstalacionesDeGas(GestionarInstalacionesHidrosanitarias):
     _d: Any = instalacion_gas
     _NOMBRE = "instalación de gas"
     _CLAVES = "SAL-GAS, REC-GAS"
+
+    async def _ajustar_diametro(self, salida: dict[str, Any], recorrido: dict[str, Any]) -> None:
+        """El gas es de un solo material: el diámetro no se toca."""

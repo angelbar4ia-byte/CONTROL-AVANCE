@@ -27,6 +27,7 @@ from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
     calcular_salida,
     concepto_nuevo_de,
     definicion_de,
+    diametro_que_toma,
     tubo_de_salida,
 )
 
@@ -154,12 +155,13 @@ def test_lo_que_no_vale_se_rechaza() -> None:
         calcular_recorrido(EntradaDeRecorrido("SAL-HID", largo_m=1))
 
 
-def test_los_conceptos_nuevos_son_siete_provisionales_sin_precio_ni_destajo_con_claves_correlativas() -> None:
-    assert sorted(c["clave"] for c in CONCEPTOS_NUEVOS.values()) == [f"EJ-87{n}" for n in range(7)]
+def test_los_conceptos_nuevos_son_nueve_provisionales_sin_precio_ni_destajo_con_claves_correlativas() -> None:
+    assert sorted(c["clave"] for c in CONCEPTOS_NUEVOS.values()) == [f"EJ-87{n}" for n in range(9)]
     for (servicio, d), c in CONCEPTOS_NUEVOS.items():
         p = concepto_nuevo_de(servicio, d)
         assert p["clase"] == "concepto_nuevo" and p["concepto_clave"] == c["clave"] and c["unidad"] == "ml" and c["estado"] == "propuesto"
-        assert p["detalle"]["clave_provisional"] is True and list(p["detalle"]["insumos"]) == [c["insumo"][0]] and "destajo" not in p["detalle"]
+        con_insumo = [] if c["insumo"] is None else [c["insumo"][0]]  # el catálogo no trae el tubo de PVC HD de 3/4″ (EJ-878)
+        assert p["detalle"]["clave_provisional"] is True and list(p["detalle"]["insumos"]) == con_insumo and "destajo" not in p["detalle"]
         assert p["elemento_clave"] == ("REC-HID" if servicio == "hidraulica" else "REC-SAN")
     r = calcular_recorrido(EntradaDeRecorrido("REC-SAN", largo_m=3.0, diametro="6"))
     assert r["mano_de_obra"]["estado"] == "sin_mano_de_obra" and r["conceptos"][0]["concepto"]["clave"] == "EJ-876"
@@ -178,3 +180,48 @@ def test_la_biblioteca_trae_los_cuatro_elementos_separados_por_servicio() -> Non
     assert [v["clave"] for v in wc["variantes"]] == ["ISN-01040", "ISN-01041", "ISN-01042", "ISN-01043"] and wc["ranura"] is None
     g = definicion_de("REC-HID")
     assert g is not None and g["diametros"] == ["1/2", "3/4", "1"] and [c["clave"] for c in g["conceptos_nuevos"]] == ["EJ-870", "EJ-871", "EJ-872"] and g["pendientes"]
+
+
+@pytest.mark.parametrize(("medido", "exceso"), [(6.54, 0.54), (15.85, 9.85), (6.0, 0.0), (4.0, 0.0)])
+def test_el_desague_del_mini_split_va_en_pvc_hd_de_media_y_solo_paga_lo_que_pasa_de_su_salida(medido: float, exceso: float) -> None:
+    r = calcular_recorrido(EntradaDeRecorrido("REC-SAN", largo_m=medido, diametro="1/2", conectadas=(_con("SAL-SAN", "mini_split", "a"),)))
+    assert r["material"] == {"clave": "pvc_hd", "nombre": "PVC HD"} and r["resta_m"] == pytest.approx(6.0) and r["exceso_m"] == pytest.approx(exceso)
+    [c] = r["conceptos"]
+    assert (c["concepto"]["clave"], c["unidad"], c["cantidad"]) == ("EJ-877", "ml", pytest.approx(exceso))
+    [i] = r["insumos"]
+    assert i["clave"] == "HID-00061" and i["unidad"] == "TMO" and i["cantidad"] == pytest.approx(exceso / 6, rel=1e-5)
+
+
+def test_el_de_tres_cuartos_no_presta_el_tubo_de_media_y_dice_que_falta() -> None:
+    falta = "El catálogo no trae tubo de PVC HD de 3/4″: falta darlo de alta"
+    r = calcular_recorrido(EntradaDeRecorrido("REC-SAN", largo_m=10.0, diametro="3/4", conectadas=(_con("SAL-SAN", "mini_split", "a"),)))
+    assert r["resta_m"] == pytest.approx(6.0) and r["exceso_m"] == pytest.approx(4.0) and r["insumos"] == [] and f"{falta}." in r["advertencias"]
+    assert r["conceptos"][0]["concepto"]["clave"] == "EJ-878" and falta in r["conceptos"][0]["concepto"]["descripcion"]
+    p = concepto_nuevo_de("sanitaria", "3/4")
+    assert p["detalle"]["insumos"] == {} and any(m.startswith(falta) for m in p["detalle"]["motivos"])
+
+
+def test_el_material_va_con_el_diametro_y_cada_recorrido_solo_resta_el_suyo() -> None:
+    conectadas = (_con("SAL-SAN", "mini_split", "a"), _con("SAL-SAN", "lavamanos", "b"))
+    de_4 = calcular_recorrido(EntradaDeRecorrido("REC-SAN", largo_m=10.0, conectadas=conectadas))  # sin diámetro: sigue en 4″
+    assert de_4["parametros"]["diametro"] == "4" and de_4["resta_m"] == pytest.approx(2.0) and de_4["exceso_m"] == pytest.approx(8.0)
+    assert "La salida de Mini split (condensado, PVC HD) trae tubo de otro material (PVC HD): no se resta de este recorrido." in de_4["advertencias"]
+    de_media = calcular_recorrido(EntradaDeRecorrido("REC-SAN", largo_m=10.0, diametro="1/2", conectadas=conectadas))
+    assert de_media["resta_m"] == pytest.approx(6.0)
+    assert "La salida de Lavamanos trae tubo de otro material (PVC sanitario): no se resta de este recorrido." in de_media["advertencias"]
+
+
+def test_un_automatico_toma_el_tubo_de_su_salida_solo_cuando_ninguna_de_las_suyas_trae_su_material() -> None:
+    mini, lavamanos, wc = (tubo_de_salida("SAL-SAN", aparato=a) for a in ("mini_split", "lavamanos", "wc"))
+    assert diametro_que_toma("sanitaria", "4", mini) == "1/2" and diametro_que_toma("sanitaria", "1/2", lavamanos) == "2" and diametro_que_toma("sanitaria", "3/4", wc) == "4"
+    # El material coincide: se respeta el que tenga, aunque se haya puesto a mano.
+    assert diametro_que_toma("sanitaria", "3/4", mini) is None and diametro_que_toma("sanitaria", "4", lavamanos) is None
+    # Otra salida conectada trae ese material: no se toca.
+    assert diametro_que_toma("sanitaria", "4", mini, lavamanos) is None
+    assert diametro_que_toma("sanitaria", "4", []) is None and diametro_que_toma("hidraulica", "1", tubo_de_salida("SAL-HID", aparato="wc")) is None
+
+
+def test_la_ficha_del_recorrido_sanitario_ordena_diametros_y_claves() -> None:
+    f = definicion_de("REC-SAN")
+    assert f is not None and f["diametros"] == ["1/2", "3/4", "2", "3", "4", "6"] and f["parametros_por_defecto"]["diametro"] == "4"
+    assert [(c["diametro"], c["clave"]) for c in f["conceptos_nuevos"]] == [("2", "EJ-873"), ("3", "EJ-874"), ("4", "EJ-875"), ("6", "EJ-876"), ("1/2", "EJ-877"), ("3/4", "EJ-878")]

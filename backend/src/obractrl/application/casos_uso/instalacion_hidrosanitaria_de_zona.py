@@ -3,7 +3,7 @@
 - **Salida** (`SAL-HID`, `SAL-SAN`): un punto del plano por aparato; toma del catálogo vigente su salida (IHD-01xxx / ISN-01xxx), su ranura en muro y su mueble, cada uno en la partida del
   árbol del espacio donde esté (la etapa y el nivel los pone la partida). Su cálculo no depende de la escala.
 - **Recorrido** (`REC-HID`, `REC-SAN`): una línea del plano con diámetro; su largo sale de la línea con la escala **al calcular**. Solo cuenta el **exceso** sobre el tubo que ya trae cada
-  salida conectada. Una salida se conecta a un solo recorrido (lo exige también la base): su tubo no se resta dos veces. Se paga con un concepto nuevo propuesto por ml (EJ-870…876).
+  salida conectada. Una salida se conecta a un solo recorrido (lo exige también la base): su tubo no se resta dos veces. Se paga con un concepto nuevo propuesto por ml (EJ-870…878).
 
 Solo Control de obra escribe (la API y RLS). **Sin doble conteo**: un punto o una línea mide una sola instalación y cada una cae en **un** espacio. El cálculo vive en el dominio
 (`instalacion_hidrosanitaria`); aquí solo se arma su entrada desde la base. No toca el catálogo ni usa las claves en revisión.
@@ -11,6 +11,7 @@ Solo Control de obra escribe (la API y RLS). **Sin doble conteo**: un punto o un
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -159,11 +160,33 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
     def _parametros_de_recorrido(self, clave: str, salida: dict[str, Any]) -> dict[str, Any]:
         """El diámetro del recorrido que sale con la salida: el del tubo que ya trae su APU, si es de los del catálogo; si no, el de omisión."""
         servicio = self._d.servicio_de(clave)
-        tubos = salida["tubos"] if "tubos" in salida else self._d.tubo_de_salida(
-            salida["elemento_clave"], aparato=salida["aparato"], variante=salida.get("variante")
-        )
-        diametro = next((t["diametro"] for t in tubos if t["diametro"] in self._d.DIAMETROS[servicio]), None)
+        diametro = next((t["diametro"] for t in self._tubos_de(salida) if t["diametro"] in self._d.DIAMETROS[servicio]), None)
         return {"diametro": diametro}
+
+    def _tubos_de(self, salida: dict[str, Any]) -> Sequence[dict[str, Any]]:
+        """Lo que trae la salida: la de un mueble ya lo dice (`tubos`); la suelta, su APU."""
+        if "tubos" in salida:
+            return salida["tubos"]  # type: ignore[no-any-return]
+        tubos: list[dict[str, Any]] = self._d.tubo_de_salida(salida["elemento_clave"], aparato=salida["aparato"], variante=salida.get("variante"))
+        return tubos
+
+    async def _ajustar_diametro(self, salida: dict[str, Any], recorrido: dict[str, Any]) -> None:
+        """Un recorrido automático no se queda con un tubo que sus salidas no traen: la sanitaria cambia de material con el aparato."""
+        servicio = self._d.servicio_de(recorrido["elemento_clave"])
+        suyos = self._tubos_de(salida)
+        if self._d.diametro_que_toma(servicio, recorrido["diametro"], suyos) is None:
+            return
+        # Solo cuando la suya no trae ese material se leen las demás salidas que alimenta, sueltas y de muebles.
+        otras: list[dict[str, Any]] = []
+        for salida_id in recorrido["conectadas"]:
+            s = await self._instalaciones.uno(salida_id)
+            if s is not None:
+                otras.extend(self._tubos_de(s))
+        for m in (await self._traidos_por_muebles([recorrido])).get(str(recorrido["id"]), []):
+            otras.extend(m.tubos)
+        nuevo = self._d.diametro_que_toma(servicio, recorrido["diametro"], suyos, otras)
+        if nuevo is not None:
+            await self._instalaciones.fijar_diametro(recorrido["id"], nuevo)
 
     async def _una_fila(self, instalacion_id: UUID) -> dict[str, Any]:
         return await self._una(instalacion_id)

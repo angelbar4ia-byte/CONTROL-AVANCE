@@ -113,6 +113,9 @@ class RepositorioInstalacionesHidrosanitariasDeZonaSQL:
     async def fijar_trazado(self, instalacion_id: UUID, trazado: str) -> None:
         await self._sesion.execute(text(f"update {self._TABLA} set trazado = :t where id = :i"), {"t": trazado, "i": str(instalacion_id)})
 
+    async def fijar_diametro(self, instalacion_id: UUID, diametro: str) -> None:
+        await self._sesion.execute(text(f"update {self._TABLA} set diametro = :d where id = :i"), {"d": diametro, "i": str(instalacion_id)})
+
     async def fijar_espacio(self, instalacion_id: UUID, espacio_id: UUID | None) -> None:
         await self._sesion.execute(text(f"update {self._TABLA} set espacio_id = :e where id = :i"), {"e": str(espacio_id) if espacio_id else None, "i": str(instalacion_id)})
 

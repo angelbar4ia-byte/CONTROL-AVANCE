@@ -8,8 +8,8 @@ Decisiones del usuario (2026-12-03):
    muros de PB y PA) y el mueble (MSA-01xxx, MUEBLES). Cada concepto se resuelve contra la partida del árbol por espacio (capa espacio): el nivel y la etapa los pone la partida.
 3. Cada salida del catálogo **ya incluye** de 1 a 9 m de tubo en su APU. El recorrido medido **solo cuenta el exceso**: ``exceso = máx(0, largo medido − tubo de las salidas
    conectadas)``; si la resta da menos de cero no suma. La tarjeta muestra la resta. Una salida se conecta a **un** recorrido como máximo (si no, su tubo se restaría dos veces).
-4. El exceso se paga con conceptos nuevos por ml, **propuestos** (regla F7), con clave provisional ``EJ-870``…``EJ-876``, sin precio ni destajo: CPVC de 1/2", 3/4" y 1" y PVC
-   sanitario de 2", 3", 4" y 6".
+4. El exceso se paga con conceptos nuevos por ml, **propuestos** (regla F7), con clave provisional ``EJ-870``…``EJ-878``, sin precio ni destajo: CPVC de 1/2", 3/4" y 1", PVC
+   sanitario de 2", 3", 4" y 6" y PVC HD (el desagüe del condensado del mini split) de 1/2" y 3/4". En la sanitaria el material va con el diámetro.
 5. Las líneas hidráulicas quedan **sin mano de obra** (sin destajo): no se inventa ninguno. Lo mismo el recorrido sanitario.
 6. Las anomalías del catálogo las revisa el usuario: este módulo **no depende** de ``IHD-02050`` (ranura de regadera a $1,000.64), ``ISN-02050`` (sin APU útil), ``ISN-02061``
    (sin APU y en $0), los pares duplicados ``ISN-02002/02004``, ``ISN-02001/02005`` e ``IHD-02202/02203``; no propone correcciones. Las líneas principales de desarrollo fijo
@@ -22,6 +22,7 @@ estos (todo cuelga de ``servicio`` y de la tabla de aparatos). Funciones puras, 
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -46,6 +47,7 @@ __all__ = [
     "concepto_nuevo_de",
     "conceptos_nuevos_de",
     "definicion_de",
+    "diametro_que_toma",
     "elemento_de_instalacion",
     "es_recorrido",
     "es_salida",
@@ -160,15 +162,18 @@ ELEMENTOS: dict[str, dict[str, str]] = {
 CLAVES_DE_ELEMENTO = tuple(ELEMENTOS)
 TIPOS_DE_BIBLIOTECA = tuple(e["tipo"] for e in ELEMENTOS.values())
 
-DIAMETROS: dict[str, tuple[str, ...]] = {"hidraulica": ("1/2", "3/4", "1"), "sanitaria": ("2", "3", "4", "6")}
-MATERIAL_DE: dict[str, str] = {"hidraulica": "cpvc", "sanitaria": "pvc"}
+DIAMETROS: dict[str, tuple[str, ...]] = {"hidraulica": ("1/2", "3/4", "1"), "sanitaria": ("1/2", "3/4", "2", "3", "4", "6")}
+# El material va con el diámetro: en la sanitaria, 1/2″ y 3/4″ son el condensado (PVC HD) y de 2″ en adelante es PVC sanitario.
+MATERIAL_DE: dict[tuple[str, str], str] = {
+    (servicio, d): "cpvc" if servicio == "hidraulica" else ("pvc_hd" if d in ("1/2", "3/4") else "pvc") for servicio, diametros in DIAMETROS.items() for d in diametros
+}
 NOMBRE_DEL_MATERIAL = {"cpvc": "CPVC", "pvc": "PVC sanitario", "pvc_hd": "PVC HD"}
 SERVICIOS_DE_AGUA = ("fria", "caliente")
 SUBIDA_MAXIMA_M = 30.0
 LARGO_MAXIMO_M = 100_000.0
 
-# Los conceptos nuevos por ml (regla F7): clave provisional, propuesto, sin precio ni destajo. El insumo es el tubo del catálogo (HID-00024/23/22 por metro; SAN-00021/20/19/18 por
-# TMO, o sea 1/6 de tramo por metro).
+# Los conceptos nuevos por ml (regla F7): clave provisional, propuesto, sin precio ni destajo. El insumo es el tubo del catálogo (HID-00024/23/22 por metro; SAN-00021/20/19/18 y
+# HID-00061 por TMO, o sea 1/6 de tramo por metro). El catálogo no trae tubo de PVC HD de 3/4″: su concepto va sin insumo y lo dice.
 CONCEPTOS_NUEVOS: dict[tuple[str, str], dict[str, Any]] = {
     ("hidraulica", "1/2"): {"clave": "EJ-870", "insumo": ("HID-00024", "TUBO CPVC 1/2 FLOWGUARD 9L", "M", 1.0)},
     ("hidraulica", "3/4"): {"clave": "EJ-871", "insumo": ("HID-00023", "TUBO CPVC 3/4 FLOWGUARD", "M", 1.0)},
@@ -177,10 +182,19 @@ CONCEPTOS_NUEVOS: dict[tuple[str, str], dict[str, Any]] = {
     ("sanitaria", "3"): {"clave": "EJ-874", "insumo": ("SAN-00020", 'TUBO SANITARIO REFORZADO 3" 75 MM', "TMO", round(1 / 6, 6))},
     ("sanitaria", "4"): {"clave": "EJ-875", "insumo": ("SAN-00019", 'TUBO SANITARIO REFORZADO 4" 110 MM P', "TMO", round(1 / 6, 6))},
     ("sanitaria", "6"): {"clave": "EJ-876", "insumo": ("SAN-00018", 'TUBO SANITARIO REFORZADO 6" 150 MM P', "TMO", round(1 / 6, 6))},
+    ("sanitaria", "1/2"): {"clave": "EJ-877", "insumo": ("HID-00061", "TUBO HD 1/2 CED 40 NL", "TMO", round(1 / 6, 6))},
+    ("sanitaria", "3/4"): {"clave": "EJ-878", "insumo": None},
 }
+
+
+def _falta_el_tubo(material: str, diametro: str) -> str:
+    return f"El catálogo no trae tubo de {NOMBRE_DEL_MATERIAL[material]} de {diametro}″: falta darlo de alta"
+
+
 for _k, _c in CONCEPTOS_NUEVOS.items():
-    _tubo = "CPVC" if _k[0] == "hidraulica" else "PVC sanitario"
-    _c["descripcion"] = f'Tubería de {_tubo} de {_k[1]}" por ml instalada: solo el exceso sobre el tubo que ya traen las salidas conectadas (sin mano de obra)'
+    _c["descripcion"] = f'Tubería de {NOMBRE_DEL_MATERIAL[MATERIAL_DE[_k]]} de {_k[1]}" por ml instalada: solo el exceso sobre el tubo que ya traen las salidas conectadas (sin mano de obra)'
+    if _c["insumo"] is None:
+        _c["descripcion"] += f". {_falta_el_tubo(MATERIAL_DE[_k], _k[1])}"
     _c["unidad"] = "ml"
     _c["estado"] = "propuesto"
     _c["provisional"] = True
@@ -327,6 +341,15 @@ def tubo_de_salida(elemento_clave: str, *, aparato: str, variante: str | None = 
     return [{"material": m, "diametro": d, "metros": float(x)} for m, d, x in _CONCEPTOS[clave]["tubo"]]
 
 
+def diametro_que_toma(servicio: str, diametro: str, tubos: Sequence[Mapping[str, Any]], tubos_de_las_otras: Sequence[Mapping[str, Any]] = ()) -> str | None:
+    """El diámetro que toma un recorrido **automático** al volverse a trazar: el del tubo de su salida cuando ninguna de sus salidas trae el material del que tiene. `None` = el suyo
+    se respeta (coincide el material, o la salida no trae un tubo de los del catálogo)."""
+    material = MATERIAL_DE[(servicio, diametro)]
+    if any(t["material"] == material for t in (*tubos, *tubos_de_las_otras)):
+        return None
+    return next((str(t["diametro"]) for t in tubos if MATERIAL_DE.get((servicio, t["diametro"])) == t["material"]), None)
+
+
 @dataclass(frozen=True)
 class EntradaDeSalida:
     elemento_clave: str
@@ -415,7 +438,7 @@ def normalizar_recorrido(
 
 @dataclass(frozen=True)
 class Conectada:
-    """Una salida conectada al recorrido: lo que se resta es el tubo de su familia (CPVC en la hidráulica, PVC sanitario en la sanitaria) que ya trae su APU."""
+    """Una salida conectada al recorrido: lo que se resta es el tubo del material del recorrido (CPVC en la hidráulica; PVC sanitario o PVC HD en la sanitaria) que ya trae su APU."""
 
     salida_id: str
     aparato: str
@@ -448,7 +471,7 @@ def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
     if not isinstance(i.largo_m, (int, float)) or not math.isfinite(i.largo_m) or not 0 < i.largo_m <= LARGO_MAXIMO_M:
         raise ErrorDeInstalacion(f"El largo del recorrido va de más de 0 a {LARGO_MAXIMO_M:,.0f} m.")
     servicio = servicio_de(i.elemento_clave)
-    material = MATERIAL_DE[servicio]
+    material = MATERIAL_DE[(servicio, p["diametro"])]
     medido = float(i.largo_m) + p["subida_m"]
     restas: list[dict[str, Any]] = []
     advertencias: list[str] = []
@@ -461,7 +484,8 @@ def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
         metros = sum(float(t["metros"]) for t in del_material)
         restas.append({"salida_id": c.salida_id, "aparato": c.aparato, "variante": c.variante, "concepto": c.concepto, "tubo_m": metros, "tubo": [dict(t) for t in del_material]})
         if c.tubo and not del_material:
-            advertencias.append(f"La salida de {c.aparato} trae tubo de otro material ({NOMBRE_DEL_MATERIAL.get(c.tubo[0]['material'], c.tubo[0]['material'])}): no se resta de este recorrido.")
+            nombre = APARATOS[servicio].get(c.aparato, {}).get("nombre", c.aparato)
+            advertencias.append(f"La salida de {nombre} trae tubo de otro material ({NOMBRE_DEL_MATERIAL.get(c.tubo[0]['material'], c.tubo[0]['material'])}): no se resta de este recorrido.")
     resta = sum(r["tubo_m"] for r in restas)
     exceso = max(0.0, medido - resta)
     if resta > medido:
@@ -471,6 +495,17 @@ def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
     if not restas:
         advertencias.append("El recorrido no tiene salidas conectadas: se cuenta todo el largo medido. Conecta las salidas que alimenta para descontar su tubo.")
     nuevo = CONCEPTOS_NUEVOS[(servicio, p["diametro"])]
+    insumos: list[dict[str, Any]] = []
+    if nuevo["insumo"] is None:
+        advertencias.append(f"{_falta_el_tubo(material, p['diametro'])}.")
+    else:
+        clave_insumo, descripcion, unidad, por_ml = nuevo["insumo"]
+        insumos.append(
+            {
+                "parte": "tubo", "clave": clave_insumo, "descripcion": descripcion, "unidad": unidad, "cantidad": exceso * por_ml,
+                "nota": f"{exceso:.2f} ml de exceso × {por_ml:g} {unidad} por ml (tramo comercial de 6 m en el sanitario: supuesto).",
+            }
+        )
     concepto = {
         "parte": "recorrido", "elemento_clave": i.elemento_clave, "ref": None, "concepto": _ficha_nueva(nuevo), "toma": ["tubo"], "cantidad": exceso, "unidad": "ml",
         "nota": (
@@ -491,12 +526,7 @@ def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
         "restas": restas,
         "exceso_m": exceso,
         "suma": exceso > 0,
-        "insumos": [
-            {
-                "parte": "tubo", "clave": nuevo["insumo"][0], "descripcion": nuevo["insumo"][1], "unidad": nuevo["insumo"][2], "cantidad": exceso * nuevo["insumo"][3],
-                "nota": f"{exceso:.2f} ml de exceso × {nuevo['insumo'][3]:g} {nuevo['insumo'][2]} por ml (tramo comercial de 6 m en el sanitario: supuesto).",
-            }
-        ],
+        "insumos": insumos,
         "conceptos": [concepto],
         "por_espacio": [{"espacio_id": i.espacio_id, "conceptos": [dict(concepto)]}],
         "mano_de_obra": {
@@ -553,7 +583,13 @@ def concepto_nuevo_de(servicio: str, diametro: str) -> dict[str, Any]:
     """La propuesta de concepto nuevo (clase ``concepto_nuevo``) del recorrido de ese diámetro: clave provisional, sin destajo ni precio, con el tubo del catálogo por ml."""
     c = CONCEPTOS_NUEVOS[(servicio, diametro)]
     elemento = "REC-HID" if servicio == "hidraulica" else "REC-SAN"
-    clave, descripcion, unidad, cantidad = c["insumo"]
+    if c["insumo"] is None:
+        insumos: dict[str, float] = {}
+        del_insumo = f"{_falta_el_tubo(MATERIAL_DE[(servicio, diametro)], diametro)}."
+    else:
+        clave, descripcion, unidad, cantidad = c["insumo"]
+        insumos = {clave: cantidad}
+        del_insumo = f"Insumo: {descripcion} ({unidad})."
     return {
         "elemento_clave": elemento,
         "concepto_clave": c["clave"],
@@ -564,11 +600,11 @@ def concepto_nuevo_de(servicio: str, diametro: str) -> dict[str, Any]:
             "unidad": c["unidad"],
             "clave_provisional": True,
             "toma": {"tubo": True},
-            "insumos": {clave: cantidad},
+            "insumos": insumos,
             "motivos": [
                 "Regla F7: el catálogo vigente no trae tubería por metro lineal (solo salidas por pieza y líneas principales de desarrollo fijo); el recorrido medido lleva su concepto por ml.",
                 "Cada salida del catálogo ya incluye su tubo: este concepto solo se paga por el exceso del recorrido sobre el tubo de las salidas conectadas (sin doble conteo).",
-                f"Insumo: {descripcion} ({unidad}); sin conexiones ni desperdicio (el usuario no los dio). Sin destajo: el catálogo no trae uno por ml y no se inventa. Sin precio.",
+                f"{del_insumo} Sin conexiones ni desperdicio (el usuario no los dio). Sin destajo: el catálogo no trae uno por ml y no se inventa. Sin precio.",
                 "Clave provisional: pendiente de autorizar por Control de obra.",
             ],
             "cambios": [],
@@ -621,13 +657,11 @@ def definicion_de(clave: str) -> dict[str, Any] | None:
         ]
     else:
         base["diametros"] = list(DIAMETROS[servicio])
-        base["conceptos_nuevos"] = [
-            {"diametro": d, **_ficha_nueva(CONCEPTOS_NUEVOS[(servicio, d)])} for d in DIAMETROS[servicio]
-        ]
+        base["conceptos_nuevos"] = [{"diametro": d, **_ficha_nueva(c)} for (s, d), c in CONCEPTOS_NUEVOS.items() if s == servicio]  # por clave
         base["parametros_por_defecto"] = {"diametro": "1/2" if servicio == "hidraulica" else "4", "servicio_de_agua": None, "subida_m": 0.0}
         base["formulas"] = [
             "Medido = largo de la línea del plano con la escala + subida.",
-            "Resta = suma del tubo que ya trae el APU de cada salida conectada (CPVC o PVC sanitario).",
+            "Resta = suma del tubo que ya trae el APU de cada salida conectada, del mismo material que el recorrido (CPVC, PVC sanitario o PVC HD).",
             "Exceso = máx(0, medido − resta): lo único que paga el concepto por ml.",
         ]
     return base
@@ -646,7 +680,7 @@ PENDIENTES: tuple[dict[str, str], ...] = (
     },
     {
         "clave": "H3",
-        "texto": "El recorrido resta el tubo de TODAS las salidas conectadas del mismo material (CPVC o PVC sanitario), sin comparar diámetros, porque el último tramo de la línea es el de la salida. "
+        "texto": "El recorrido resta el tubo de TODAS las salidas conectadas del mismo material (CPVC, PVC sanitario o PVC HD), sin comparar diámetros, porque el último tramo de la línea es el de la salida. "
         "Una salida se conecta a un solo recorrido. ¿Debe compararse el diámetro?",
     },
     {
@@ -657,8 +691,8 @@ PENDIENTES: tuple[dict[str, str], ...] = (
     },
     {
         "clave": "H5",
-        "texto": "Se proponen EJ-870/871/872 (CPVC 1/2, 3/4, 1″) y EJ-873…876 (PVC 2, 3, 4, 6″) por ml, provisionales, sin precio ni destajo y con solo el tubo como insumo: el usuario no dio conexiones "
-        "ni desperdicio por ml. ¿Se agregan conexiones por metro y desperdicio?",
+        "texto": "Se proponen EJ-870/871/872 (CPVC 1/2, 3/4, 1″) , EJ-873…876 (PVC 2, 3, 4, 6″) y EJ-877/878 (PVC HD 1/2 y 3/4″) por ml, provisionales, sin precio ni destajo y con solo el tubo como insumo "
+        "(el catálogo no trae el de PVC HD de 3/4″): el usuario no dio conexiones ni desperdicio por ml. ¿Se agregan conexiones por metro y desperdicio?",
     },
     {"clave": "H6", "texto": "La mano de obra del recorrido queda sin destajo (el catálogo no trae uno por ml y no se inventa). ¿Qué destajo MOH/MOS por ml se define?"},
     {
