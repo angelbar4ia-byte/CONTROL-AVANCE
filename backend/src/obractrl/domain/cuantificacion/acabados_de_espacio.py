@@ -9,8 +9,9 @@ Qué cantidad genera cada acabado (a paño: lo que se ve, D-659 §7):
 - **Piso**: el área del espacio menos las áreas de sus subzonas (`area_de_piso_base`, fase 2.4: cada metro cuadrado se cuenta en un solo acabado). Cada subzona con concepto
   aporta su área al suyo; una subzona SIN concepto no cuenta en ningún piso y avisa (ni se cobra con el del tipo, que no es su acabado).
 - **Plafón**: el área del espacio. Las subzonas del piso no lo afectan.
-- **Muro (cara interior)**: por cada cara de tramo de la red que da al espacio, largo de la cara a paño × altura del tramo − sus vanos. Un muro compartido entre dos espacios
-  lleva una cara en cada uno, cada una con el acabado de su tipo. Un vano resta en las dos caras (es un hueco de lado a lado).
+- **Muro (cara interior)**: por cada cara de muro de la red que el contorno a paño del espacio tiene enfrente, largo de lo que tiene enfrente × altura del tramo − sus vanos. Cuenta
+  aunque el muro quede ligado a otro cuarto (un muro de una pieza que pasa por varios), y cada lado se mide por separado. Un muro compartido entre dos espacios lleva una cara
+  en cada uno, cada una con el acabado de su tipo. Un vano resta en las dos caras (es un hueco de lado a lado), y de cada una solo la parte de su ancho que cae en ella.
 - **Azulejo**: lo mismo, pero solo hasta `azulejo_altura_m`; los vanos restan solo lo que cae por debajo de esa altura. Con azulejo capturado, el muro se mide desde ahí hacia arriba
   (la franja del azulejo no se pinta). El azulejo solo recorta al muro si su concepto está elegido: sin él, el muro cubre toda la altura.
 
@@ -39,8 +40,11 @@ __all__ = [
     "Vano",
     "cantidades_de_cara",
     "es_m2",
+    "intervalos_por_lado",
     "largo_de_cara_m",
+    "largo_de_intervalos",
     "lineas_de_acabado",
+    "vanos_frente_a",
 ]
 
 _MILI = Decimal("0.001")
@@ -72,12 +76,14 @@ def _q(v: Decimal) -> Decimal:
 
 @dataclass(frozen=True)
 class Vano:
-    """Un hueco del tramo que resta de las dos caras: su ancho, su alto, su antepecho (desde el piso) y sus piezas."""
+    """Un hueco del tramo que resta de las dos caras: su ancho, su alto, su antepecho (desde el piso), sus piezas y dónde va su centro (desde el inicio del muro)."""
 
     ancho_m: Decimal
     alto_m: Decimal
     antepecho_m: Decimal = _CERO
     piezas: int = 1
+    posicion_m: Decimal | None = None
+    """``None`` = a la mitad del muro."""
 
 
 @dataclass(frozen=True)
@@ -96,21 +102,21 @@ class CaraDeMuro:
 AVISO_CON_CAPAS = "las caras cuyo muro tiene acabados por capas no cuentan aquí: las miden sus capas."
 
 
-def largo_de_cara_m(
+def _intervalos_de_cara(
     anillos: Iterable[Sequence[Punto]], a: Punto, b: Punto, distancias: Sequence[float], escala: float, *, tolerancia_m: float = _TOLERANCIA_M, solo_lado: str | None = None
-) -> Decimal:
-    """Los metros de cara a paño de un tramo (de `a` a `b`, en unidades de plano) que dan a un espacio: lo que las aristas de su contorno a paño (`anillos`: el exterior y los
+) -> list[tuple[float, float]]:
+    """Por dónde da un espacio a la cara de un tramo (de `a` a `b`, en unidades de plano), en metros sobre su eje desde `a`: lo que las aristas de su contorno a paño (`anillos`: el exterior y los
     huecos) cubren del largo del tramo cuando corren paralelas al eje y a una de las `distancias` (unidades de plano: lo que el cuerpo del muro se extiende de su eje hacia ese lado).
     Cada arista cuenta lo que se proyecta sobre el tramo, de nodo a nodo: en una esquina entrante del cuarto la cara llega hasta el inglete; en una continuación de línea recta
     el contorno se parte justo en el nodo, así que dos tramos seguidos no se repiten."""
     dx, dy = b[0] - a[0], b[1] - a[1]
     largo_u = math.hypot(dx, dy)
     if largo_u == 0 or not distancias or escala <= 0:
-        return _CERO
+        return []
     ux, uy = dx / largo_u, dy / largo_u
     largo_m = largo_u * escala
     tol = tolerancia_m / escala
-    total = 0.0
+    salida: list[tuple[float, float]] = []
     for anillo in anillos:
         n = len(anillo)
         for i in range(n):
@@ -131,8 +137,44 @@ def largo_de_cara_m(
             s1 = ((q[0] - a[0]) * ux + (q[1] - a[1]) * uy) * escala
             lo, hi = max(0.0, min(s0, s1)), min(largo_m, max(s0, s1))
             if hi > lo:
-                total += hi - lo
-    return _q(Decimal(str(round(total, 6))))
+                salida.append((lo, hi))
+    return sorted(salida)
+
+
+def largo_de_intervalos(intervalos: Sequence[tuple[float, float]]) -> Decimal:
+    """Los metros que suman unos intervalos de cara."""
+    return _q(Decimal(str(round(sum(hi - lo for lo, hi in intervalos), 6))))
+
+
+def largo_de_cara_m(
+    anillos: Iterable[Sequence[Punto]], a: Punto, b: Punto, distancias: Sequence[float], escala: float, *, tolerancia_m: float = _TOLERANCIA_M, solo_lado: str | None = None
+) -> Decimal:
+    """Los metros de cara a paño de un tramo que dan a un espacio (ver `_intervalos_de_cara`)."""
+    return largo_de_intervalos(_intervalos_de_cara(anillos, a, b, distancias, escala, tolerancia_m=tolerancia_m, solo_lado=solo_lado))
+
+
+def intervalos_por_lado(
+    anillos: Sequence[Sequence[Punto]], a: Punto, b: Punto, *, grosor_m: float, alineacion: str, escala: float
+) -> dict[str, list[tuple[float, float]]]:
+    """Lo que un espacio tiene enfrente de cada lado (`izq`, `der`) de un muro trazado de `a` a `b`. Lo que el cuerpo se extiende del eje hacia cada lado lo dice su alineación."""
+    if escala <= 0:
+        return {"izq": [], "der": []}
+    g = grosor_m / escala
+    izq, der = {"izquierda": (g, 0.0), "derecha": (0.0, g)}.get(alineacion, (g / 2.0, g / 2.0))
+    return {lado: _intervalos_de_cara(anillos, a, b, [distancia], escala, solo_lado=lado) for lado, distancia in (("izq", izq), ("der", der))}
+
+
+def vanos_frente_a(vanos: Sequence[Vano], intervalos: Sequence[tuple[float, float]], largo_muro_m: float) -> tuple[Vano, ...]:
+    """Los vanos de un muro recortados a la parte de su ancho (`ancho × piezas`, centrado en su posición) que cae en los `intervalos` de una cara. Los que no caen se quitan."""
+    salida: list[Vano] = []
+    for v in vanos:
+        centro = float(v.posicion_m) if v.posicion_m is not None else largo_muro_m / 2
+        medio = float(v.ancho_m) * v.piezas / 2
+        dentro = sum(max(0.0, min(hi, centro + medio) - max(lo, centro - medio)) for lo, hi in intervalos)
+        ancho = _q(Decimal(str(round(dentro, 6))))
+        if ancho > 0:
+            salida.append(replace(v, ancho_m=ancho, piezas=1))
+    return tuple(salida)
 
 
 def _abierto(v: Vano, altura_m: Decimal, tope_m: Decimal) -> Decimal:

@@ -13,7 +13,7 @@ class RepositorioAcabadosDeEspacio(Protocol):
     async def obra_visible(self, obra_id: UUID) -> bool: ...
 
     async def espacios(self, obra_id: UUID) -> list[dict[str, Any]]:
-        """Los espacios de la obra con lo que hace falta para medir sus acabados: `{id, nombre, tipo, nivel_id, area_m2, contorno_origen, pano: [[x, y]…] | None, huecos_pano,
+        """Los espacios de la obra con lo que hace falta para medir sus acabados: `{id, nombre, tipo, nivel_id, plano_id, version_plano, area_m2, contorno_origen, pano: [[x, y]…] | None, huecos_pano,
         tipo_efectivo: {piso, plafon, muro, azulejo: {id, clave, unidad} | None, azulejo_altura_m}}`. El tipo efectivo es el del catálogo con el ajuste de la obra encima."""
         ...
 
@@ -22,7 +22,8 @@ class RepositorioAcabadosDeEspacio(Protocol):
         ...
 
     async def tramos_con_caras(self, obra_id: UUID) -> list[dict[str, Any]]:
-        """Los tramos de la red de la obra que dan a algún espacio: `{trazo_id, ax, ay, bx, by, grosor_m, alineacion, escala, espacio_izq_id, espacio_der_id}`."""
+        """Todos los tramos de la red de las hojas (y versiones) que tienen cuartos de la red: `{trazo_id, plano_id, version_plano, ax, ay, bx, by, grosor_m, alineacion, escala,
+        espacio_izq_id, espacio_der_id}`."""
         ...
 
     async def obras_con_tipo(self, clave: str) -> list[UUID]:

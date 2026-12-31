@@ -23,6 +23,7 @@ from tests.integracion.test_recintos_endtoend import (  # noqa: F401  (fixtures 
     _cuarto,
     _plano,
     _recintos,
+    _tramo,
 )
 
 D = Decimal
@@ -312,3 +313,40 @@ async def test_mover_un_muro_rehace_las_cantidades_de_los_acabados(escenario: Es
     assert piso is not None and piso > D("10.97")
     lineas = await _lineas(control, escenario)
     assert D(str(lineas["piso|Piso"]["cantidad"])) == piso and lineas["muro|Muro (cara interior)"]["cuenta"] is True
+
+
+async def test_el_azulejo_de_dos_cuartos_bajo_un_muro_de_una_pieza_no_cambia_al_partirlo(escenario: Escenario, control: httpx.AsyncClient) -> None:
+    ids = await _catalogo_y_arbol(escenario, ("AZULEJO",))
+    plano = await _plano(control, escenario)
+    # El muro de arriba va de una pieza sobre los dos cuartos de 4 × 3; el que los divide llega a su mitad.
+    arriba = (await _tramo(control, plano, escenario, (0, 0), (8, 0))).json()
+    derecho = (await _tramo(control, plano, escenario, arriba["nodo_fin_id"], (8, 3))).json()
+    abajo_der = (await _tramo(control, plano, escenario, derecho["nodo_fin_id"], (4, 3))).json()
+    abajo_izq = (await _tramo(control, plano, escenario, abajo_der["nodo_fin_id"], (0, 3))).json()
+    await _tramo(control, plano, escenario, abajo_izq["nodo_fin_id"], arriba["nodo_ini_id"])
+    await _tramo(control, plano, escenario, abajo_der["nodo_fin_id"], (4, 0))
+    recintos = (await _recintos(control, plano))["recintos"]
+    assert len(recintos) == 2
+    for nombre, recinto in zip(("Baño 1", "Baño 2"), recintos, strict=True):
+        c = await control.post(f"{API}/planos/{plano}/recintos/confirmar", json={"firma": recinto["firma"], "nombre": nombre, "tipo": "recamara"})
+        assert c.status_code == 201, c.text
+    # Una puerta sobre el muro largo, entera frente a un solo cuarto: resta una vez.
+    trazo = (await control.get(f"{API}/planos/{plano}/red-de-muros", params={"version_plano": 1})).json()["tramos"][0]["trazo_id"]
+    v = await control.post(f"{API}/trazos/{trazo}/vanos", json={"clave": "P-01", "tipo": "puerta", "ancho_m": "0.9", "alto_m": "2.1", "posicion_m": "6"})
+    assert v.status_code == 201, v.text
+    assert (await _elegir(control, "recamara", azulejo_concepto_id=ids["AZULEJO"], azulejo_altura_m="1.2")).status_code == 200
+
+    esperado = (D("3.85") * 2 + D("2.85") * 2) * D("1.2") * 2 - D("0.9") * D("1.2")
+
+    async def revisar() -> None:
+        r = await control.get(f"{API}/obras/{escenario.obra_id}/acabados-de-espacio")
+        assert r.status_code == 200, r.text
+        lineas = r.json()
+        assert len(lineas) == 2 and all(ln["cuenta"] and ln["partida_id"] == ids["partida_AZULEJO"] for ln in lineas), lineas
+        assert sum(D(str(ln["cantidad"])) for ln in lineas) == esperado
+        assert await _medido(escenario, ids["actividad_AZULEJO"]) == esperado
+
+    await revisar()
+    p = await control.post(f"{API}/red-de-muros/tramos/{trazo}/partir", json={"distancia_m": "4"})
+    assert p.status_code == 200, p.text
+    await revisar()

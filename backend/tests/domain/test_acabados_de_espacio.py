@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from decimal import Decimal
 
@@ -12,8 +13,11 @@ from obractrl.domain.cuantificacion.acabados_de_espacio import (
     Vano,
     cantidades_de_cara,
     es_m2,
+    intervalos_por_lado,
     largo_de_cara_m,
+    largo_de_intervalos,
     lineas_de_acabado,
+    vanos_frente_a,
 )
 from obractrl.domain.cuantificacion.aportes import FuenteDeAporte, aporte_de_acabado
 
@@ -178,3 +182,83 @@ def test_el_aporte_de_un_acabado_son_sus_m2_al_concepto_en_la_partida_del_espaci
 @pytest.mark.parametrize("desde,hasta", [((0, 0), (0, 0))])
 def test_un_tramo_sin_largo_no_tiene_cara(desde: tuple[float, float], hasta: tuple[float, float]) -> None:
     assert largo_de_cara_m([[(0, 1), (1, 1), (1, 2)]], desde, hasta, [0.1], 1.0) == D("0.000")
+
+
+# ── Las caras salen del contorno del cuarto, no de a qué cuarto quedó ligado el muro ──
+
+G = 0.15
+Muro = tuple[tuple[float, float], tuple[float, float], list[Vano]]
+
+
+def _rectangulo(x0: float, y0: float, x1: float, y1: float) -> list[tuple[float, float]]:
+    """El contorno a paño de un cuarto cuyos ejes van de (x0, y0) a (x1, y1), con muros de 15 cm al centro."""
+    h = G / 2
+    return [(x0 + h, y0 + h), (x1 - h, y0 + h), (x1 - h, y1 - h), (x0 + h, y1 - h)]
+
+
+def _azulejo(cuarto: list[tuple[float, float]], muros: list[Muro], alto: str, *, alineacion: str = "centro") -> Decimal:
+    """Los m² de azulejo de un cuarto: cada lado de cada muro, por separado, con muros de 3 m de alto."""
+    total = D(0)
+    for a, b, vanos in muros:
+        for intervalos in intervalos_por_lado([cuarto], a, b, grosor_m=G, alineacion=alineacion, escala=1.0).values():
+            recortados = vanos_frente_a(vanos, intervalos, math.dist(a, b))
+            total += cantidades_de_cara(largo_de_intervalos(intervalos), D("3"), recortados, azulejo_altura_m=D(alto))[1]
+    return total
+
+
+def _vano(ancho: str, alto: str, posicion: str | None = None, antepecho: str = "0") -> Vano:
+    return Vano(D(ancho), D(alto), D(antepecho), 1, D(posicion) if posicion else None)
+
+
+BANO = _rectangulo(0, 0, 1.6, 2.6)  # a paño 1.45 × 2.45
+COCINA = _rectangulo(5, 0, 8, 3.4)  # a paño 2.85 × 3.25
+RESTO: list[Muro] = [
+    ((0, 0), (0, 2.6), []),
+    ((0, 2.6), (1.6, 2.6), [_vano("0.7", "2.1")]),
+    ((1.6, 0), (1.6, 2.6), []),
+    ((5, 0), (5, 3.4), [_vano("1.2", "1.2", antepecho="1.1")]),
+    ((5, 3.4), (8, 3.4), [_vano("0.8", "2.1")]),
+    ((8, 0), (8, 3.4), [_vano("1.6", "2.4")]),
+]
+
+
+def test_el_azulejo_no_depende_de_que_el_muro_se_trace_de_una_pieza_o_partido() -> None:
+    ventana = _vano("0.6", "0.9", "0.8", antepecho="1.5")
+    de_una_pieza: list[Muro] = [((0, 0), (8, 0), [ventana]), *RESTO]
+    partido: list[Muro] = [((0, 0), (1.6, 0), [ventana]), ((1.6, 0), (5, 0), []), ((5, 0), (8, 0), []), *RESTO]
+    for muros in (de_una_pieza, partido):
+        assert _azulejo(BANO, muros, "2.1") == D("14.550")
+        assert _azulejo(COCINA, muros, "1.2") == D("11.640")
+
+
+@pytest.mark.parametrize("a,b", [((0, 0), (9, 0)), ((9, 0), (0, 0))])
+def test_un_muro_que_pasa_por_tres_cuartos_da_a_cada_uno_lo_suyo_en_los_dos_sentidos(a: tuple[float, float], b: tuple[float, float]) -> None:
+    for x0, x1, largo in ((0, 2, "1.850"), (2, 5, "2.850"), (5, 9, "3.850")):
+        lados = intervalos_por_lado([_rectangulo(x0, 0, x1, 3)], a, b, grosor_m=G, alineacion="centro", escala=1.0)
+        assert sorted(largo_de_intervalos(i) for i in lados.values()) == [D("0.000"), D(largo)]
+
+
+def test_un_vano_en_la_orilla_entre_dos_cuartos_resta_a_cada_uno_su_parte() -> None:
+    muro: list[Muro] = [((0, 0), (4, 0), [_vano("0.9", "2.1", "2.2")])]  # de 1.75 a 2.65: 0.175 en el primero y 0.575 en el segundo
+    assert _azulejo(_rectangulo(0, 0, 2, 3), muro, "1") == D("1.850") - D("0.175")
+    assert _azulejo(_rectangulo(2, 0, 4, 3), muro, "1") == D("1.850") - D("0.575")
+
+
+def test_un_muro_suelto_adentro_cuenta_sus_dos_caras_y_la_puerta_resta_en_cada_una() -> None:
+    h = G / 2
+    # El contorno del cuarto trae como hueco el cuerpo de un muro suelto de 2 m, de (1, 1.5) a (3, 1.5).
+    suelto = [(1, 1.5 - h), (3, 1.5 - h), (3, 1.5 + h), (1, 1.5 + h)]
+    lados = intervalos_por_lado([_rectangulo(0, 0, 4, 3), suelto], (1, 1.5), (3, 1.5), grosor_m=G, alineacion="centro", escala=1.0)
+    for intervalos in lados.values():
+        assert largo_de_intervalos(intervalos) == D("2.000")
+        assert vanos_frente_a([_vano("0.9", "2.1")], intervalos, 2.0)[0].ancho_m == D("0.900")
+
+
+@pytest.mark.parametrize("alineacion,a_la_izquierda,a_la_derecha", [("izquierda", 0.15, 0.0), ("centro", 0.075, 0.075), ("derecha", 0.0, 0.15)])
+def test_la_alineacion_dice_donde_corre_cada_cara(alineacion: str, a_la_izquierda: float, a_la_derecha: float) -> None:
+    # De oeste a este con la Y hacia abajo, la izquierda es arriba (y negativa).
+    arriba = [(0, -2), (4, -2), (4, -a_la_izquierda), (0, -a_la_izquierda)]
+    abajo = [(0, a_la_derecha), (4, a_la_derecha), (4, 2), (0, 2)]
+    for cuarto, lado in ((arriba, "izq"), (abajo, "der")):
+        lados = intervalos_por_lado([cuarto], (0, 0), (4, 0), grosor_m=G, alineacion=alineacion, escala=1.0)
+        assert largo_de_intervalos(lados[lado]) == D("4.000")
