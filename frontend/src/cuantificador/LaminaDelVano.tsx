@@ -40,7 +40,8 @@ export function LaminaDelVano({ vano, colocado, muro }: Props) {
   return (
     <div className="lamina-vano" data-testid="lamina-del-vano">
       <svg viewBox={`0 0 ${ANCHO_DE_LAMINA} ${lamina.alto}`} role="img" aria-label={`${vano.clave}: de frente y en planta`}>
-        <defs>{tramas(id, 5).map((t, i) => figura(t, i))}</defs>
+        {/* Con la clase del dibujo: las tramas toman de ahí sus colores. */}
+        <defs className="visor__dibujo">{tramas(id, 5).map((t, i) => figura(t, i))}</defs>
         {lamina.nodos.map((x, i) => figura(x, i))}
       </svg>
       <dl aria-label="Lo que cuenta cada renglón">

@@ -3614,6 +3614,7 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
   --d-tabique: #f5dfd3; --d-tabique-l: #c07a5e; --d-cantera: #f8dcde; --d-cantera-l: #b96f76; --d-sillar: #f7ecc9; --d-sillar-l: #ae8f33;
   --d-block: #eaedf1; --d-block-l: #808a9a; --d-concreto: #e1e4e8; --d-concreto-l: #6d7686;
   --d-vidrio: #d5eaf8; --d-vidrio-l: #2468a2; --d-madera: #ecd2a2; --d-marco: #cda566;
+  --d-cara: #f3f0eb; --d-boq1: #ecdca6; --d-boq2: #d8c078; --d-boq3: #c2a758;
   --d-af: #1f77d0; --d-ac: #cf4226; --d-dr: #8d6235; --d-el: #7a45c4; --d-ga: #946700; --d-ch: #117f74; --d-td: #4353b5;
   --d-losa: #3b68b8; --d-aviso: #b86e00; --d-bien: #1d7f4e; --d-elige: #1f6fe0;
 }
@@ -3622,6 +3623,7 @@ html[data-theme="oscuro"] .visor, html[data-theme="oscuro"] .lamina-vano, html[d
   --d-tabique: #452c23; --d-tabique-l: #c98467; --d-cantera: #54343a; --d-cantera-l: #e0a4ab; --d-sillar: #443a1c; --d-sillar-l: #d8ba5d;
   --d-block: #2d333d; --d-block-l: #98a2b2; --d-concreto: #343a44; --d-concreto-l: #a5aebd;
   --d-vidrio: #1b3d54; --d-vidrio-l: #85c4ef; --d-madera: #6f5733; --d-marco: #9a7a48;
+  --d-cara: #242a32; --d-boq1: #75652f; --d-boq2: #5b4e22; --d-boq3: #473c19;
   --d-af: #62b0f5; --d-ac: #f5866a; --d-dr: #cfa06c; --d-el: #bb9bf5; --d-ga: #e5b94a; --d-ch: #4fc7b9; --d-td: #93a1f2;
   --d-losa: #86aef0; --d-aviso: #f0b04e; --d-bien: #63c994; --d-elige: #7db4ff;
 }
@@ -3669,6 +3671,7 @@ svg.visor { will-change: transform; }
 .visor__dibujo .m-color { fill-opacity: .45; }
 .visor__dibujo .v-corte { fill: var(--d-papel); }
 .visor__dibujo .v-jamba { fill: none; stroke: var(--d-tinta); stroke-width: 1.6; }
+.visor__dibujo .v-boquilla { fill: none; stroke: var(--d-sillar-l); stroke-width: 3.6; }
 .visor__dibujo .v-umbral { fill: none; stroke: var(--d-tinta2); stroke-width: .9; stroke-opacity: .55; }
 .visor__dibujo .v-chambrana { fill: var(--d-marco); stroke: var(--d-tinta); stroke-width: 1; }
 .visor__dibujo .v-hoja { fill: var(--d-madera); stroke: var(--d-tinta); stroke-width: 1.3; }
@@ -3775,19 +3778,22 @@ svg.visor { will-change: transform; }
 /* La lámina del vano elegido: de frente arriba y su corte en planta abajo. */
 .lamina-vano { display: grid; gap: 6px; }
 .lamina-vano svg { display: block; width: 100%; max-width: 340px; height: auto; margin-inline: auto; background: var(--d-papel); border: 1px solid var(--c-line); border-radius: var(--r-md, 8px); }
-.lamina-vano .lam-muro { fill: color-mix(in srgb, var(--d-tinta2) 14%, var(--d-papel)); }
+.lamina-vano .lam-muro { fill: var(--d-cara); }
 .lamina-vano .lam-sombra { fill: #000; fill-opacity: .13; }
 .lamina-vano .lam-caida { fill: #000; fill-opacity: .17; }
 .lamina-vano .lam-cantera { fill: var(--d-cantera); stroke: var(--d-cantera-l); stroke-width: 1; }
-.lamina-vano .lam-grano { stroke: none; fill-opacity: .7; }
-.lamina-vano .lam-boquilla { fill: var(--d-sillar); stroke: var(--d-sillar-l); stroke-width: .8; stroke-linejoin: round; }
+.lamina-vano .lam-grano { stroke: none; fill-opacity: .55; }
+.lamina-vano .lam-boquilla { stroke: var(--d-sillar-l); stroke-width: .8; stroke-linejoin: round; }
+.lamina-vano .lam-boquilla--1 { fill: var(--d-boq1); }
+.lamina-vano .lam-boquilla--2 { fill: var(--d-boq2); }
+.lamina-vano .lam-boquilla--3 { fill: var(--d-boq3); }
 .lamina-vano .lam-canto { fill: color-mix(in srgb, var(--d-tinta2) 26%, var(--d-papel)); stroke: var(--d-tinta2); stroke-width: .8; stroke-linejoin: round; }
 .lamina-vano .lam-piso { fill: var(--d-concreto); }
 .lamina-vano .lam-chambrana { fill: var(--d-marco); stroke: var(--d-tinta); stroke-width: .9; }
 .lamina-vano .lam-hoja { fill: var(--d-madera); stroke: var(--d-tinta); stroke-width: 1.1; }
 .lamina-vano .lam-aluminio { fill: color-mix(in srgb, var(--d-tinta2) 35%, var(--d-papel)); stroke: var(--d-tinta2); stroke-width: .8; }
 .lamina-vano .lam-vidrio { fill: var(--d-vidrio); stroke: var(--d-vidrio-l); stroke-width: .9; }
-.lamina-vano .lam-brillo { fill: none; stroke: var(--d-papel); stroke-opacity: .8; stroke-width: 1.6; stroke-linecap: round; }
+.lamina-vano .lam-brillo { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: 1.6; stroke-linecap: round; }
 .lamina-vano .lam-metal { fill: var(--d-tinta); }
 .lamina-vano .lam-trazo { fill: none; stroke: var(--d-tinta); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .lamina-vano .lam-sellado { fill: none; stroke: var(--d-af); stroke-width: 2.2; stroke-dasharray: 5 3; }
@@ -3798,7 +3804,7 @@ svg.visor { will-change: transform; }
 .lamina-vano text.lam-nota { fill: var(--d-tinta2); font-family: inherit; }
 .lamina-vano dl { display: grid; grid-template-columns: 14px 1fr auto; gap: 4px 8px; margin: 0; align-items: center; font-size: var(--fs-sm, 13px); }
 .lamina-vano dt { width: 12px; height: 12px; border-radius: 3px; }
-.lamina-vano dt.es-boquilla { background: var(--d-sillar); outline: 1px solid var(--d-sillar-l); }
+.lamina-vano dt.es-boquilla { background: var(--d-boq2); outline: 1px solid var(--d-sillar-l); }
 .lamina-vano dt.es-marco { background: var(--d-cantera); outline: 1px solid var(--d-cantera-l); }
 .lamina-vano dt.es-sellado { background: repeating-linear-gradient(90deg, var(--d-af) 0 4px, transparent 4px 6px); }
 .lamina-vano dt.es-nada { opacity: .35; }

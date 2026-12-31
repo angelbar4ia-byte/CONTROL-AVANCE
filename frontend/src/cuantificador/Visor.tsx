@@ -39,6 +39,7 @@ import { CapaDeDibujo } from './dibujo/CapaDeDibujo';
 import type { DatosDelDibujo } from './dibujo/datos';
 import type { Categoria } from './dibujo/mostrar';
 import { armarEscena, figuraDeCastillo, figuraDeVano } from './dibujo/escena';
+import { LUGAR_DE_SIEMPRE, pildoraEnEsquina, type LugarDePildora } from './dibujo/esquinas';
 import { g as grupo } from './dibujo/nodo';
 import type { ComoAbre } from './dibujo/vanos';
 import { NOMBRE_DE_REFERENCIA, type Referencia } from './referencias';
@@ -752,24 +753,21 @@ export function Visor({
   const esquinas = JSON.stringify(
     etiquetas.filter((e) => e.esquina).map((e) => [e.esquina, tamanoDeRotulo(e).ancho, tamanoDeRotulo(e).alto]),
   );
-  const ocupadoDeLaCapa = useMemo(
-    () =>
-      (JSON.parse(esquinas) as [Punto[], number, number][]).map(([anillo, ancho, alto]) => {
-        // La escena mide en píxeles: la vista del anillo, entre lo que mide un píxel.
-        const [vx, vy] = esquinaEnVista(anillo, T, MARGEN_DE_ESQUINA * escalaDeLaCapa);
-        return { x1: vx / escalaDeLaCapa - ancho, y1: vy / escalaDeLaCapa - alto, x2: vx / escalaDeLaCapa, y2: vy / escalaDeLaCapa };
-      }),
-    [esquinas, escalaDeLaCapa, T],
+  const pildorasDeLaCapa = useMemo(
+    () => (JSON.parse(esquinas) as [Punto[], number, number][]).map(([anillo, ancho, alto]) => ({ anillo, ancho, alto })),
+    [esquinas],
   );
+  /** Las que tienen esquina, en el orden en que se le pidieron a la escena. */
+  const conEsquina = etiquetas.filter((e) => e.esquina);
   const escena = useMemo(
     () =>
       // Antes del encuadre no se arma: se rehacería entera en cuanto la vista llega a su lugar.
       dibujo && encuadrado && escalaDeLaCapa > 0
         ? armarEscena(dibujo, {
-            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos: castillosDibujados ?? castillos, castilloElegidoId, ocupado: ocupadoDeLaCapa, ocultas,
+            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos: castillosDibujados ?? castillos, castilloElegidoId, pildoras: pildorasDeLaCapa, ocultas,
           })
         : null,
-    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castillosDibujados, castilloElegidoId, ocupadoDeLaCapa, ocultas],
+    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castillosDibujados, castilloElegidoId, pildorasDeLaCapa, ocultas],
   );
   // Lo que se arrastra se redibuja solo, sin rehacer la escena.
   const arrastrado = arrastreVano?.id ?? arrastreCastillo?.id ?? arrastreMarca?.trazoId ?? null;
@@ -1244,16 +1242,6 @@ export function Visor({
             </g>
           );
         })}
-      {noSuman?.map((m) => {
-        const [x, y] = [m.punto[0], m.punto[1]];
-        return (
-          <g key={m.id} className="visor__no-suma" data-testid="marca-no-suma" data-trazo={m.id} transform={T.contragiro(x, y)} onPointerDown={(e) => e.stopPropagation()} onClick={() => onNoSuma?.(m.texto)}>
-            <title>{m.texto}</title>
-            <circle cx={x - 14 * porPixel} cy={y - 14 * porPixel} r={9.5 * porPixel} />
-            <path d={`M${x - 18.5 * porPixel} ${y - 14 * porPixel}h${9 * porPixel}`} />
-          </g>
-        );
-      })}
       </g>
 
       {castillos.length > 0 && (
@@ -1473,7 +1461,7 @@ export function Visor({
                 </text>
               </g>
             ) : e.titulo ? (
-              <RotuloDeMedida key={i} e={e} px={px} T={T} />
+              <RotuloDeMedida key={i} e={e} px={px} T={T} lugar={escena?.esquinasDeLosa[conEsquina.indexOf(e)] ?? LUGAR_DE_SIEMPRE} />
             ) : (
               <text
                 key={i}
@@ -1530,6 +1518,17 @@ export function Visor({
           ))}
         </g>
       )}
+      {/* La marca de «no suma», encima de todo lo del plano: con un clic dice por qué. */}
+      {noSuman?.map((m) => {
+        const [x, y] = [m.punto[0], m.punto[1]];
+        return (
+          <g key={m.id} className="visor__no-suma" data-testid="marca-no-suma" data-trazo={m.id} transform={T.contragiro(x, y)} onPointerDown={(e) => e.stopPropagation()} onClick={() => onNoSuma?.(m.texto)}>
+            <title>{m.texto}</title>
+            <circle cx={x - 14 * porPixel} cy={y - 14 * porPixel} r={9.5 * porPixel} />
+            <path d={`M${x - 18.5 * porPixel} ${y - 14 * porPixel}h${9 * porPixel}`} />
+          </g>
+        );
+      })}
       </g>
       {ventana && (
         <rect
@@ -1640,27 +1639,18 @@ const ESPERA_DEL_DIBUJO_MS = 140;
 /** El tamaño de la píldora de una medida, en píxeles de pantalla. */
 const tamanoDeRotulo = (e: EtiquetaDeMedida) => ({ ancho: Math.max((e.titulo ?? '').length * 0.92, e.texto.length * 1.25) * 6.2 + 22, alto: 33 });
 
-/** Píxeles entre la píldora de una losa y la esquina de su contorno: por dentro del muro. */
-const MARGEN_DE_ESQUINA = 18;
-
-/** El punto, en la vista, donde termina la píldora: el vértice que se ve más abajo y a la derecha, metido `margen` hacia adentro. */
-function esquinaEnVista(anillo: readonly Punto[], T: Transformacion, margen: number): Punto {
-  const vistos = anillo.map((p) => T.aplicar(p));
-  const [x, y] = vistos.reduce((mejor, p) => (p[0] + p[1] > mejor[0] + mejor[1] ? p : mejor), vistos[0] as Punto);
-  return [x - margen, y - margen];
-}
-
-function RotuloDeMedida({ e, px, T }: { readonly e: EtiquetaDeMedida; readonly px: number; readonly T: Transformacion }) {
+function RotuloDeMedida({ e, px, T, lugar }: { readonly e: EtiquetaDeMedida; readonly px: number; readonly T: Transformacion; readonly lugar: LugarDePildora }) {
   const titulo = e.titulo ?? '';
   const tamano = tamanoDeRotulo(e);
   const ancho = tamano.ancho * px;
   const alto = tamano.alto * px;
-  // En una esquina (la de una losa) la píldora queda hacia adentro, no centrada.
-  const punto = e.esquina ? T.invertir(esquinaEnVista(e.esquina, T, MARGEN_DE_ESQUINA * px)) : e.punto;
+  // La de una losa queda hacia adentro, en la esquina que le tocó; las demás, centradas en su punto.
+  const caja = e.esquina ? pildoraEnEsquina(e.esquina.map((p) => T.aplicar(p)), lugar.esquina, ancho, alto, lugar.margen * px) : null;
+  const punto = caja ? T.invertir([(caja.x1 + caja.x2) / 2, (caja.y1 + caja.y2) / 2]) : e.punto;
   const contragiro = T.contragiro(punto[0], punto[1], e.giro ?? 0);
   const [cx, cy] = punto;
-  const x = cx - (e.esquina ? ancho : ancho / 2);
-  const y = cy - (e.esquina ? alto : alto / 2);
+  const x = cx - ancho / 2;
+  const y = cy - alto / 2;
   return (
     <g className={e.esquina ? 'visor__rotulo-medida visor__rotulo-medida--esquina' : 'visor__rotulo-medida'} data-testid="rotulo-de-medida" transform={contragiro} style={e.color ? { ['--c-rotulo' as string]: e.color } : undefined}>
       <rect className="visor__rotulo-caja" x={x} y={y} width={ancho} height={alto} rx={7 * px} ry={7 * px} style={{ strokeWidth: 1.2 * px }} />

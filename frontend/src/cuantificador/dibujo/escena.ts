@@ -5,6 +5,7 @@
 
 import type { CastilloEnPlanta } from '../castillosDeLaRed';
 import type { Transformacion } from '../vista';
+import { esquinaLibre, type LugarDePildora } from './esquinas';
 import { formatoDeMetros } from './formato';
 import { categoriaDeServicio, type Categoria } from './mostrar';
 import type { DatosDelDibujo, PiezaADibujar } from './datos';
@@ -53,8 +54,8 @@ export interface OpcionesDeEscena {
   readonly vanoElegidoId: string | null;
   readonly castillos: readonly CastilloEnPlanta[];
   readonly castilloElegidoId: string | null;
-  /** Lo que ya ocupan otros rótulos de la pantalla (la etiqueta de una losa), en píxeles como se ven. */
-  readonly ocupado?: readonly Caja[];
+  /** Las píldoras de las losas (su contorno en el plano y su tamaño en píxeles): la escena les busca esquina y ningún otro rótulo cae encima. */
+  readonly pildoras?: readonly { readonly anillo: readonly Punto[]; readonly ancho: number; readonly alto: number }[];
   /** Lo apagado en «Mostrar»: muros y vanos se atenúan; lo demás no se dibuja. */
   readonly ocultas?: ReadonlySet<Categoria>;
 }
@@ -77,6 +78,8 @@ export interface Escena {
   readonly vanosDibujados: ReadonlySet<string>;
   /** Lo que ocupa cada mueble dibujado, en unidades del plano y de 12 px por lado como mínimo: ahí se toca. */
   readonly huellas: ReadonlyMap<string, readonly Punto[]>;
+  /** La esquina de cada píldora de losa, en el orden en que se pidieron. */
+  readonly esquinasDeLosa: readonly LugarDePildora[];
 }
 
 /** El lado más chico de la zona que se toca, en píxeles. */
@@ -157,7 +160,9 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   const ver = o.vista.aplicar;
   const piezas: Pieza[] = [];
   const peticiones: Peticion[] = [];
-  const ocupado: Ocupado[] = [...(o.ocupado ?? [])];
+  const ocupado: Ocupado[] = [];
+  const recorridos: [Punto, Punto][] = [];
+  const recorrido = (c: readonly Punto[]) => c.slice(1).forEach((q, i) => recorridos.push([ver(c[i]!), ver(q)]));
   const paredes: Caja[] = [];
   const oculta = (c: Categoria | null) => c !== null && (o.ocultas?.has(c) ?? false);
   /** Lo que sigue se ve atenuado: muros o vanos apagados en «Mostrar». */
@@ -310,7 +315,12 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     if (oculta(categoriaDeServicio(clase))) continue;
     const suyos = datos.tubos.filter((t) => t.clase === clase);
     if (suyos.length === 0) continue;
-    for (const t of suyos) for (const c of t.caminos) resalte(t.id, camino(c.map(P)));
+    for (const t of suyos) {
+      for (const c of t.caminos) {
+        resalte(t.id, camino(c.map(P)));
+        recorrido(c.map(P));
+      }
+    }
     const d = unir(suyos.flatMap((t) => t.caminos.map((c) => c.map(enMetros)))).map((s) => camino(s.map(aPantalla))).join('');
     meter(`tubos-${clase}`, '', g({ className: `tubos s-${clase}` }, [trazo(d, 'tubo')]));
   }
@@ -318,6 +328,7 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   for (const l of datos.lineas) {
     if (oculta(categoriaDeServicio(l.clase))) continue;
     const d = l.caminos.map((c) => camino(c.map(P))).join('');
+    for (const c of l.caminos) recorrido(c.map(P));
     resalte(l.id, d);
     meter('linea', l.id, g({ className: `linea s-${l.clase}` }, [trazo(d, 'linea-orla'), trazo(d, 'linea-eje')]));
     const segmentos = l.caminos.flatMap((c) => c.slice(1).map((q, i) => [P(c[i]!), P(q)] as const))
@@ -403,9 +414,14 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     }
   }
 
+  const esquinasDeLosa = (o.pildoras ?? []).map((p) => {
+    const { esquina, margen, caja } = esquinaLibre(p.anillo.map((q) => ver(P(q))), p.ancho, p.alto, [...ocupado, ...paredes], recorridos);
+    ocupado.push(caja);
+    return { esquina, margen };
+  });
   const rotulos = colocarRotulos(oculta('rotulos') ? [] : peticiones, ocupado, paredes).map((r) => {
     const [x, y] = o.vista.invertir([(r.caben.x1 + r.caben.x2) / 2, (r.caben.y1 + r.caben.y2) / 2]);
     return { ...r, x, y };
   });
-  return { ppm, lejos, piezas, rotulos, vanosDibujados, huellas };
+  return { ppm, lejos, piezas, rotulos, vanosDibujados, huellas, esquinasDeLosa };
 }

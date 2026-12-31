@@ -60,8 +60,8 @@ function cotaH(xa: number, xb: number, y: number, t: string): Nodo[] {
   return [trazo(`M${n(xa)} ${n(y)}H${n(xb)}M${n(xa)} ${n(y - 4)}v8M${n(xb)} ${n(y - 4)}v8`, 'lam-cota'), texto((xa + xb) / 2, y - 10, t, { textAnchor: 'middle' })];
 }
 
-function cotaV(x: number, ya: number, yb: number, t: string): Nodo[] {
-  return [trazo(`M${n(x)} ${n(ya)}V${n(yb)}M${n(x - 4)} ${n(ya)}h8M${n(x - 4)} ${n(yb)}h8`, 'lam-cota'), texto(x - 7, (ya + yb) / 2, t, { textAnchor: 'end' })];
+function cotaV(x: number, ya: number, yb: number, t: string, yt = (ya + yb) / 2): Nodo[] {
+  return [trazo(`M${n(x)} ${n(ya)}V${n(yb)}M${n(x - 4)} ${n(ya)}h8M${n(x - 4)} ${n(yb)}h8`, 'lam-cota'), texto(x - 7, yt, t, { textAnchor: 'end' })];
 }
 
 const nota = (x: number, y: number, t: string, ancla: 'end' | 'start' = 'start'): Nodo => texto(x, y, t, { className: 'lam-nota', textAnchor: ancla });
@@ -92,7 +92,7 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
   const s: Nodo[] = [rect(0, 0, ANCHO_DE_LAMINA, PISO, 'lam-muro')];
 
   if (conMarco) {
-    s.push(rect(x1 - a + 3, y1 - a + 4, x2 - x1 + 2 * a, (v.llegaAlPiso ? PISO : y2 + a) - y1 + a - 4, 'lam-sombra'));
+    s.push(rect(x1 - a + 3, y1 - a + 4, x2 - x1 + 2 * a, (v.llegaAlPiso ? PISO : Math.min(PISO, y2 + a)) - y1 + a - 4, 'lam-sombra'));
     const pieza = (x: number, y: number, w: number, h: number) => {
       s.push(rect(x, y, w, h, 'lam-cantera'), { e: 'rect', a: { className: 'lam-grano', x: n(x), y: n(y), width: n(w), height: n(h), fill: `url(#${idDeTramas}-cantera)` } });
     };
@@ -102,16 +102,16 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
     const dintel = (x2 - x1 + 2 * a) / 3;
     for (let i = 0; i < 3; i += 1) {
       pieza(x1 - a + dintel * i, y1 - a, dintel, a);
-      if (!v.llegaAlPiso) pieza(x1 - a + dintel * i, y2, dintel, a);
+      if (!v.llegaAlPiso) pieza(x1 - a + dintel * i, y2, dintel, Math.min(a, PISO - y2));
     }
   }
   // El grosor del muro visto en perspectiva: un lado por cada uno que cuenta; sin boquilla, el canto del muro.
-  const canto = v.boquilla ? 'lam-boquilla' : 'lam-canto';
+  const canto = (tono: 1 | 2 | 3) => (v.boquilla ? `lam-boquilla lam-boquilla--${tono}` : 'lam-canto');
   s.push(
-    trazo(`M${n(x1)} ${n(y1)}L${n(i1)} ${n(j1)}V${n(j2)}L${n(x1)} ${n(y2)}Z`, canto),
-    trazo(`M${n(x2)} ${n(y1)}L${n(i2)} ${n(j1)}V${n(j2)}L${n(x2)} ${n(y2)}Z`, canto),
-    trazo(`M${n(x1)} ${n(y1)}H${n(x2)}L${n(i2)} ${n(j1)}H${n(i1)}Z`, canto),
-    trazo(`M${n(x1)} ${n(y2)}H${n(x2)}L${n(i2)} ${n(j2)}H${n(i1)}Z`, v.llegaAlPiso ? 'lam-piso' : canto),
+    trazo(`M${n(x1)} ${n(y1)}L${n(i1)} ${n(j1)}V${n(j2)}L${n(x1)} ${n(y2)}Z`, canto(2)),
+    trazo(`M${n(x2)} ${n(y1)}L${n(i2)} ${n(j1)}V${n(j2)}L${n(x2)} ${n(y2)}Z`, canto(1)),
+    trazo(`M${n(x1)} ${n(y1)}H${n(x2)}L${n(i2)} ${n(j1)}H${n(i1)}Z`, canto(3)),
+    trazo(`M${n(x1)} ${n(y2)}H${n(x2)}L${n(i2)} ${n(j2)}H${n(i1)}Z`, v.llegaAlPiso ? 'lam-piso' : canto(1)),
   );
 
   const c = Math.min(0.045 * k, r);
@@ -161,7 +161,7 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
 
   const xc = x1 - a - 12;
   s.push(...cotaH(x1, x2, y1 - a - 10, v.ancho.toFixed(2)), ...cotaV(xc, y1, y2, v.alto.toFixed(2)));
-  if (v.antepecho > 0) s.push(...cotaV(xc, y2, PISO, v.antepecho.toFixed(2)), nota(xc + 8, (y2 + PISO) / 2, 'antepecho'));
+  if (v.antepecho > 0) s.push(...cotaV(xc, y2, PISO, v.antepecho.toFixed(2), Math.min((y2 + PISO) / 2, PISO - 10)), nota(xc + 8, Math.min((y2 + PISO) / 2, PISO - 10), 'antepecho'));
   s.push(trazo(`M0 ${PISO}H${ANCHO_DE_LAMINA}`, 'lam-suelo'));
 
   // El corte en planta, alineado con lo de arriba; la fachada queda abajo.
@@ -179,6 +179,7 @@ export function laminaVano(original: VanoDeLamina, idDeTramas: string): Lamina {
     ...dibujaVano(
       { tipo: v.tipo, ancho: v.ancho, grosor: v.grosor, bisagra: v.bisagra, ladoHoja: v.ladoHoja, apertura: v.apertura, comoAbre: v.comoAbre, fuera: vuelo ? 1 : 0, marco: v.marco },
       k,
+      { det: true, boquilla: v.boquilla },
     ),
   );
   // La puerta que abre hacia la vista de frente ocupa su barrido debajo del muro.
