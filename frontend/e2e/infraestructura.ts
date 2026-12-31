@@ -532,7 +532,8 @@ export async function planoQuieto(page: Page, lienzo: Locator, { vacio = false }
  *   45.0 recorrido-de-lineas-principales (reservado: no crea muros ni castillos; si coloca uno lo hace con `altoPropio(45)`).
  *   46.0 zz-vano-completo (reservado: el spec no crea castillos; si coloca uno lo hace con `altoPropio(46)`).
  *   47.0 zz-dibujo-del-plano (reservado: el spec no crea castillos; si coloca uno lo hace con `altoPropio(47)`).
- *   49.0 zz-laminas-constructivas (el castillo y la cadena de la casa que sale en la lámina de albañilería, `altoPropio(49)`; 48.0 queda reservado a otro spec).
+ *   50.0 desague-del-mini-split (reservado: no crea muros ni castillos; si coloca uno lo hace con `altoPropio(50)`).
+ *   49.0 zz-laminas-constructivas (el castillo y la cadena de la casa que sale en la lámina de albañilería, `altoPropio(49)`).
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */

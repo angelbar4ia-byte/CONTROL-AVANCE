@@ -7,6 +7,6 @@
  */
 
 /**
- * Pulgadas: 1/2, 3/4, 1 (CPVC) o 2, 3, 4, 6 (PVC sanitario); vacía = 1/2 o 4.
+ * Pulgadas: 1/2, 3/4, 1 (CPVC); o 1/2, 3/4 (PVC HD) y 2, 3, 4, 6 (PVC sanitario). Vacía = 1/2 o 4.
  */
 export type CalculoDeLaInstalacionPeticionDiametro = string | null;

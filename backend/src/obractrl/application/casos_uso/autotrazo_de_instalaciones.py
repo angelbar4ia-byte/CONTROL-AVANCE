@@ -136,6 +136,9 @@ class TrazoAutomaticoDeRecorridos:
         traidos: dict[str, list[Any]] = await self.de_muebles.conectadas(recorridos)
         return traidos
 
+    async def _ajustar_diametro(self, salida: dict[str, Any], recorrido: dict[str, Any]) -> None:
+        """Lo que la instalación corrige del diámetro al volver a trazar un recorrido automático. Ducto, cable y gas no cambian."""
+
     def _es_salida_de_artefacto(self, clave: str) -> bool:
         return perfil_de(clave) is not None and self._maneja_salida(clave)
 
@@ -226,6 +229,8 @@ class TrazoAutomaticoDeRecorridos:
                     await self._origenes.reemplazar_linea(previo["trazo_id"], wkt)
                 if previo["trazado"] != "auto":
                     await self._instalaciones.fijar_trazado(previo["id"], "auto")
+                if actual is not None:
+                    await self._ajustar_diametro(s, actual)
                 if str(previo.get("espacio_id") or "") != str(s.get("espacio_id") or ""):
                     # El recorrido que trazó el sistema se mide en el espacio de su salida.
                     await self._instalaciones.fijar_espacio(previo["id"], s.get("espacio_id"))

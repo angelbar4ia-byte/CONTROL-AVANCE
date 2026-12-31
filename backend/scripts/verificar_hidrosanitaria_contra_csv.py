@@ -6,12 +6,14 @@ No es una prueba de CI (el cerebro no está en el repositorio): se corre a mano 
 
 Comprueba que (1) cada concepto de la tabla del módulo existe en CATALOGO_DE_MATRICES.csv con su unidad y el comienzo de su descripción, (2) el tubo que dice incluir es el de su
 APU en ANALISIS_DE_BASICOS_CONCEPTOS.csv (CPVC en metros; el sanitario en TMO × 6 m), (3) ningún aparato usa una clave anómala que el usuario está revisando y (4) las claves
-provisionales EJ-870…876 no existen en ningún CSV. Sale con código 1 si algo no coincide.
+provisionales EJ-870…878 no existen en ningún CSV y (5) el insumo de cada concepto nuevo está en CATALOGO_DE_MATERIALES.csv, y el tubo de PVC HD de 3/4" (EJ-878, que va sin
+insumo) sigue sin estar: el día que aparezca, avisa. Sale con código 1 si algo no coincide.
 """
 
 from __future__ import annotations
 
 import csv
+import re
 import sys
 from pathlib import Path
 
@@ -26,6 +28,11 @@ TUBOS = {
     "SAN-00021": ("pvc", "2", 6.0), "SAN-00020": ("pvc", "3", 6.0), "SAN-00019": ("pvc", "4", 6.0), "SAN-00018": ("pvc", "6", 6.0), "HID-00061": ("pvc_hd", "1/2", 6.0),
 }
 ANOMALAS = {"IHD-02050", "ISN-02050", "ISN-02061", "ISN-02001", "ISN-02002", "ISN-02003", "ISN-02004", "ISN-02005", "IHD-02202", "IHD-02203"}
+
+
+def _es_tubo_hd_de_tres_cuartos(descripcion: str) -> bool:
+    """El de 1/2" es «TUBO HD 1/2 CED 40 NL»: el de 3/4" se reconoce igual (también como tubo hidráulico de PVC)."""
+    return bool(re.search(r"\bTUBO\b", descripcion, re.IGNORECASE) and re.search(r"\b(HD|PVC HIDR\w*)\b", descripcion, re.IGNORECASE) and "3/4" in descripcion)
 
 
 def _filas(carpeta: Path, nombre: str) -> list[dict[str, str]]:
@@ -66,6 +73,14 @@ def main(carpeta: Path) -> int:
         for p in provisionales:
             if p in texto:
                 errores.append(f"{p}: la clave provisional ya existe en {csv_.name}")
+    materiales = {r["Clave"]: " ".join(r["Descripción"].split()) for r in _filas(carpeta, "CATALOGO_DE_MATERIALES")}
+    for c in CONCEPTOS_NUEVOS.values():
+        if c["insumo"] is not None and c["insumo"][0] not in materiales:
+            errores.append(f"{c['clave']}: su insumo {c['insumo'][0]} no está en CATALOGO_DE_MATERIALES.csv")
+    if CONCEPTOS_NUEVOS[("sanitaria", "3/4")]["insumo"] is None:
+        for clave, descripcion in materiales.items():
+            if _es_tubo_hd_de_tres_cuartos(descripcion):
+                errores.append(f"EJ-878 va sin insumo y el catálogo ya trae {clave} «{descripcion}»: revisa si es su tubo")
     for e in errores:
         print("ERROR", e)
     print(f"{len(_CONCEPTOS)} conceptos verificados; {len(errores)} errores.")
