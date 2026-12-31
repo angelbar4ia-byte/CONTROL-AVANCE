@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { LaminasRespuesta } from '@/api/generado/modelo';
+import { dibujaVano } from '@/cuantificador/dibujo/vanos';
 import { datosDelDibujo, type TrazoDeDatos } from '@/cuantificador/dibujo/datos';
 import type { Nodo } from '@/cuantificador/dibujo/nodo';
 import { laminaDeAlbanileria, tablasDeAlbanileria, type EntradaDeLamina } from '@/cuantificador/laminas/alb';
@@ -47,7 +48,7 @@ const datos: LaminasRespuesta = {
   trazos_de_muro: ['t0', 't1', 't2', 't3'],
   piezas: [],
   castillos: [],
-  vanos: [{ clave: 'V-1', tipo: 'ventana', que_es: 'Ventana', ancho_m: '1.5', alto_m: '1.2', antepecho_m: '0.9', piezas: 1, vano_ids: ['v1'] }],
+  vanos: [{ clave: 'V-1', tipo: 'ventana', que_es: 'Ventana', ancho_m: '1.5', alto_m: '1.2', antepecho_m: '0.9', piezas: 1, vano_ids: ['v1'], vano_de_frente: 'v1' }],
   cuartos: [],
   corte: null,
 };
@@ -399,7 +400,7 @@ describe('secciones que no caben', () => {
 });
 
 describe('puertas, ventanas y canceles (VAN)', () => {
-  const vano = { clave: 'V-1', tipo: 'ventana', que_es: 'Ventana', ancho_m: '1.5', alto_m: '1.2', antepecho_m: '0.9', piezas: 2, vano_ids: ['v1'], como_abre: 'corrediza', donde: ['Cocina, al exterior'], area_m2: '3.600000' };
+  const vano = { clave: 'V-1', tipo: 'ventana', que_es: 'Ventana', ancho_m: '1.5', alto_m: '1.2', antepecho_m: '0.9', piezas: 2, vano_ids: ['v1'], vano_de_frente: 'v1', exterior: 'derecha' as const, como_abre: 'corrediza', donde: ['Cocina, al exterior'], area_m2: '3.600000' };
   const con = (cambios: Partial<EntradaDeLamina> = {}, vanos = [vano]): EntradaDeLamina => ({
     ...entrada({ datos: { ...datos, vanos } }),
     vanos: [{ ...entrada().vanos[0]!, comoAbre: 'corrediza' }],
@@ -457,7 +458,7 @@ describe('puertas, ventanas y canceles (VAN)', () => {
 });
 
 describe('VAN: señas de cómo abre, escala y hojas', () => {
-  const base = { clave: 'V-1', tipo: 'ventana', que_es: 'Ventana', ancho_m: '1.5', alto_m: '1.2', antepecho_m: '0.9', piezas: 1, vano_ids: ['v1'], como_abre: 'fija', donde: ['Cocina, al exterior'], area_m2: '1.800000' };
+  const base = { clave: 'V-1', tipo: 'ventana', que_es: 'Ventana', ancho_m: '1.5', alto_m: '1.2', antepecho_m: '0.9', piezas: 1, vano_ids: ['v1'], vano_de_frente: 'v1', como_abre: 'fija', donde: ['Cocina, al exterior'], area_m2: '1.800000' };
   const con = (tipo: string, comoAbre: string | null, cambios: Partial<EntradaDeLamina> = {}, cuantos = 1): EntradaDeLamina => ({
     ...entrada({
       datos: {
@@ -560,8 +561,8 @@ describe('planta: un pasillo con dos puertas encontradas y una al fondo', () => 
         ...[0, 3.6, 7, 11].map((posicion, i) => ({ sentido: 'y' as const, rotulo: String(i + 1), posicion, vertical: false, distancia_m: null })),
       ],
       vanos: [
-        { clave: 'P-02', tipo: 'puerta', que_es: 'Puerta', ancho_m: '0.8', alto_m: '2.1', antepecho_m: '0', piezas: 2, vano_ids: ['p1', 'p2'] },
-        { clave: 'P-03', tipo: 'puerta', que_es: 'Puerta', ancho_m: '0.7', alto_m: '2.1', antepecho_m: '0', piezas: 1, vano_ids: ['p3'] },
+        { clave: 'P-02', tipo: 'puerta', que_es: 'Puerta', ancho_m: '0.8', alto_m: '2.1', antepecho_m: '0', piezas: 2, vano_ids: ['p1', 'p2'], vano_de_frente: 'p1' },
+        { clave: 'P-03', tipo: 'puerta', que_es: 'Puerta', ancho_m: '0.7', alto_m: '2.1', antepecho_m: '0', piezas: 1, vano_ids: ['p3'], vano_de_frente: 'p3' },
       ],
       cuartos: [
         { nombre: 'Baño', x: 4, y: 1.3, area_m2: 3.55, ancho_m: 1.05, largo_m: 2.45 },
@@ -623,3 +624,67 @@ describe('planta: un pasillo con dos puertas encontradas y una al fondo', () => 
   });
 });
 
+
+describe('VAN: la vista de frente y las bisagras', () => {
+  const puerta = {
+    clave: 'P-01', tipo: 'puerta', que_es: 'Puerta', ancho_m: '0.9', alto_m: '2.1', antepecho_m: '0', piezas: 1, vano_ids: ['v1'],
+    vano_de_frente: 'v1', como_abre: 'una_hoja', donde: ['Sala, al exterior'], area_m2: '1.890000',
+  };
+  // La misma puerta en un muro que tiene la calle hacia -y, trazado hacia +x o al revés: la bisagra queda hacia -x y la hoja abre hacia +y.
+  const SENTIDOS = [
+    { angulo: 0, bisagra: 1, ladoHoja: 1, exterior: 'izquierda' },
+    { angulo: 180, bisagra: -1, ladoHoja: -1, exterior: 'derecha' },
+  ] as const;
+  const con = (s: (typeof SENTIDOS)[number], volteoH = false, volteoV = false, cambios: Record<string, unknown> = {}): EntradaDeLamina => ({
+    ...entrada({ datos: { ...datos, vanos: [{ ...puerta, exterior: s.exterior, ...cambios }] } }),
+    vanos: [{ ...entrada().vanos[0]!, tipo: 'puerta', comoAbre: 'una_hoja', anchoPlano: 0.9, angulo: s.angulo, bisagra: s.bisagra, ladoHoja: s.ladoHoja }],
+    vista: { ...VISTA_NORMAL, volteoH, volteoV },
+    escala: 50,
+  });
+  const nodosDe = (e: EntradaDeLamina) => laminaDeVanos(e).laminas.flatMap((l) => l.nodos.flatMap(todos));
+  const frenteDe = (e: EntradaDeLamina) => nodosDe(e).find((x) => x.a.className === 'frente')!;
+  /** Las punteadas van de la chapa a la bisagra y regresan. */
+  const bisagraDeFrente = (e: EntradaDeLamina) => {
+    const [, chapa, eje] = /^M(-?[\d.]+) -?[\d.]+L(-?[\d.]+)/.exec(String(todos(frenteDe(e)).find((x) => x.a.className === 'lam-abre')!.a.d))!;
+    return Number(eje) > Number(chapa) ? 'derecha' : 'izquierda';
+  };
+  /** Dónde queda el gozne que dibuja la planta, visto en pantalla por quien está parado en la calle. */
+  const bisagraEnPlanta = (s: (typeof SENTIDOS)[number], volteoH: boolean, volteoV: boolean) => {
+    const figura = dibujaVano({ tipo: 'puerta', ancho: 0.9, grosor: 0.15, bisagra: s.bisagra, ladoHoja: s.ladoHoja, apertura: 90, comoAbre: 'una_hoja', fuera: 0, marco: [] }, 200);
+    const hoja = figura.flatMap(todos).find((x) => x.h?.some((h) => h.a.className === 'v-gozne'))!;
+    const local = Number(/translate\((-?[\d.]+)/.exec(String(hoja.a.transform))![1]);
+    const x = local * Math.cos((s.angulo * Math.PI) / 180) * (volteoH ? -1 : 1);
+    // La calle queda arriba (abajo si se volteó de arriba abajo); mirando a la casa, la derecha es -x (o +x).
+    return x * (volteoV ? 1 : -1) > 0 ? 'derecha' : 'izquierda';
+  };
+
+  it.each([[false, false], [true, false], [false, true], [true, true]])(
+    'con volteo (%s, %s) se dibuja igual en los dos sentidos del muro, con la bisagra donde la ve la planta desde la calle',
+    (volteoH, volteoV) => {
+      const [ida, vuelta] = SENTIDOS.map((s) => con(s, volteoH, volteoV));
+      expect(frenteDe(ida!)).toEqual(frenteDe(vuelta!));
+      for (const s of SENTIDOS) expect(bisagraDeFrente(con(s, volteoH, volteoV))).toBe(bisagraEnPlanta(s, volteoH, volteoV));
+      expect(bisagraDeFrente(ida!)).toBe(volteoH === volteoV ? 'derecha' : 'izquierda');
+    },
+  );
+
+  it('de frente va la pieza que dice el servidor y la calle no se toma del artefacto', () => {
+    const e = con(SENTIDOS[0]);
+    const otra = { ...e.vanos[0]!, id: 'v0', bisagra: -1 };
+    const artefacto = { vano_id: 'v1', cara_izquierda: 'interior', cara_derecha: 'fachada', medidas: [] } as unknown as NonNullable<EntradaDeLamina['colocados']>[number];
+    const conOtra = { ...e, datos: { ...e.datos, vanos: [{ ...puerta, exterior: 'izquierda' as const, vano_ids: ['v0', 'v1'], piezas: 2 }] }, vanos: [otra, e.vanos[0]!], colocados: [artefacto] };
+    expect(bisagraDeFrente(conOtra)).toBe('derecha');
+  });
+
+  it('solo promete «vistos desde afuera» si alguna pieza dibujada da a la calle, y avisa de las que no tienen cuartos', () => {
+    const textoDe = (e: EntradaDeLamina) => nodosDe(e).flatMap((x) => (x.texto !== undefined ? [x.texto] : []));
+    const deFachada = textoDe(con(SENTIDOS[0]));
+    expect(deFachada).toContain('De frente; los de fachada, vistos desde afuera. Escala 1:50');
+    expect(deFachada.join(' ')).not.toContain('Sin cuartos cerrados');
+    const sinCuartos = textoDe(con(SENTIDOS[0], false, false, { exterior: null, donde: [], clave: 'P-07' }));
+    expect(sinCuartos).toContain('De frente. Escala 1:50');
+    expect(sinCuartos.join(' ')).toContain('Sin cuartos cerrados junto a P-07: su vista puede ser');
+    // Sin mano no hay nada que confundir: ni una corrediza de vidrio lo lleva.
+    expect(textoDe(con(SENTIDOS[0], false, false, { tipo: 'ventana', como_abre: 'corrediza', exterior: null, donde: [] })).join(' ')).not.toContain('Sin cuartos cerrados');
+  });
+});

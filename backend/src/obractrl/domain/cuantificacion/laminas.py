@@ -31,13 +31,16 @@ __all__ = [
     "PiezaDeLamina",
     "VanoDeLamina",
     "avisos_de_la_hoja",
+    "como_se_dice_donde",
     "donde_va_el_vano",
     "donde_van_los_castillos",
     "elemento_de_lamina",
     "filas_de_muros",
     "filas_de_piezas",
     "filas_de_vanos",
+    "lado_exterior",
     "lados_del_rectangulo",
+    "lados_del_vano",
     "nivel_como_se_dice",
     "sin_capturar",
 ]
@@ -258,6 +261,7 @@ class VanoDeLamina:
     nombre_del_tipo: str | None = None
     como_abre: str | None = None
     donde: str = ""  # los cuartos a cada lado (`donde_va_el_vano`); vacío: no se sabe
+    exterior: str | None = None  # el lado del muro que da al exterior (`lado_exterior`)
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,6 +277,8 @@ class FilaDeVano:
     como_abre: str | None = None
     donde: tuple[str, ...] = ()
     area_m2: Decimal = Decimal(0)  # ancho × alto × piezas
+    vano_de_frente: str = ""  # la pieza que se dibuja de frente
+    exterior: str | None = None  # de qué lado de su muro queda el exterior en esa pieza
 
 
 def filas_de_vanos(vanos: Sequence[VanoDeLamina]) -> list[FilaDeVano]:
@@ -284,12 +290,15 @@ def filas_de_vanos(vanos: Sequence[VanoDeLamina]) -> list[FilaDeVano]:
     for llave in sorted(grupos, key=lambda k: (_ORDEN_DEL_VANO.get(k[0], 9), k[0], k[1], k[2], k[3], k[4], k[5])):
         grupo = grupos[llave]
         v = grupo[0]
+        # De frente va una de fachada, si la hay: se fabrica vista desde afuera.
+        de_frente = next((x for x in grupo if x.exterior), v)
         piezas = sum(x.piezas for x in grupo)
         salida.append(
             FilaDeVano(
                 clave=v.clave, tipo=v.tipo, que_es=NOMBRE_DEL_VANO.get(v.tipo) or v.nombre_del_tipo or v.tipo.replace("_", " ").capitalize(),
                 ancho_m=v.ancho_m, alto_m=v.alto_m, antepecho_m=v.antepecho_m, piezas=piezas, vano_ids=tuple(x.id for x in grupo),
                 como_abre=v.como_abre, donde=tuple(sorted({x.donde for x in grupo if x.donde}, key=_en_orden)), area_m2=(v.ancho_m * v.alto_m * piezas).quantize(_SEIS),
+                vano_de_frente=de_frente.id, exterior=de_frente.exterior,
             )
         )
     return salida
@@ -299,20 +308,40 @@ VANO_A_CUARTO_SIN_CONFIRMAR = "un cuarto sin confirmar"
 VANO_A_HUECO_SIN_ESPACIO = "un hueco sin espacio"
 
 
-def donde_va_el_vano(x: float, y: float, angulo: float, distancia: float, cuartos: Sequence[tuple[Sequence[tuple[float, float]], str]]) -> str:
-    """Entre qué cuartos queda: el punto a ``distancia`` a cada lado del muro, contra los contornos ``(contorno a paño, cómo se llama)``. El lado que
-    no cae en ninguno da al exterior. Sin ningún contorno, o con los dos lados fuera, no se sabe y no se dice nada."""
+def lados_del_vano(
+    x: float, y: float, angulo: float, distancia: float, cuartos: Sequence[tuple[Sequence[tuple[float, float]], str]]
+) -> tuple[str | None, str | None]:
+    """Qué hay a la derecha y a la izquierda del muro (según corre su línea): el punto a ``distancia`` a cada lado, contra los contornos
+    ``(contorno a paño, cómo se llama)``. ``None``: ese lado no cae en ninguno."""
     r = math.radians(angulo)
-    lados = []
-    for s in (1, -1):
-        px, py = x - s * math.sin(r) * distancia, y + s * math.cos(r) * distancia
-        lados.append(next((nombre for contorno, nombre in cuartos if punto_en_anillo(px, py, contorno)), None))
+    derecha, izquierda = (
+        next((nombre for contorno, nombre in cuartos if punto_en_anillo(x - s * math.sin(r) * distancia, y + s * math.cos(r) * distancia, contorno)), None)
+        for s in (1, -1)
+    )
+    return derecha, izquierda
+
+
+def como_se_dice_donde(lados: tuple[str | None, str | None]) -> str:
+    """El lado sin cuarto da al exterior. Con los dos fuera (o sin ningún contorno) no se sabe y no se dice nada."""
     dentro = sorted({n for n in lados if n}, key=lambda n: (n.startswith("un "), _en_orden(n)))
     if not dentro:
         return ""
     if None in lados:
         return f"{dentro[0]}, al exterior"
     return " / ".join(dentro)
+
+
+def lado_exterior(lados: tuple[str | None, str | None]) -> str | None:
+    """``"derecha"`` o ``"izquierda"``: el lado sin cuarto cuando el otro sí lo tiene. Vacío: no da al exterior o no se sabe."""
+    derecha, izquierda = lados
+    if (derecha is None) == (izquierda is None):
+        return None
+    return "derecha" if derecha is None else "izquierda"
+
+
+def donde_va_el_vano(x: float, y: float, angulo: float, distancia: float, cuartos: Sequence[tuple[Sequence[tuple[float, float]], str]]) -> str:
+    """Entre qué cuartos queda."""
+    return como_se_dice_donde(lados_del_vano(x, y, angulo, distancia, cuartos))
 
 
 # ── Cuartos, nivel y textos ──────────────────────────────────────────────────────────────────────────

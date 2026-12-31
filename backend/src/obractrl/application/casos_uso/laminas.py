@@ -39,13 +39,15 @@ from obractrl.domain.cuantificacion.laminas import (
     PiezaDeLamina,
     VanoDeLamina,
     avisos_de_la_hoja,
-    donde_va_el_vano,
+    como_se_dice_donde,
     donde_van_los_castillos,
     elemento_de_lamina,
     filas_de_muros,
     filas_de_piezas,
     filas_de_vanos,
+    lado_exterior,
     lados_del_rectangulo,
+    lados_del_vano,
     nivel_como_se_dice,
     sin_capturar,
 )
@@ -333,16 +335,20 @@ class ArmarLaminas:
         contornos = [
             (r["contorno_pano"], r["espacio_nombre"] if r["estado"] == "confirmado" else VANO_A_CUARTO_SIN_CONFIRMAR) for r in recintos["recintos"]
         ] + [(r["contorno_pano"], VANO_A_HUECO_SIN_ESPACIO) for r in recintos["descartados"]]
-        return [
-            VanoDeLamina(
-                id=str(v["id"]), clave=str(v["clave"]), tipo=str(v["tipo"]), ancho_m=Decimal(str(v["ancho_m"])), alto_m=Decimal(str(v["alto_m"])),
-                antepecho_m=Decimal(str(v["antepecho_m"] or 0)), piezas=int(v["piezas"]), como_abre=v["como_abre"],
-                # 15 cm más allá del paño: dentro del cuarto de ese lado.
-                donde=donde_va_el_vano(float(v["x"]), float(v["y"]), float(v["angulo"]), float(v["grosor_plano"]) / 2 + 0.15 / m, contornos),
+        salida = []
+        for v in await self._trazos.vanos_del_plano(plano_id):
+            if v["tipo"] == "castillo":
+                continue
+            # 15 cm más allá del paño: dentro del cuarto de ese lado.
+            lados = lados_del_vano(float(v["x"]), float(v["y"]), float(v["angulo"]), float(v["grosor_plano"]) / 2 + 0.15 / m, contornos)
+            salida.append(
+                VanoDeLamina(
+                    id=str(v["id"]), clave=str(v["clave"]), tipo=str(v["tipo"]), ancho_m=Decimal(str(v["ancho_m"])), alto_m=Decimal(str(v["alto_m"])),
+                    antepecho_m=Decimal(str(v["antepecho_m"] or 0)), piezas=int(v["piezas"]), como_abre=v["como_abre"],
+                    donde=como_se_dice_donde(lados), exterior=lado_exterior(lados),
+                )
             )
-            for v in await self._trazos.vanos_del_plano(plano_id)
-            if v["tipo"] != "castillo"
-        ]
+        return salida
 
     @staticmethod
     def _cuartos(vista: dict[str, Any], m: float) -> tuple[list[dict[str, Any]], int]:

@@ -54,7 +54,9 @@ const ANCHO_DE_ROTULO = 420;
 
 function frenteDe(e: EntradaDeLamina, v: VanoDeLaTabla, escala: number): Frente {
   const puestos = e.vanos.filter((x) => v.vano_ids.includes(x.id));
-  const uno: VanoDeEscena | undefined = puestos[0];
+  // Cuál va de frente y de qué lado queda la calle lo dice el servidor (no el artefacto).
+  const uno: VanoDeEscena | undefined = puestos.find((x) => x.id === v.vano_de_frente) ?? puestos[0];
+  const cara = (lado: 'izquierda' | 'derecha') => (v.exterior ? (v.exterior === lado ? 'fachada' : 'interior') : null);
   const colocado = (e.colocados ?? []).find((c) => c.vano_id === uno?.id) ?? null;
   const cantidades = renglonesDeLamina(colocado?.medidas ?? []);
   const lleva = (clave: ClaveDeRenglon) => cantidades.some((r) => r.clave === clave && r.cantidad !== null);
@@ -80,7 +82,7 @@ function frenteDe(e: EntradaDeLamina, v: VanoDeLaTabla, escala: number): Frente 
       llegaAlPiso: antepecho === 0 && (TIPOS_DE_VANO[v.tipo as TipoDeVano]?.llegaAlPiso ?? false),
       comoAbre: uno?.comoAbre ?? null, bisagra: uno?.bisagra ?? 1, ladoHoja: uno?.ladoHoja ?? 1, apertura: uno?.aperturaGrados ?? 90,
       grosor: uno?.grosorPlano ?? 0.15, material: null,
-      caraIzquierda: colocado?.cara_izquierda ?? null, caraDerecha: colocado?.cara_derecha ?? null,
+      caraIzquierda: cara('izquierda'), caraDerecha: cara('derecha'), espejo: e.vista.volteoH !== e.vista.volteoV,
       marco: colocado ? marcoDelVano(colocado).marco : [], boquilla: lleva('boquilla'), sellado: lleva('sellado'),
     },
     'van',
@@ -170,12 +172,17 @@ function notasDeLasSenas(vanos: readonly VanoDeLaTabla[]): string[] {
 function notasDe(datos: LaminasRespuesta): string[] {
   const vanos = datos.vanos ?? [];
   const sinAbrir = vanos.filter((v) => comoSeDiceQueAbre(v) === 'Sin capturar').map((v) => v.clave);
+  // Con mano y sin cuartos a los lados no se sabe desde dónde se está viendo.
+  const sinCuartos = vanos
+    .filter((v) => (v.como_abre === 'una_hoja' || (v.tipo === 'puerta' && v.como_abre === 'corrediza')) && !v.donde?.length)
+    .map((v) => v.clave);
   return [
     'Medidas del vano en metros. Toma la medida en obra antes de fabricar.',
     ...notasDeLasSenas(vanos),
     ...(vanos.some((v) => v.tipo === 'puerta')
       ? [`El lado de las bisagras y hacia dónde abre cada puerta se ven en la planta de ${claveDeLamina('ALB', datos)}.`]
       : []),
+    ...(sinCuartos.length ? [`Sin cuartos cerrados junto a ${[...new Set(sinCuartos)].join(', ')}: su vista puede ser desde adentro.`] : []),
     ...(datos.avisos ?? []),
     ...(sinAbrir.length ? [`Sin capturar: cómo abre de ${[...new Set(sinAbrir)].join(', ')}.`] : []),
     'Revisa en obra antes de construir y avisa a Control de obra si algo no coincide.',
@@ -219,12 +226,14 @@ function aEscala(e: EntradaDeLamina, escala: number): ResultadoDeLamina {
   const hojas: Nodo[][] = [];
   let nodos: Nodo[] = [];
   let y = 0;
+  // Solo se promete «desde afuera» si alguna pieza dibujada sabe de qué lado queda la calle.
+  const desdeAfuera = vanos.some((v) => llevaLamina(v.tipo) && v.exterior) ? '; los de fachada, vistos desde afuera' : '';
   // `conVistas`: una hoja que solo lleva la lista no dice desde dónde se ve ni a qué escala.
   const hojaNueva = (conVistas = false) => {
     const titulo = 'PUERTAS, VENTANAS Y CANCELES';
     nodos = [
       t(izquierda, area.y + 50, titulo, 32, { peso: 600 }),
-      ...(conVistas ? [t(izquierda + anchoDe(titulo, 32, 600) + 28, area.y + 50, `De frente; los de fachada, vistos desde afuera. Escala 1:${escala}`, 23)] : []),
+      ...(conVistas ? [t(izquierda + anchoDe(titulo, 32, 600) + 28, area.y + 50, `De frente${desdeAfuera}. Escala 1:${escala}`, 23)] : []),
     ];
     hojas.push(nodos);
     y = area.y + 80;

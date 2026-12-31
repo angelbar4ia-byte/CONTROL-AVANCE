@@ -119793,6 +119793,28 @@
             "title": "Area M2",
             "description": "Ancho × alto × piezas.",
             "default": "0"
+          },
+          "vano_de_frente": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Vano De Frente",
+            "description": "La pieza que se dibuja de frente: la primera que da al exterior; si ninguna, la primera."
+          },
+          "exterior": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "izquierda",
+                  "derecha"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exterior",
+            "description": "De qué lado de su muro queda el exterior en esa pieza; vacío: no da al exterior o no se sabe."
           }
         },
         "type": "object",
@@ -119804,7 +119826,8 @@
           "alto_m",
           "antepecho_m",
           "piezas",
-          "vano_ids"
+          "vano_ids",
+          "vano_de_frente"
         ],
         "title": "VanoDeLaTabla"
       },

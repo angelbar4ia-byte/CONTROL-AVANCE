@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VanoDeLaTablaComoAbre } from "./vanoDeLaTablaComoAbre";
+import type { VanoDeLaTablaExterior } from "./vanoDeLaTablaExterior";
 
 export interface VanoDeLaTabla {
   clave: string;
@@ -28,4 +29,8 @@ export interface VanoDeLaTabla {
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   area_m2?: string;
+  /** La pieza que se dibuja de frente: la primera que da al exterior; si ninguna, la primera. */
+  vano_de_frente: string;
+  /** De qué lado de su muro queda el exterior en esa pieza; vacío: no da al exterior o no se sabe. */
+  exterior?: VanoDeLaTablaExterior;
 }

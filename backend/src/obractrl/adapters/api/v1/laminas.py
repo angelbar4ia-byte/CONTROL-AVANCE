@@ -94,6 +94,8 @@ class VanoDeLaTabla(BaseModel):
     como_abre: str | None = Field(default=None, description="corrediza, dos_hojas, fija, proyeccion o una_hoja; vacío: sin capturar.")
     donde: list[str] = Field(default_factory=list, description="Entre qué cuartos queda cada pieza; vacío: sin capturar.")
     area_m2: Decimal = Field(default=Decimal(0), description="Ancho × alto × piezas.")
+    vano_de_frente: UUID = Field(description="La pieza que se dibuja de frente: la primera que da al exterior; si ninguna, la primera.")
+    exterior: Literal["izquierda", "derecha"] | None = Field(default=None, description="De qué lado de su muro queda el exterior en esa pieza; vacío: no da al exterior o no se sabe.")
 
 
 class CuartoDeLamina(BaseModel):

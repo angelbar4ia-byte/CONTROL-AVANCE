@@ -36,6 +36,8 @@ export interface VanoDeLamina {
   readonly marco: readonly number[];
   readonly boquilla: boolean;
   readonly sellado: boolean;
+  /** La hoja se ve en espejo (volteada en un solo eje): la bisagra queda del otro lado. */
+  readonly espejo?: boolean;
 }
 
 export interface Lamina {
@@ -96,7 +98,9 @@ function haciaLaBisagra(x: number, y: number, ancho: number, alto: number, bisag
 const ALTO_DE_LA_PALABRA = 16;
 
 export function laminaVano(original: VanoDeLamina, idDeTramas: string, o: OpcionesDeLamina = {}): Lamina {
-  const v = desdeLaFachada(original);
+  const orientado = desdeLaFachada(original);
+  // El espejo va después de orientar la vista: primero se escoge desde dónde se mira.
+  const v = orientado.espejo ? { ...orientado, bisagra: -orientado.bisagra || 1 } : orientado;
   // Cabe a lo ancho (con sus cotas a la izquierda) y a lo alto.
   const k = o.k ?? Math.min(104, 196 / v.ancho, 262 / (v.alto + v.antepecho));
   const x1 = ANCHO_DE_LAMINA / 2 - (v.ancho * k) / 2 + 16;

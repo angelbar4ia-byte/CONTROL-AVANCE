@@ -4595,6 +4595,7 @@ export type * from "./vanoConceptoPeticion";
 export type * from "./vanoConceptoPeticionConceptoId";
 export type * from "./vanoDeLaTabla";
 export type * from "./vanoDeLaTablaComoAbre";
+export type * from "./vanoDeLaTablaExterior";
 export type * from "./vanoDelTramo";
 export type * from "./vanoDelTramoPosicionM";
 export type * from "./vanoEnPlanoRespuesta";

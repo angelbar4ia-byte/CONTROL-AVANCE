@@ -3667,7 +3667,7 @@ export function EspacioDeTrazo({
             }
             lamina={
               // Mientras llega lo que lleva, no se dice «No lleva».
-              !colocacion.cargando && <LaminaDelVano vano={vanoElegido} colocado={colocadoDelVano} muro={dibujo?.muros.find((m) => m.id === vanoElegido.trazo_id) ?? null} />
+              !colocacion.cargando && <LaminaDelVano vano={vanoElegido} colocado={colocadoDelVano} muro={dibujo?.muros.find((m) => m.id === vanoElegido.trazo_id) ?? null} espejo={vistaDelPlano.volteoH !== vistaDelPlano.volteoV} />
             }
             vano={vanoElegido}
             colocadoEn={nombreDeTrazoPorId(vanoElegido.trazo_id)}

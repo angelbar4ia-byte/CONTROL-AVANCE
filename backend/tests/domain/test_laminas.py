@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import pytest
+
 from obractrl.domain.cuantificacion.laminas import (
     CastilloDeLamina,
     ElementoDeLamina,
@@ -17,7 +19,9 @@ from obractrl.domain.cuantificacion.laminas import (
     filas_de_muros,
     filas_de_piezas,
     filas_de_vanos,
+    lado_exterior,
     lados_del_rectangulo,
+    lados_del_vano,
     nivel_como_se_dice,
     sin_capturar,
 )
@@ -172,3 +176,35 @@ def test_el_vano_dice_entre_que_cuartos_queda_y_su_area() -> None:
         ("fija", 2, Decimal("3.600000"), ()),
     ]
 
+
+
+_CASA = [([(0, 0), (6, 0), (6, 3), (0, 3)], "Cocina"), ([(0, 3), (6, 3), (6, 6), (0, 6)], "Patio")]
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "angulo", "lado"),
+    [
+        # El muro de arriba (y = 0): la calle está hacia -y, a la izquierda si corre hacia +x.
+        (3, -0.075, 0, "izquierda"), (3, -0.075, 180, "derecha"),
+        # El muro de la izquierda (x = 0): la calle está hacia -x, a la derecha si corre hacia +y.
+        (-0.075, 1.5, 90, "derecha"), (-0.075, 1.5, -90, "izquierda"),
+    ],
+)
+def test_el_lado_del_muro_que_da_al_exterior_con_el_muro_en_cada_sentido(x: float, y: float, angulo: float, lado: str) -> None:
+    assert lado_exterior(lados_del_vano(x, y, angulo, 0.225, _CASA)) == lado
+
+
+def test_entre_dos_cuartos_o_sin_cuartos_no_hay_lado_exterior() -> None:
+    assert lado_exterior(lados_del_vano(3, 3, 0, 0.225, _CASA)) is None
+    assert lado_exterior(lados_del_vano(3, 3, 0, 0.225, [])) is None
+    assert lado_exterior(lados_del_vano(9, 9, 0, 0.225, _CASA)) is None
+
+
+def test_de_frente_va_la_primera_pieza_que_da_al_exterior_y_si_ninguna_la_primera() -> None:
+    def vano(i: str, exterior: str | None) -> VanoDeLamina:
+        return VanoDeLamina(i, "P-1", "puerta", Decimal("0.9"), Decimal("2.1"), Decimal(0), 1, exterior=exterior)
+
+    fila = filas_de_vanos([vano("a", None), vano("b", "izquierda"), vano("c", "derecha")])[0]
+    assert (fila.vano_de_frente, fila.exterior) == ("b", "izquierda")
+    fila = filas_de_vanos([vano("a", None), vano("b", None)])[0]
+    assert (fila.vano_de_frente, fila.exterior) == ("a", None)

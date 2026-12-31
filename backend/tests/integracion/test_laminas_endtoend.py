@@ -219,3 +219,24 @@ async def test_lo_colocado_y_lo_estimado_tambien_salen(control: httpx.AsyncClien
     cadena = next(p for p in r["piezas"] if p["clase"] == "cadena")
     assert _d(cadena["metros"]) == Decimal("6.000000")
     assert any(c["x"] == 8 for c in r["castillos"])
+
+
+@pytest.mark.parametrize(("al_reves", "lado"), [(False, "izquierda"), (True, "derecha")])
+async def test_de_frente_va_la_pieza_de_fachada_y_dice_de_que_lado_queda_la_calle(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any], al_reves: bool, lado: str
+) -> None:
+    casa = CasaDePartidas(control, escenario, presupuesto)
+    await casa.preparar_partidas()
+    await casa.levantar(al_reves=al_reves)
+    hoja = casa.hoja["pb"]
+    await calibrar(control, hoja)
+    # Dos ventanas de la misma clave, una entre dos cuartos y otra de fachada (con la casa trazada en redondo, todas dan la calle del mismo lado).
+    # Las piezas salen en el orden de sus muros: se toman de modo que la de fachada no sea, por suerte, la primera.
+    muro_interior = min(casa.muros[("pb", i)] for i in (6, 7))
+    muro_de_fachada = max(casa.muros[("pb", i)] for i in range(6))
+    interior = await vano(casa, muro_interior, "ventana", "3", ancho="1.5")
+    de_fachada = await vano(casa, muro_de_fachada, "ventana", "2", ancho="1.5")
+
+    [fila] = (await laminas(control, hoja))["vanos"]
+    assert fila["vano_ids"] == [v for _, v in sorted([(muro_interior, interior), (muro_de_fachada, de_fachada)])] and fila["piezas"] == 2
+    assert (fila["vano_de_frente"], fila["exterior"]) == (de_fachada, lado)
