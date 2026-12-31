@@ -305,6 +305,8 @@ class GestionarZonasDeLosa:
             cota_m = cota_m.quantize(Decimal("0.001"))
         async with self._uow:
             await self._zonas.fijar_nivel_exterior(trazo_id, cota_m, limpio)
+            hoja = await self._zonas.plano(trazo["plano_id"])
+            await self._rehacer_la_obra(hoja["obra_id"] if hoja is not None else None)
             await self._uow.commit()
         return {"trazo_id": trazo_id, "cota_m": cota_m, "rotulo": limpio}
 

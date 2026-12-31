@@ -12,9 +12,9 @@ router solo conoce el caso de uso (aplicación), no `adapters.repos`.
 from __future__ import annotations
 
 import inspect
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
@@ -1403,7 +1403,23 @@ def obtener_calibrar_escala(sesion: SesionRLS, ctx: ContextoActual) -> CalibrarE
         uow=UnidadDeTrabajoSQL(sesion),
         matrices=RepositorioMatricesSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
+        al_cambiar_la_escala=_medir_de_nuevo(sesion, ctx),
     )
+
+
+def _medir_de_nuevo(sesion: SesionRLS, ctx: ContextoActual) -> Callable[[UUID, Decimal], Awaitable[None]]:
+    """Lo guardado en metros que sigue a la escala de una hoja: dónde van sus vanos y castillos a mano, los m² de sus espacios y subzonas, y sus castillos por regla."""
+    recintos = SincronizarRecintos(recintos=RepositorioRecintosSQL(sesion))
+    red = _red_de_muros(sesion, ctx)
+
+    async def medir(plano_id: UUID, factor: Decimal) -> None:
+        # Primero lo colocado: las jambas y la separación se colocan alrededor de los vanos y de los castillos a mano.
+        if factor != 1:
+            await red.reescalar_lo_colocado(plano_id, factor)
+        await recintos.al_calibrar(plano_id)
+        await red.reponer_castillos_de_la_hoja(plano_id)
+
+    return medir
 
 
 def obtener_gestionar_elementos_parametricos(sesion: SesionRLS) -> GestionarElementosParametricos:
@@ -1673,7 +1689,7 @@ def _matriz_de_losa(sesion: SesionRLS, sincronizador: SincronizarTomas | None = 
     return GestionarMatrizDeLosa(
         zonas=RepositorioZonasDeLosaSQL(sesion),
         elementos=RepositorioElementosDeLosaSQL(sesion),
-        drivers=obtener_gestionar_drivers(sesion),
+        drivers=_drivers(sesion),  # solo lee: el sincronizador construye esto
         propuestas=obtener_gestionar_propuestas_de_losa(sesion),
         conceptos=RepositorioConceptosSQL(sesion),
         insumos=RepositorioInsumosDeElementoSQL(sesion),
@@ -1970,7 +1986,9 @@ def obtener_gestionar_acabados_de_espacio(sesion: SesionRLS) -> GestionarAcabado
 
 def obtener_gestionar_recintos(sesion: SesionRLS) -> GestionarRecintos:
     repo = RepositorioRecintosSQL(sesion)
-    return GestionarRecintos(recintos=repo, sincronizar=SincronizarRecintos(recintos=repo), uow=UnidadDeTrabajoSQL(sesion))
+    return GestionarRecintos(
+        recintos=repo, sincronizar=SincronizarRecintos(recintos=repo), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+    )
 
 
 def obtener_gestionar_subzonas_de_espacio(sesion: SesionRLS) -> GestionarSubzonasDeEspacio:
@@ -2092,8 +2110,19 @@ def obtener_gestionar_numero_de_nivel(sesion: SesionRLS) -> GestionarNumeroDeNiv
     return GestionarNumeroDeNivel(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
+def _drivers(
+    sesion: SesionRLS, tomas: SincronizarTomas | None = None, reponer_castillos: Callable[[UUID], Awaitable[None]] | None = None
+) -> GestionarDrivers:
+    return GestionarDrivers(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=tomas, reponer_castillos=reponer_castillos)
+
+
 def obtener_gestionar_drivers(sesion: SesionRLS) -> GestionarDrivers:
-    return GestionarDrivers(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+    red = _red_de_muros(sesion, None)
+
+    async def reponer(obra_id: UUID) -> None:
+        await red.reponer_castillos_de_la_obra(obra_id, datetime.now(UTC))
+
+    return _drivers(sesion, _sincronizador_de_tomas(sesion), reponer)
 
 
 class DriversDeObraPerezosos:
@@ -2127,7 +2156,7 @@ class DriversDeObraPerezosos:
                 sesion = await pila.enter_async_context(sesion_con_rls(ctx))
             else:
                 sesion = await pila.enter_async_context(asynccontextmanager(abrir)(ctx))
-            return await obtener_gestionar_drivers(sesion).valores(obra_id)
+            return await _drivers(sesion).valores(obra_id)
 
 
 async def obtener_drivers_de_obra(request: Request) -> DriversDeObraPerezosos:
@@ -2239,7 +2268,9 @@ def obtener_catalogo_guia(sesion: SesionRLS) -> CatalogoGuia:
 
 
 def obtener_arbol_de_obra(sesion: SesionRLS) -> ArbolDeObra:
-    return ArbolDeObra(arbol=RepositorioArbolDeObraSQL(sesion), partes=RepositorioPartesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+    return ArbolDeObra(
+        arbol=RepositorioArbolDeObraSQL(sesion), partes=RepositorioPartesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+    )
 
 
 def obtener_preparar_obra_nueva(sesion: SesionRLS) -> PrepararObraNueva:
@@ -2266,6 +2297,7 @@ def obtener_armar_arbol(sesion: SesionRLS) -> ArmarArbol:
         partes=RepositorioPartesSQL(sesion),
         obras=RepositorioObrasSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 

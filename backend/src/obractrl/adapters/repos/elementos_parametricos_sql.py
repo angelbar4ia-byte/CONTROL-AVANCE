@@ -370,7 +370,8 @@ class RepositorioElementosParametricosSQL:
     async def trazo_de(self, trazo_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
-                text("select id, elemento_parametrico_id, lados_cimbra, actividad_guia_id, concepto_guia_id, to_jsonb(trazo)->>'muro_plantilla_id' as muro_plantilla_id, exists (select 1 from muro_tramo mt where mt.trazo_id = trazo.id) as es_tramo, losa_zona_id is not null as es_losa, "
+                text("select id, elemento_parametrico_id, lados_cimbra, actividad_guia_id, concepto_guia_id, to_jsonb(trazo)->>'muro_plantilla_id' as muro_plantilla_id, exists (select 1 from muro_tramo mt where mt.trazo_id = trazo.id) as es_tramo, losa_zona_id is not null as es_losa, nivel_exterior_m is not null as es_nivel_exterior, "
+                     "to_jsonb(trazo)->>'revestimiento_de' is not null as es_revestimiento, "
                      "exists (select 1 from artefacto_colocado ac left join vano v on v.id = ac.vano_id where ac.trazo_id = trazo.id or v.trazo_id = trazo.id) as con_artefacto, "
                      "exists (select 1 from instalacion_electrica_zona i where i.trazo_id = trazo.id) or exists (select 1 from instalacion_hidrosanitaria_zona i where i.trazo_id = trazo.id) "
                      "or exists (select 1 from instalacion_gas_zona i where i.trazo_id = trazo.id) as con_instalacion from trazo where id = :id"),
@@ -378,6 +379,19 @@ class RepositorioElementosParametricosSQL:
             )
         ).mappings().first()
         return dict(fila) if fila else None
+
+    async def obra_del_plano_con_trazos(self, plano_id: UUID) -> UUID | None:
+        """La obra de la hoja, si tiene algo trazado o algún espacio con su contorno en ella: cambiarle la escala cambia lo que mide."""
+        obra = (
+            await self._sesion.execute(
+                text(
+                    "select p.obra_id from plano p where p.id = :p and (exists (select 1 from trazo t where t.plano_id = p.id) "
+                    "or exists (select 1 from espacio e where e.plano_id = p.id))"
+                ),
+                {"p": str(plano_id)},
+            )
+        ).scalar()
+        return UUID(str(obra)) if obra is not None else None
 
     async def trazos_del_plano(self, plano_id: UUID) -> list[dict[str, Any]]:
         """Cada trazo del plano que es un elemento, con lo que aporta: 1 pieza, sus metros o sus m² (ya con la escala)."""
@@ -592,17 +606,28 @@ class RepositorioElementosParametricosSQL:
         return [dict(f) for f in filas]
 
     async def actividades_de_concepto(self, obra_id: UUID, clave: str) -> list[dict[str, Any]]:
-        """Las actividades de la obra que miden ese concepto, con su nivel y su etapa (la partida donde un muro puede medirlo)."""
+        """Las actividades de la obra que miden ese concepto, con su nivel y su etapa (la partida donde un muro puede medirlo), en el orden del presupuesto: por su
+        lugar en el árbol de la obra (rama por rama, cada una por su `orden` y su nombre, como se ven) y después las que no cuelgan del árbol. El `id` solo desempata
+        al final: al generar una obra todas nacen con el mismo `created_at` y el `id` es al azar."""
         filas = (
             await self._sesion.execute(
                 text(
                     """
+                    with recursive arbol as (
+                      select n.id, array[lpad((n.orden + 32768)::text, 6, '0') || ' ' || n.nombre] as lugar
+                        from prototipo_nodo n join obra o on o.prototipo_id = n.prototipo_id
+                       where o.id = :o and n.parent_id is null
+                      union all
+                      select h.id, a.lugar || (lpad((h.orden + 32768)::text, 6, '0') || ' ' || h.nombre)
+                        from arbol a join prototipo_nodo h on h.parent_id = a.id
+                    )
                     select a.id, coalesce(a.nivel_id, pn.nivel_id) as nivel_id, coalesce(a.etapa_id, pn.etapa_id) as etapa_id,
                            a.prototipo_nodo_id, c.id as concepto_id, c.clave as concepto_clave
                       from actividad a join concepto c on c.id = a.concepto_id
                       left join prototipo_nodo pn on pn.id = a.prototipo_nodo_id
+                      left join arbol t on t.id = a.prototipo_nodo_id
                      where a.obra_id = :o and upper(c.clave) = upper(:k)
-                     order by a.created_at, a.id
+                     order by t.lugar nulls last, a.orden nulls last, a.created_at, a.id
                     """
                 ),
                 {"o": str(obra_id), "k": clave},

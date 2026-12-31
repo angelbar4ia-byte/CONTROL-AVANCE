@@ -25,10 +25,11 @@ _HIJO_DE = {"nivel": None, "etapa": "nivel", "concepto": "etapa"}
 
 
 class ArbolDeObra:
-    def __init__(self, *, arbol: Any, partes: Any, uow: UnidadDeTrabajo) -> None:
+    def __init__(self, *, arbol: Any, partes: Any, uow: UnidadDeTrabajo, tomas: Any | None = None) -> None:
         self._arbol = arbol
         self._partes = partes
         self._uow = uow
+        self._tomas = tomas
 
     async def _obra(self, obra_id: UUID) -> dict[str, Any]:
         obra = await self._arbol.obra(obra_id)
@@ -177,6 +178,9 @@ class ArbolDeObra:
         async with self._uow:
             await self._arbol.asegurar_borrador(obra["prototipo_id"])
             await self._arbol.ajustar_nodo(nodo_id, limpio, orden)
+            # El nombre y el lugar de una rama deciden en qué partida cuenta lo medido (la planta o la fachada que nombra, la primera).
+            if self._tomas is not None:
+                await self._tomas.de_la_obra(obra_id)
             await self._uow.commit()
 
     async def eliminar_nodo(self, obra_id: UUID, nodo_id: UUID) -> None:

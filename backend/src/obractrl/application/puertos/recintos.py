@@ -39,6 +39,14 @@ class RepositorioRecintos(Protocol):
         """¿Algún tramo de la hoja tiene un espacio en alguna de sus caras?"""
         ...
 
+    async def versiones_con_cuartos(self, plano_id: UUID) -> list[int]:
+        """Las versiones de la hoja que tienen espacios cuyo contorno sigue a la red."""
+        ...
+
+    async def reescalar_lo_dibujado(self, plano_id: UUID) -> None:
+        """Vuelve a medir, con la escala de la hoja, los contornos dibujados (sin m² ajustados) y las subzonas (0239)."""
+        ...
+
     async def nombres_de_espacios(self, obra_id: UUID) -> list[str]: ...
 
     async def espacio(self, espacio_id: UUID) -> dict[str, Any] | None:

@@ -1019,6 +1019,7 @@ export function Visor({
               </g>
               <text
                 className="visor__rotulo"
+                style={{ strokeWidth: 3 * px }}
                 x={v.x}
                 y={v.y - 9 * px}
                 textAnchor="middle"

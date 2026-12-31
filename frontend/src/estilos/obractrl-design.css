@@ -2827,6 +2827,11 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .opciones__titulo { font-size: var(--fs-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--c-text-mute); }
 .opciones__fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 6px; }
 .opciones__fila--apilada { grid-template-columns: 1fr; }
+/* La distancia al nodo ocupa su renglón y «Inicial» y «Final» van abajo: en la misma fila se estiraban al alto del rótulo y tapaban el campo. */
+.opciones__fila--nodo { grid-template-columns: 1fr 1fr; }
+.opciones__fila--nodo .opciones__campo { grid-column: 1 / -1; }
+.opciones__fila--nodo .chip { justify-content: center; min-height: 30px; }
+@media (max-width: 720px), (pointer: coarse) { .opciones__fila--nodo .chip { min-height: 44px; } }
 /* Los botones del panel: del mismo alto y centrados, con área de toque cómoda (los chips sueltos de otras pantallas no cambian). */
 .opciones .chip { justify-content: center; min-height: 30px; padding: 4px 8px; text-align: center; white-space: nowrap; }
 .opciones .alturas__modo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -3126,6 +3131,7 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .visor__asa { fill: var(--c-surface); stroke: var(--c-accent); stroke-width: 1.5; cursor: ew-resize; pointer-events: all; }
 .visor__asa--centro { cursor: grab; fill: var(--c-accent); }
 .visor__vano--ventana { fill-opacity: .35; stroke-dasharray: 3 2; }
+.visor__vano-grupo .visor__rotulo { fill: var(--c-text); paint-order: stroke; stroke: var(--c-panel); font-family: var(--f-mono); }
 
 /* Ventana de selección del visor: azul y sólida si solo elige lo que cubre por completo; verde y punteada si elige lo que toca. */
 .visor__ventana { fill: var(--c-accent); fill-opacity: .08; stroke: var(--c-accent); stroke-width: 1; pointer-events: none; }

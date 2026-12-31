@@ -121,6 +121,12 @@ class SincronizarRecintos:
         datos = await self._recintos.segmentos(plano_id, version_plano)
         return plano, datos, detectar_recintos(_segmentos(datos), _escala(plano))
 
+    async def al_calibrar(self, plano_id: UUID) -> None:
+        """La escala de la hoja cambió: los m² guardados de sus espacios y subzonas se vuelven a medir. Dentro de la transacción de quien llama."""
+        for version in await self._recintos.versiones_con_cuartos(plano_id):
+            await self(plano_id, version)
+        await self._recintos.reescalar_lo_dibujado(plano_id)
+
     async def __call__(self, plano_id: UUID, version_plano: int) -> ResultadoDeSincronizacion:
         resultado = ResultadoDeSincronizacion()
         confirmados = await self._recintos.confirmados(plano_id, version_plano)
@@ -175,10 +181,16 @@ def _proyectar(p: Punto, a: Punto, b: Punto) -> tuple[float, Punto]:
 
 
 class GestionarRecintos:
-    def __init__(self, *, recintos: RepositorioRecintos, sincronizar: SincronizarRecintos, uow: UnidadDeTrabajo) -> None:
+    def __init__(self, *, recintos: RepositorioRecintos, sincronizar: SincronizarRecintos, uow: UnidadDeTrabajo, tomas: Any | None = None) -> None:
         self._recintos = recintos
         self._sincronizar = sincronizar
         self._uow = uow
+        # Un cuarto dice qué acabado lleva cada cara de sus muros: lo que cambia aquí se rehace en las partidas dentro de la misma transacción.
+        self._tomas = tomas
+
+    async def _rehacer_la_obra(self, obra_id: Any) -> None:
+        if self._tomas is not None:
+            await self._tomas.de_la_obra(UUID(str(obra_id)))
 
     # ── Propuestas ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -274,6 +286,7 @@ class GestionarRecintos:
                     autor_id=autor_id,
                 )
             await self._sincronizar(plano_id, version_plano)
+            await self._rehacer_la_obra(obra_id)
             await self._uow.commit()
         vista = await self._vista(plano_id, version_plano)
         return next(r for r in vista["recintos"] if r["espacio_id"] == nuevo)
@@ -367,6 +380,7 @@ class GestionarRecintos:
                 nueva, plano_id=plano_id, version_plano=version_plano, x1=x1, y1=y1, x2=x2, y2=y2, nodo_ini_id=n1, nodo_fin_id=n2, autor_id=autor_id
             )
             await self._sincronizar(plano_id, version_plano)
+            await self._rehacer_la_obra(plano["obra_id"])
             await self._uow.commit()
         d = await self._recintos.divisoria(nueva)
         assert d is not None
@@ -376,9 +390,13 @@ class GestionarRecintos:
         d = await self._recintos.divisoria(divisoria_id)
         if d is None:
             raise DivisoriaNoEncontrada(f"La línea divisoria {divisoria_id} no existe o no está en tu alcance.")
+        plano = await self._recintos.plano(d["plano_id"])
+        if plano is None:
+            raise PlanoNoEncontrado(f"La hoja de la línea divisoria {divisoria_id} no existe o no está en tu alcance.")
         async with self._uow:
             await self._recintos.quitar_divisoria(divisoria_id)
             await self._sincronizar(UUID(str(d["plano_id"])), int(d["version_plano"]))
+            await self._rehacer_la_obra(plano["obra_id"])
             await self._uow.commit()
 
     # ── Contorno dibujado (opción a paño) ───────────────────────────────────────────────────────────────
@@ -404,14 +422,17 @@ class GestionarRecintos:
             await self._recintos.fijar_contorno_dibujado(
                 espacio_id, plano_id=plano_id, version_plano=version_plano, pano=str(wkt_poligono(list(vertices))), area_pano_m2=area
             )
+            await self._rehacer_la_obra(e["obra_id"])
             await self._uow.commit()
         return (await self._recintos.espacio(espacio_id)) or {}
 
     async def quitar_contorno(self, espacio_id: UUID, *, rol: str) -> dict[str, Any]:
         validar_que_edita(rol)
-        if await self._recintos.espacio(espacio_id) is None:
+        e = await self._recintos.espacio(espacio_id)
+        if e is None:
             raise EspacioNoEncontrado(f"El espacio {espacio_id} no existe o no está en tu alcance.")
         async with self._uow:
             await self._recintos.quitar_contorno(espacio_id)
+            await self._rehacer_la_obra(e["obra_id"])
             await self._uow.commit()
         return (await self._recintos.espacio(espacio_id)) or {}

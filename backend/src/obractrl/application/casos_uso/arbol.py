@@ -63,12 +63,18 @@ def _parte(etapa_id: UUID | None) -> str:
 
 class ArmarArbol:
     def __init__(
-        self, *, arbol: Any, partes: Any, obras: Any, uow: UnidadDeTrabajo
+        self, *, arbol: Any, partes: Any, obras: Any, uow: UnidadDeTrabajo, tomas: Any | None = None
     ) -> None:
         self._arbol = arbol
         self._partes = partes
         self._obras = obras
         self._uow = uow
+        # Qué partidas hay y en qué etapa decide dónde cuenta lo medido: agregar, mover o quitar una rehace la obra.
+        self._tomas = tomas
+
+    async def _rehacer_la_obra(self, obra_id: UUID) -> None:
+        if self._tomas is not None:
+            await self._tomas.de_la_obra(UUID(str(obra_id)))
 
     async def crear_nivel(self, *, clave: str, descripcion: str) -> UUID:
         clave = _clave(clave, "nivel")
@@ -181,6 +187,7 @@ class ArmarArbol:
                     "tipo": "adicional",
                 }
             )
+            await self._rehacer_la_obra(cmd.obra_id)
             await self._uow.commit()
         return {
             "actividad_id": actividad_id,
@@ -217,6 +224,7 @@ class ArmarArbol:
             await self._arbol.mover_actividad(
                 actividad_id, nivel_id=nivel_id, etapa_id=etapa_id
             )
+            await self._rehacer_la_obra(actividad["obra_id"])
             await self._uow.commit()
         return {"actividad_id": actividad_id, "etapa_id": etapa_id, "nivel_id": nivel_id}
 
@@ -262,6 +270,7 @@ class ArmarArbol:
             raise ErrorDeParte(motivo)
         async with self._uow:
             await self._arbol.quitar_actividad(actividad_id)
+            await self._rehacer_la_obra(actividad["obra_id"])
             await self._uow.commit()
         return {"actividad_id": actividad_id}
 

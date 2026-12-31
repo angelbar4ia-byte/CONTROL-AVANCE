@@ -19,6 +19,19 @@ class RepositorioRedDeMuros(Protocol):
         """La red de la hoja: `{nodos: [{id, x, y}], tramos: [{trazo_id, nodo_ini_id, nodo_fin_id, grosor_m, orden, recorte_ini_m, recorte_fin_m, autor_id, aprobado_por}]}`."""
         ...
 
+    async def versiones_con_red(self, plano_id: UUID) -> list[int]:
+        """Las versiones de la hoja que tienen nodos de la red."""
+        ...
+
+    async def hojas_con_red(self, obra_id: UUID) -> list[UUID]:
+        """Las hojas de la obra que tienen nodos de la red."""
+        ...
+
+    async def reescalar_lo_colocado(self, plano_id: UUID, factor: Decimal) -> None:
+        """Multiplica por `factor`, a 3 decimales, lo que guarda en metros dónde va sobre su muro: la posición de los vanos de la hoja (todas sus versiones) y la distancia
+        de los castillos manuales y movidos."""
+        ...
+
     async def nodo(self, nodo_id: UUID) -> dict[str, Any] | None:
         """`{id, plano_id, version_plano, x, y}` del nodo; `None` si no existe o no es visible."""
         ...

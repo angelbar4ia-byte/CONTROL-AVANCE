@@ -19,6 +19,7 @@ import {
   useVerArbolApiV1ObrasObraIdArbolGet,
 } from '@/api/generado/arbol-de-la-obra/arbol-de-la-obra';
 import { useListarConceptosApiV1ConceptosGet } from '@/api/generado/catalogos/catalogos';
+import { getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey } from '@/api/generado/cuantificacion/cuantificacion';
 import type { NodoDeArbolDeObraRespuesta } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 
@@ -63,7 +64,11 @@ export function ArbolDeLaObra({ obraId, onCambio, onError }: Props) {
     return por;
   }, [arbol?.nodos]);
 
-  const recargar = () => void queryClient.invalidateQueries({ queryKey: getVerArbolApiV1ObrasObraIdArbolGetQueryKey(obraId) });
+  const recargar = () => {
+    void queryClient.invalidateQueries({ queryKey: getVerArbolApiV1ObrasObraIdArbolGetQueryKey(obraId) });
+    // El nombre y el lugar de una rama deciden en qué partida cuenta lo medido.
+    void queryClient.invalidateQueries({ queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId) });
+  };
   const fallo = (err: unknown, defecto: string) => onError(err instanceof Error ? err.message : defecto);
 
   if (consulta.isLoading || !arbol) return <div className="text-mute text-xs" style={{ padding: 8 }}>Leyendo el árbol de la obra…</div>;

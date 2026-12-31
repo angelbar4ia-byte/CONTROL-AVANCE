@@ -122,7 +122,7 @@ export function VanoElegido({ obraId, vano, colocadoEn, caras, puedeEditar, onPi
 
           {tipo !== 'castillo' && (
             <>
-              <div className="opciones__fila" role="group" aria-label="Distancia a un nodo">
+              <div className="opciones__fila opciones__fila--nodo" role="group" aria-label="Distancia a un nodo">
                 <label className="opciones__campo" htmlFor="vano-distancia">
                   <span>A (m) del nodo</span>
                   <input

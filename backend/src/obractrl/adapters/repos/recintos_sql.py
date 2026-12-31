@@ -115,6 +115,17 @@ class RepositorioRecintosSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
+    async def versiones_con_cuartos(self, plano_id: UUID) -> list[int]:
+        filas: list[Any] = list((
+            await self._sesion.execute(
+                text("select distinct version_plano from espacio where plano_id = :p and contorno_origen = 'red' order by version_plano"), {"p": str(plano_id)}
+            )
+        ).scalars().all())
+        return [int(v) for v in filas]
+
+    async def reescalar_lo_dibujado(self, plano_id: UUID) -> None:
+        await self._sesion.execute(text("select app.plano_reescalar_dibujados(:p)"), {"p": str(plano_id)})
+
     async def hay_caras(self, plano_id: UUID, version_plano: int) -> bool:
         fila = (
             await self._sesion.execute(
