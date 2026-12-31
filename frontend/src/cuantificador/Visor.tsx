@@ -55,6 +55,7 @@ import {
   rutaSvg,
   notaEnPunto,
   partesDe,
+  piezaEnPunto,
   trazoEnPunto,
   trazosEnVentana,
   vistaQueEncuadra,
@@ -212,6 +213,8 @@ interface Props {
   ) => void;
   /** Los castillos de la red, a escala sobre su muro: se eligen con un clic y se arrastran a lo largo del muro (como un vano). */
   readonly castillos?: readonly CastilloVisible[];
+  /** Los que lleva el dibujo del plano, con cualquier herramienta. Sin él, los mismos que se tocan. */
+  readonly castillosDibujados?: readonly CastilloVisible[];
   readonly castilloElegidoId?: string | null;
   /** El muro elegido: sus castillos se ven con más fuerza. */
   readonly muroDeCastillosId?: string | null;
@@ -349,6 +352,7 @@ export function Visor({
   onBorrarVano,
   onSoltarVano = null,
   castillos = [],
+  castillosDibujados,
   castilloElegidoId = null,
   muroDeCastillosId = null,
   castillosInteractivos = false,
@@ -645,6 +649,41 @@ export function Visor({
     return () => window.clearTimeout(reloj);
   }, [porPixel]);
   const escalaDeLaCapa = vistaTocada.current ? escalaAsentada : porPixel;
+  const radio = 5 * porPixel;
+  const capaDeTrazos = useMemo(
+    () => trazos.map((t) => {
+        const elegido = (seleccion?.tipo === 'trazo' && t.id === seleccion.id) || (seleccionados?.has(t.id) ?? false);
+        const clase = [
+          'visor__trazo',
+          elegido && 'is-selected',
+          t.porRevisar && 'is-por-revisar',
+          t.aprobado && 'is-aprobado',
+          t.resaltado && 'is-medicion',
+          t.lineaPrincipal && `is-linea-principal is-linea-${t.lineaPrincipal}`,
+          dibujo?.dibujados.has(t.id) && 'is-dibujado',
+          // Una línea abierta no se rellena: con 3 o más puntos SVG la cerraría y pintaría un triángulo.
+          ['LineString', 'MultiLineString'].includes(String(t.geometry.type)) && 'is-linea',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return (
+          <g key={t.id} className={clase} data-trazo-id={t.id} style={t.color ? { ['--c-trazo' as string]: t.color } : undefined}>
+            {t.banda && t.banda.length > 2 && (
+              <polygon
+                className="visor__banda"
+                points={t.banda.map((q) => `${q[0]},${q[1]}`).join(' ')}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            <path d={rutaSvg(t.geometry)} vectorEffect="non-scaling-stroke" />
+            {marcadoresDe(t.geometry).map((m, i) => (
+              <circle key={i} cx={m[0]} cy={m[1]} r={radio} />
+            ))}
+          </g>
+        );
+      }),
+    [trazos, seleccion, seleccionados, radio, dibujo?.dibujados],
+  );
   const idDeTramas = `trama-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const estados = useMemo(
     () => new Map(trazos.map((t) => [t.id, { porRevisar: t.porRevisar, aprobado: t.aprobado, ...(t.color && (t.resaltado || t.conColor) ? { color: t.color } : {}) }])),
@@ -672,10 +711,10 @@ export function Visor({
       // Antes del encuadre no se arma: se rehacería entera en cuanto la vista llega a su lugar.
       dibujo && encuadrado && escalaDeLaCapa > 0
         ? armarEscena(dibujo, {
-            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos, castilloElegidoId, ocupado: ocupadoDeLaCapa, ocultas,
+            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos: castillosDibujados ?? castillos, castilloElegidoId, ocupado: ocupadoDeLaCapa, ocultas,
           })
         : null,
-    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castilloElegidoId, ocupadoDeLaCapa, ocultas],
+    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castillosDibujados, castilloElegidoId, ocupadoDeLaCapa, ocultas],
   );
   // Lo que se arrastra se redibuja solo, sin rehacer la escena.
   const arrastrado = arrastreVano?.id ?? arrastreCastillo?.id ?? arrastreMarca?.trazoId ?? null;
@@ -823,7 +862,8 @@ export function Visor({
       return;
     }
     if (g && !g.movido && g.soloMueve && e.button === 2 && onMenu) {
-      const sobre = trazoEnPunto(trazos, aPlano(e.clientX, e.clientY), TOLERANCIA_PX * porPixel);
+      const donde = aPlano(e.clientX, e.clientY);
+      const sobre = piezaDibujadaEn(donde, TOLERANCIA_PX * porPixel) ?? trazoEnPunto(trazos, donde, TOLERANCIA_PX * porPixel);
       onMenu(sobre, e.clientX, e.clientY);
       return;
     }
@@ -863,7 +903,7 @@ export function Visor({
       }
       if (herramienta === 'seleccionar') onElegirVano?.(null);
       const nota = notaEnPunto(notas, p, tolerancia);
-      const trazo = nota === null ? trazoEnPunto(trazos, p, tolerancia) : null;
+      const trazo = nota === null ? (piezaDibujadaEn(p, tolerancia) ?? trazoEnPunto(trazos, p, tolerancia)) : null;
       onSeleccionar(
         nota !== null
           ? { tipo: 'nota', id: nota }
@@ -875,6 +915,13 @@ export function Visor({
     } else {
       onPunto(p, TOLERANCIA_PX * 1.75 * porPixel);
     }
+  }
+
+  /** La pieza del dibujo en ese punto: el punto de un artefacto a la mano o, si no, la huella de un mueble. */
+  function piezaDibujadaEn(p: Punto, tolerancia: number): string | null {
+    if (!escena) return null;
+    const puntos = etiquetas.flatMap((x) => (x.tipo === 'artefacto' && x.estado === undefined && x.trazoId !== undefined ? [{ trazoId: x.trazoId, punto: x.punto }] : []));
+    return piezaEnPunto(p, puntos, escena.huellas, tolerancia);
   }
 
   // La rueda acerca o aleja con el cursor como centro. Se registra a mano, no con `onWheel` de
@@ -899,7 +946,6 @@ export function Visor({
     return () => el.removeEventListener('wheel', alRodar);
   }, [aVista]);
 
-  const radio = 5 * porPixel;
   const cursor =
     herramienta === 'seleccionar'
       ? 'default' // la flecha: seleccionar no es arrastrar el plano
@@ -948,7 +994,7 @@ export function Visor({
       {fondoUrl && imagen && !fondoRoto && (
         <>
           <rect className="visor__papel" x={0} y={0} width={imagen.ancho} height={imagen.alto} />
-          <image className="visor__hoja" href={fondoUrl} x={0} y={0} width={imagen.ancho} height={imagen.alto} />
+          <image className={escena && escena.piezas.length > 0 ? 'visor__hoja visor__hoja--atenuada' : 'visor__hoja'} href={fondoUrl} x={0} y={0} width={imagen.ancho} height={imagen.alto} />
         </>
       )}
 
@@ -1020,39 +1066,28 @@ export function Visor({
         </g>
       ))}
 
-      {trazos.map((t) => {
-        const elegido = (seleccion?.tipo === 'trazo' && t.id === seleccion.id) || (seleccionados?.has(t.id) ?? false);
-        const clase = [
-          'visor__trazo',
-          elegido && 'is-selected',
-          t.porRevisar && 'is-por-revisar',
-          t.aprobado && 'is-aprobado',
-          t.resaltado && 'is-medicion',
-          t.lineaPrincipal && `is-linea-principal is-linea-${t.lineaPrincipal}`,
-          dibujo?.dibujados.has(t.id) && 'is-dibujado',
-          // Una línea abierta no se rellena: con 3 o más puntos SVG la cerraría y pintaría un triángulo.
-          ['LineString', 'MultiLineString'].includes(String(t.geometry.type)) && 'is-linea',
-        ]
-          .filter(Boolean)
-          .join(' ');
-        return (
-          <g key={t.id} className={clase} data-trazo-id={t.id} style={t.color ? { ['--c-trazo' as string]: t.color } : undefined}>
-            {t.banda && t.banda.length > 2 && (
-              <polygon
-                className="visor__banda"
-                points={t.banda.map((q) => `${q[0]},${q[1]}`).join(' ')}
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-            <path d={rutaSvg(t.geometry)} vectorEffect="non-scaling-stroke" />
-            {marcadoresDe(t.geometry).map((m, i) => (
-              <circle key={i} cx={m[0]} cy={m[1]} r={radio} />
-            ))}
-          </g>
-        );
-      })}
+      {capaDeTrazos}
 
       {escena && dibujo && <CapaDeDibujo escena={escena} porPixel={escalaDeLaCapa} vista={T} idDeTramas={idDeTramas} arrastre={arrastreDeLaCapa} />}
+
+      {/* La huella de cada mueble dibujado, para elegirlo y arrastrarlo donde se ve. Debajo de todo lo demás que se toca: las salidas quedan encima. */}
+      {escena && onMoverMarca && herramienta === 'seleccionar' && (
+        <g>
+          {zonasDeMueble(etiquetas, escena.huellas).map(({ trazoId, huella }) => {
+            const [dx, dy] = arrastreMarca?.trazoId === trazoId ? [arrastreMarca.dx, arrastreMarca.dy] : [0, 0];
+            return (
+              <polygon
+                key={trazoId}
+                className="visor__mueble-zona"
+                data-testid="zona-de-mueble"
+                data-zona-de={trazoId}
+                points={huella.map((q) => `${q[0] + dx},${q[1] + dy}`).join(' ')}
+                onPointerDown={(ev) => empezarArrastreMarca(ev, trazoId)}
+              />
+            );
+          })}
+        </g>
+      )}
 
       {caraMarcada && caraMarcada.length > 1 && (
         <polyline
@@ -1526,6 +1561,16 @@ function MarcaDeArtefacto({
       </text>
     </g>
   );
+}
+
+/** Las huellas de los muebles que tienen marca, de la más grande a la más chica: la chica queda encima y es la que se toca. */
+function zonasDeMueble(etiquetas: readonly EtiquetaDeMedida[], huellas: ReadonlyMap<string, readonly Punto[]>) {
+  const area = (h: readonly Punto[]) => Math.abs(h.reduce((s, p, i) => s + p[0] * h[(i + 1) % h.length]![1] - h[(i + 1) % h.length]![0] * p[1], 0));
+  const con = new Set(etiquetas.flatMap((e) => (e.tipo === 'artefacto' && e.estado === undefined && e.trazoId !== undefined ? [e.trazoId] : [])));
+  return [...huellas]
+    .filter(([trazoId]) => con.has(trazoId))
+    .map(([trazoId, huella]) => ({ trazoId, huella }))
+    .sort((a, b) => area(b.huella) - area(a.huella));
 }
 
 /** Lo que se espera, sin más acercamientos, antes de rehacer el dibujo del plano. */

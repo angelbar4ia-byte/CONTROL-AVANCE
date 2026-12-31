@@ -3627,18 +3627,22 @@ html[data-theme="oscuro"] .visor, html[data-theme="oscuro"] .lamina-vano, html[d
 }
 /* La hoja se atenúa para que lo dibujado mande; en oscuro se invierte sin perder sus colores. */
 .visor__papel { fill: var(--d-papel); }
-.visor__hoja { opacity: .62; }
-html[data-theme="oscuro"] .visor__hoja { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; opacity: .6; }
+.visor__hoja--atenuada { opacity: .62; }
+html[data-theme="oscuro"] .visor__hoja { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+html[data-theme="oscuro"] .visor__hoja--atenuada { opacity: .6; }
 
 /* Con colores transparentes y no con `opacity`: cada `opacity` es una capa más que el navegador compone en cada movimiento. */
-.visor__trazo.is-dibujado path, .visor__trazo.is-dibujado polygon, .visor__trazo.is-dibujado circle { fill: transparent !important; stroke: transparent !important; }
+.visor__trazo.is-dibujado path, .visor__trazo.is-dibujado polygon, .visor__trazo.is-dibujado circle { fill: none !important; stroke: none !important; pointer-events: visible; }
 /* El punto elegido se ve como asa: por él se arrastra. */
 .visor__trazo.is-dibujado.is-selected circle { fill: var(--d-papel) !important; stroke: var(--d-elige) !important; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .visor__vano-grupo.is-dibujado .visor__vano, .visor__vano-grupo.is-dibujado .visor__rotulo { fill: transparent !important; stroke: transparent !important; }
 .visor__castillo.is-dibujado:not(.is-elegido):not(.is-del-muro):not(.is-ajustado) .visor__castillo-pieza { fill: transparent; stroke: transparent; }
 .visor__castillo.is-dibujado.is-del-muro:not(.is-elegido) .visor__castillo-pieza, .visor__castillo.is-dibujado.is-ajustado:not(.is-elegido) .visor__castillo-pieza { fill: none; }
 .visor__castillo.is-dibujado:not(.is-elegido):not(:hover) .visor__rotulo:not(.visor__lectura) { fill: transparent; stroke: transparent; }
-.visor__artefacto--dibujado circle, .visor__artefacto--dibujado line, .visor__artefacto--dibujado text { fill: transparent !important; stroke: transparent !important; }
+.visor__artefacto--dibujado circle, .visor__artefacto--dibujado line, .visor__artefacto--dibujado text { fill: none !important; stroke: none !important; }
+.visor__artefacto--dibujado line, .visor__artefacto--dibujado text { pointer-events: none; }
+.visor__artefacto--movible.visor__artefacto--dibujado circle { pointer-events: all; }
+.visor__mueble-zona { fill: none; stroke: none; pointer-events: all; cursor: move; }
 .visor__rotulo-medida--esquina .visor__rotulo-caja, .visor__rotulo-medida--esquina .visor__rotulo-barra { fill: transparent; stroke: transparent; }
 .visor__rotulo-medida--esquina .visor__rotulo-titulo, .visor__rotulo-medida--esquina .visor__rotulo-valor {
   fill: var(--d-losa); paint-order: stroke; stroke: var(--d-papel); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke;

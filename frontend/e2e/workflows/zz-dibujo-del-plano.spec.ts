@@ -111,6 +111,19 @@ test.describe('Cuantificador · el dibujo del plano', () => {
     await capturar(page, '2-muro-elegido', lienzo);
     await page.keyboard.press('Escape');
 
+    // Tocando el WC en el centro de su dibujo se elige él, no la losa de abajo.
+    const zona = page.getByTestId('zona-de-mueble');
+    const delMueble = (await dibujo.locator('g.mueble').boundingBox())!;
+    await page.mouse.click(delMueble.x + delMueble.width / 2, delMueble.y + delMueble.height / 2);
+    await expect(lienzo.locator('[data-trazo-id].is-selected')).toHaveAttribute('data-trazo-id', (await zona.getAttribute('data-zona-de'))!);
+    await page.keyboard.press('Escape');
+
+    // Con otra herramienta los castillos siguen dibujados (si la hoja los tiene) y la hoja no cambia.
+    const conCastillos = await dibujo.locator('.k-pieza').count();
+    await page.getByRole('button', { name: 'Mano', exact: true }).click();
+    await expect(dibujo.locator('.k-pieza')).toHaveCount(conCastillos);
+    await page.getByRole('button', { name: 'Seleccionar', exact: true }).click();
+
     // El WC se arrastra por su marca, como antes.
     const antes = await puntos();
     const marca = page.getByTestId('marca-de-artefacto').filter({ hasText: 'WC' }).locator('circle');

@@ -75,7 +75,12 @@ export interface Escena {
   readonly rotulos: readonly (Rotulo & { readonly x: number; readonly y: number })[];
   /** Los vanos que la capa dibuja: su figura de siempre se queda (para tocarla) pero no se ve. */
   readonly vanosDibujados: ReadonlySet<string>;
+  /** Lo que ocupa cada mueble dibujado, en unidades del plano y de 12 px por lado como mínimo: ahí se toca. */
+  readonly huellas: ReadonlyMap<string, readonly Punto[]>;
 }
+
+/** El lado más chico de la zona que se toca, en píxeles. */
+const LADO_MINIMO = 12;
 
 interface Tramo {
   readonly a: Punto;
@@ -157,7 +162,15 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
   const oculta = (c: Categoria | null) => c !== null && (o.ocultas?.has(c) ?? false);
   /** Lo que sigue se ve atenuado: muros o vanos apagados en «Mostrar». */
   let tenue = false;
-  const meter = (clave: string, id: string, nodo: Nodo) => piezas.push({ clave: `${clave}-${piezas.length}`, id, nodo, ...(tenue ? { tenue } : {}) });
+  // La clave de una pieza depende solo de ella (tipo, id y su número entre las de ambos): meter un halo no vuelve a montar las que siguen.
+  const veces = new Map<string, number>();
+  const meter = (tipo: string, id: string, nodo: Nodo) => {
+    const suya = `${tipo}-${id}`;
+    const i = veces.get(suya) ?? 0;
+    veces.set(suya, i + 1);
+    piezas.push({ clave: `${suya}-${i}`, id, nodo, ...(tenue ? { tenue } : {}) });
+  };
+  const huellas = new Map<string, readonly Punto[]>();
   const ocupar = (puntos: readonly Punto[], puerta = false) => ocupado.push({ ...cajaDe(puntos.map(ver)), puerta });
   const esquinas = (cx: number, cy: number, w: number, h: number): Punto[] => [[cx - w / 2, cy - h / 2], [cx + w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], [cx - w / 2, cy + h / 2]];
   /** Lugares alrededor de un punto: `d` es hacia dónde se aparta el rótulo, en píxeles de la escena. */
@@ -299,7 +312,7 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     if (suyos.length === 0) continue;
     for (const t of suyos) for (const c of t.caminos) resalte(t.id, camino(c.map(P)));
     const d = unir(suyos.flatMap((t) => t.caminos.map((c) => c.map(enMetros)))).map((s) => camino(s.map(aPantalla))).join('');
-    meter('tubos', '', g({ className: `tubos s-${clase}` }, [trazo(d, 'tubo')]));
+    meter(`tubos-${clase}`, '', g({ className: `tubos s-${clase}` }, [trazo(d, 'tubo')]));
   }
   // Líneas principales, con su largo.
   for (const l of datos.lineas) {
@@ -344,11 +357,13 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     // La caja de la pieza, ya girada: en el marco del mueble va de la espalda (y = 0) hacia el cuarto.
     const rad = (giro * Math.PI) / 180;
     const arriba = r ? 0 : -hondo / 2;
-    const contorno = ([[-mueble.ancho / 2, 0], [mueble.ancho / 2, 0], [mueble.ancho / 2, mueble.fondo], [-mueble.ancho / 2, mueble.fondo]] as Punto[]).map(([a, b]) => {
-      const lx = a * ppm;
-      const ly = b * ppm + arriba;
-      return [x + lx * Math.cos(rad) - ly * Math.sin(rad), y + lx * Math.sin(rad) + ly * Math.cos(rad)] as Punto;
-    });
+    const enEscena = (lx: number, ly: number): Punto => [x + lx * Math.cos(rad) - ly * Math.sin(rad), y + lx * Math.sin(rad) + ly * Math.cos(rad)];
+    const caben = (ancho: number, fondo: number) => {
+      const medio = arriba + hondo / 2;
+      return [[-ancho / 2, medio - fondo / 2], [ancho / 2, medio - fondo / 2], [ancho / 2, medio + fondo / 2], [-ancho / 2, medio + fondo / 2]].map(([a, b]) => enEscena(a!, b!));
+    };
+    const contorno = caben(mueble.ancho * ppm, hondo);
+    huellas.set(m.id, caben(Math.max(mueble.ancho * ppm, LADO_MINIMO), Math.max(hondo, LADO_MINIMO)).map((p) => [p[0] * o.porPixel, p[1] * o.porPixel] as Punto));
     if (o.elegidos.has(m.id)) meter('halo', m.id, trazo(camino(contorno, true), 'e-halo'));
     meter('mueble', m.id, g({ className: 'mueble', transform: `translate(${n(x)} ${n(y)}) rotate(${n(giro)}) translate(0 ${n(arriba)})` }, mueble.dibuja(lapiz(ppm))));
     if (o.trazos.get(m.id)?.porRevisar) meter('revisa', m.id, trazo(camino(contorno, true), 'e-revisa'));
@@ -392,5 +407,5 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     const [x, y] = o.vista.invertir([(r.caben.x1 + r.caben.x2) / 2, (r.caben.y1 + r.caben.y2) / 2]);
     return { ...r, x, y };
   });
-  return { ppm, lejos, piezas, rotulos, vanosDibujados };
+  return { ppm, lejos, piezas, rotulos, vanosDibujados, huellas };
 }
