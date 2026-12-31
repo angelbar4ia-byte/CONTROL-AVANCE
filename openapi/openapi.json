@@ -24722,7 +24722,7 @@
         "tags": [
           "instalaciones-hidrosanitarias"
         ],
-        "summary": "Proponer los conceptos nuevos por ml del recorrido, uno por diámetro (claves provisionales EJ-870…876, sin precio ni destajo; los autoriza Control de obra)",
+        "summary": "Proponer los conceptos nuevos por ml del recorrido, uno por diámetro (claves provisionales EJ-870…878, sin precio ni destajo; los autoriza Control de obra)",
         "operationId": "proponer_concepto_de_la_instalacion_api_v1_biblioteca_de_elementos_instalacion_hidrosanitaria__clave__propuestas_concepto_post",
         "security": [
           {
@@ -25014,7 +25014,7 @@
         "tags": [
           "instalaciones-hidrosanitarias"
         ],
-        "summary": "Proponer los conceptos nuevos por ml (EJ-870…876) de los diámetros que los recorridos de la zona usan; idempotente",
+        "summary": "Proponer los conceptos nuevos por ml (EJ-870…878) de los diámetros que los recorridos de la zona usan; idempotente",
         "operationId": "proponer_conceptos_de_las_instalaciones_api_v1_zonas_de_losa__zona_id__instalaciones_hidrosanitarias_proponer_conceptos_post",
         "security": [
           {
@@ -50021,7 +50021,7 @@
               }
             ],
             "title": "Diametro",
-            "description": "Pulgadas: 1/2, 3/4, 1 (CPVC) o 2, 3, 4, 6 (PVC sanitario); vacía = 1/2 o 4."
+            "description": "Pulgadas: 1/2, 3/4, 1 (CPVC); o 1/2, 3/4 (PVC HD) y 2, 3, 4, 6 (PVC sanitario). Vacía = 1/2 o 4."
           },
           "servicio_de_agua": {
             "anyOf": [
@@ -84916,7 +84916,7 @@
               }
             ],
             "title": "Diametro",
-            "description": "Pulgadas: 1/2, 3/4, 1 (CPVC) o 2, 3, 4, 6 (PVC sanitario); vacía = 1/2 o 4."
+            "description": "Pulgadas: 1/2, 3/4, 1 (CPVC); o 1/2, 3/4 (PVC HD) y 2, 3, 4, 6 (PVC sanitario). Vacía = 1/2 o 4."
           },
           "servicio_de_agua": {
             "anyOf": [

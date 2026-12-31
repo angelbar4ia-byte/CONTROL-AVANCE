@@ -1191,7 +1191,7 @@ export function usePropuestasDeLaInstalacionApiV1BibliotecaDeElementosInstalacio
 }
 
 /**
- * @summary Proponer los conceptos nuevos por ml del recorrido, uno por diámetro (claves provisionales EJ-870…876, sin precio ni destajo; los autoriza Control de obra)
+ * @summary Proponer los conceptos nuevos por ml del recorrido, uno por diámetro (claves provisionales EJ-870…878, sin precio ni destajo; los autoriza Control de obra)
  */
 export const proponerConceptoDeLaInstalacionApiV1BibliotecaDeElementosInstalacionHidrosanitariaClavePropuestasConceptoPost =
   (
@@ -1275,7 +1275,7 @@ export type ProponerConceptoDeLaInstalacionApiV1BibliotecaDeElementosInstalacion
   void | HTTPValidationError;
 
 /**
- * @summary Proponer los conceptos nuevos por ml del recorrido, uno por diámetro (claves provisionales EJ-870…876, sin precio ni destajo; los autoriza Control de obra)
+ * @summary Proponer los conceptos nuevos por ml del recorrido, uno por diámetro (claves provisionales EJ-870…878, sin precio ni destajo; los autoriza Control de obra)
  */
 export const useProponerConceptoDeLaInstalacionApiV1BibliotecaDeElementosInstalacionHidrosanitariaClavePropuestasConceptoPost =
   <TError = void | HTTPValidationError, TContext = unknown>(
@@ -2698,7 +2698,7 @@ export function useCalculoDeLasInstalacionesApiV1ZonasDeLosaZonaIdInstalacionesH
 }
 
 /**
- * @summary Proponer los conceptos nuevos por ml (EJ-870…876) de los diámetros que los recorridos de la zona usan; idempotente
+ * @summary Proponer los conceptos nuevos por ml (EJ-870…878) de los diámetros que los recorridos de la zona usan; idempotente
  */
 export const proponerConceptosDeLasInstalacionesApiV1ZonasDeLosaZonaIdInstalacionesHidrosanitariasProponerConceptosPost =
   (
@@ -2782,7 +2782,7 @@ export type ProponerConceptosDeLasInstalacionesApiV1ZonasDeLosaZonaIdInstalacion
   HTTPValidationError;
 
 /**
- * @summary Proponer los conceptos nuevos por ml (EJ-870…876) de los diámetros que los recorridos de la zona usan; idempotente
+ * @summary Proponer los conceptos nuevos por ml (EJ-870…878) de los diámetros que los recorridos de la zona usan; idempotente
  */
 export const useProponerConceptosDeLasInstalacionesApiV1ZonasDeLosaZonaIdInstalacionesHidrosanitariasProponerConceptosPost =
   <TError = HTTPValidationError, TContext = unknown>(

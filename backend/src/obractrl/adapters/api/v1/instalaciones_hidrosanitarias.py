@@ -1,7 +1,7 @@
 """La instalación hidrosanitaria como elementos (SAL-HID, SAL-SAN, REC-HID, REC-SAN): ficha, cálculo, salidas y recorridos de la zona y propuesta de sus conceptos nuevos.
 
 - **Biblioteca** (`/biblioteca-de-elementos/instalacion-hidrosanitaria/…`): la ficha del elemento (aparatos con los conceptos del catálogo que toma cada uno y el tubo que ya trae su
-  salida; o los diámetros del recorrido con su concepto nuevo propuesto EJ-870…876), el **cálculo suelto** (no guarda nada ni pide sesión) y la propuesta de los conceptos nuevos (regla
+  salida; o los diámetros del recorrido con su concepto nuevo propuesto EJ-870…878), el **cálculo suelto** (no guarda nada ni pide sesión) y la propuesta de los conceptos nuevos (regla
   F7). Se registra **antes** que las de la biblioteca: `/biblioteca-de-elementos/{clave}/calcular` también casaría.
 - **Zona** (`/zonas-de-losa/{zona_id}/instalaciones-hidrosanitarias`): las salidas (un punto del plano por aparato) y los recorridos (una línea con diámetro) y las **conexiones** de cada
   recorrido con las salidas que alimenta; su **cálculo** con lo que hay en el plano y la base. El recorrido solo cuenta el exceso sobre el tubo de las salidas conectadas. Todos los roles que
@@ -121,7 +121,7 @@ class ParametrosDeLaSalida(BaseModel):
 
 
 class ParametrosDelRecorrido(BaseModel):
-    diametro: str | None = Field(default=None, description="Pulgadas: 1/2, 3/4, 1 (CPVC) o 2, 3, 4, 6 (PVC sanitario); vacía = 1/2 o 4.")
+    diametro: str | None = Field(default=None, description="Pulgadas: 1/2, 3/4, 1 (CPVC); o 1/2, 3/4 (PVC HD) y 2, 3, 4, 6 (PVC sanitario). Vacía = 1/2 o 4.")
     servicio_de_agua: Literal["fria", "caliente"] | None = Field(default=None, description="Solo la hidráulica.")
     subida_m: float | None = Field(default=None, ge=0, le=30, description="El tubo que sube a Planta Alta y no se ve en la planta, en metros.")
 
@@ -383,7 +383,7 @@ async def propuestas_de_la_instalacion(clave: str, caso_uso: GestionarPropuestas
     "/biblioteca-de-elementos/instalacion-hidrosanitaria/{clave}/propuestas/concepto",
     response_model=ResultadoDeProponer,
     status_code=status.HTTP_201_CREATED,
-    summary="Proponer los conceptos nuevos por ml del recorrido, uno por diámetro (claves provisionales EJ-870…876, sin precio ni destajo; los autoriza Control de obra)",
+    summary="Proponer los conceptos nuevos por ml del recorrido, uno por diámetro (claves provisionales EJ-870…878, sin precio ni destajo; los autoriza Control de obra)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN))],
     responses=_PROPONEN,
 )
@@ -454,7 +454,7 @@ async def calculo_de_las_instalaciones(zona_id: UUID, caso_uso: GestionarInstala
     "/zonas-de-losa/{zona_id}/instalaciones-hidrosanitarias/proponer-conceptos",
     response_model=ResultadoDeProponer,
     status_code=status.HTTP_201_CREATED,
-    summary="Proponer los conceptos nuevos por ml (EJ-870…876) de los diámetros que los recorridos de la zona usan; idempotente",
+    summary="Proponer los conceptos nuevos por ml (EJ-870…878) de los diámetros que los recorridos de la zona usan; idempotente",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN))],
 )
 async def proponer_conceptos_de_las_instalaciones(zona_id: UUID, ctx: ContextoActual, caso_uso: GestionarInstalacionesHidrosanitariasDep) -> ResultadoDeProponer:

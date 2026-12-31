@@ -61,7 +61,7 @@ _CAPITULO_DE_LAS_EJ: tuple[tuple[int, int, str], ...] = (
     (850, 851, "EST"),  # muro de concreto
     (860, 860, "EST"),  # zapata corrida
     (870, 872, "IHD"),  # tubería hidráulica
-    (873, 876, "ISN"),  # tubería sanitaria
+    (873, 878, "ISN"),  # tubería sanitaria
     (880, 880, "IGAS"),  # tubería de gas
     (890, 898, "IEC"),  # ducto y cable eléctricos
 )

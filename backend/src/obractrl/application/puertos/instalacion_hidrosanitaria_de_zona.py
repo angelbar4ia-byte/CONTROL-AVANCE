@@ -51,6 +51,10 @@ class RepositorioInstalacionesHidrosanitariasDeZona(Protocol):
         """`auto` si el sistema trazó el recorrido desde su salida, `manual` si lo trazó o ajustó el usuario (0175)."""
         ...
 
+    async def fijar_diametro(self, instalacion_id: UUID, diametro: str) -> None:
+        """El diámetro del recorrido que el sistema trazó: el del tubo que trae su salida (0242)."""
+        ...
+
     async def fijar_espacio(self, instalacion_id: UUID, espacio_id: UUID | None) -> None:
         """El espacio del recorrido que el sistema trazó: sigue al de su salida (0175)."""
         ...
