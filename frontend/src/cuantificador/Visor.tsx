@@ -563,8 +563,13 @@ export function Visor({
   const [arrastreCastillo, setArrastreCastillo] = useState<{ id: string; x: number; y: number; distancia: number } | null>(null);
   function empezarArrastreCastillo(e: React.PointerEvent, c: CastilloVisible) {
     if (e.button !== 0) return;
+    if (pasaAlPlano(e, castilloElegidoId === c.id)) {
+      toqueEnCastillo.current = { dedo: e.pointerId, id: c.id };
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
+    const dedo = apartarElDedo(e);
     onElegirCastillo?.(c.id);
     const linea = lineaDelVano(c.trazoId);
     if (!linea) return;
@@ -573,6 +578,7 @@ export function Visor({
     let ultimo: { id: string; x: number; y: number; distancia: number } | null = null;
     let cancelado = false;
     const alMover = (ev: PointerEvent) => {
+      if (dedo.esOtro(ev)) return;
       const q = aPlano(ev.clientX, ev.clientY);
       if (ultimo === null && Math.hypot(q[0] - origen[0], q[1] - origen[1]) < umbral) return;
       const sobre = proyectarEnPolilinea(q, linea);
@@ -585,7 +591,13 @@ export function Visor({
       cancelado = true;
       alSoltar();
     };
-    const alSoltar = () => {
+    const cancelar = () => {
+      cancelado = true;
+      alSoltar();
+    };
+    const alSoltar = (ev?: PointerEvent) => {
+      if (ev && dedo.esOtro(ev)) return;
+      dedo.dejar();
       window.removeEventListener('pointermove', alMover);
       window.removeEventListener('pointerup', alSoltar);
       window.removeEventListener('keydown', alTeclear);
@@ -597,20 +609,56 @@ export function Visor({
     window.addEventListener('pointermove', alMover);
     window.addEventListener('pointerup', alSoltar);
     window.addEventListener('keydown', alTeclear);
+    dedo.alSumarseOtro(cancelar);
+  }
+
+  // Con el dedo, lo que no está elegido no se agarra: el gesto es del plano (desplaza o pellizca) y un toque corto lo elige. Lo elegido sí se arrastra,
+  // y un segundo dedo antes de soltar cancela sin moverlo y sigue el pellizco. Con ratón y con lápiz no cambia nada.
+  const toqueEnCastillo = useRef<{ dedo: number; id: string } | null>(null);
+  const pasaAlPlano = (e: React.PointerEvent, elegido: boolean) => e.pointerType === 'touch' && (!elegido || punteros.current.size > 0);
+  function apartarElDedo(e: React.PointerEvent) {
+    const { pointerId, pointerType, clientX, clientY } = e;
+    const tactil = pointerType === 'touch';
+    // El plano tiene que saber de este dedo para pellizcar con el segundo.
+    if (tactil) punteros.current.set(pointerId, { x: clientX, y: clientY });
+    let quitar = () => {};
+    return {
+      esOtro: (ev: PointerEvent) => tactil && ev.pointerId !== pointerId,
+      alSumarseOtro(cancelar: () => void) {
+        if (!tactil) return;
+        const alBajar = (ev: PointerEvent) => {
+          if (ev.pointerType === 'touch' && ev.pointerId !== pointerId) cancelar();
+        };
+        const alPerderlo = (ev: PointerEvent) => {
+          if (ev.pointerId !== pointerId) return;
+          punteros.current.delete(pointerId);
+          cancelar();
+        };
+        window.addEventListener('pointerdown', alBajar, true);
+        window.addEventListener('pointercancel', alPerderlo);
+        quitar = () => {
+          window.removeEventListener('pointerdown', alBajar, true);
+          window.removeEventListener('pointercancel', alPerderlo);
+        };
+      },
+      dejar: () => quitar(),
+    };
   }
 
   // La marca de un artefacto se arrastra como un castillo: se ve en su lugar nuevo, se manda al soltar y Esc la deja donde estaba. Sin moverla, elige su trazo.
   const [arrastreMarca, setArrastreMarca] = useState<{ trazoId: string; dx: number; dy: number } | null>(null);
   function empezarArrastreMarca(e: React.PointerEvent, trazoId: string) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || pasaAlPlano(e, elegidosDelPlano.has(trazoId))) return;
     e.stopPropagation();
     e.preventDefault();
+    const dedo = apartarElDedo(e);
     const origen = aPlano(e.clientX, e.clientY);
     const umbral = 4 * porPixel;
     const agregar = e.shiftKey || e.ctrlKey || e.metaKey;
     let ultimo: { trazoId: string; dx: number; dy: number } | null = null;
     let cancelado = false;
     const alMover = (ev: PointerEvent) => {
+      if (dedo.esOtro(ev)) return;
       const q = aPlano(ev.clientX, ev.clientY);
       const dx = q[0] - origen[0];
       const dy = q[1] - origen[1];
@@ -623,7 +671,13 @@ export function Visor({
       cancelado = true;
       alSoltar();
     };
-    const alSoltar = () => {
+    const cancelar = () => {
+      cancelado = true;
+      alSoltar();
+    };
+    const alSoltar = (ev?: PointerEvent) => {
+      if (ev && dedo.esOtro(ev)) return;
+      dedo.dejar();
       window.removeEventListener('pointermove', alMover);
       window.removeEventListener('pointerup', alSoltar);
       window.removeEventListener('keydown', alTeclear);
@@ -635,6 +689,7 @@ export function Visor({
     window.addEventListener('pointermove', alMover);
     window.addEventListener('pointerup', alSoltar);
     window.addEventListener('keydown', alTeclear);
+    dedo.alSumarseOtro(cancelar);
   }
 
   // El dibujo del plano. La escena se rehace al cambiar los datos, la escala de la vista o lo elegido; no al moverla ni al mover el cursor.
@@ -838,6 +893,12 @@ export function Visor({
     if (alSoltarPuntero(e)) return;
     const g = gesto.current;
     gesto.current = null;
+    const castillo = toqueEnCastillo.current;
+    toqueEnCastillo.current = null;
+    if (g && !g.movido && !g.soloMueve && castillo?.dedo === e.pointerId) {
+      onElegirCastillo?.(castillo.id);
+      return;
+    }
     if (g && !g.movido && g.soloMueve && e.button === 2 && onMenuVano) {
       // Un vano bajo el cursor tiene su propio menú (hoja, mover, quitar).
       const q = aPlano(e.clientX, e.clientY);

@@ -101,8 +101,9 @@ function puntoUnico(geometria: GeometriaGeoJson): Punto | null {
 export function marcoDelVano(c: Pick<ArtefactoColocado, 'cara_derecha' | 'cara_izquierda' | 'medidas'>): MarcoDeVano {
   // Solo el de cantera: un marco de madera o de herrería no se dibuja así.
   const marcos = (c.medidas ?? []).filter((m) => /marco.*cantera|cantera.*marco/i.test(m.nombre));
-  const porFuera = marcos.some((m) => !/interior/i.test(m.nombre));
-  const porDentro = marcos.some((m) => /interior/i.test(m.nombre));
+  // La cara la dice el servidor; el renglón que no depende de la cara se dibuja por fuera.
+  const porFuera = marcos.some((m) => m.cara !== 'interior');
+  const porDentro = marcos.some((m) => m.cara === 'interior');
   const lados = [
     [-1, c.cara_izquierda ?? null],
     [1, c.cara_derecha ?? null],

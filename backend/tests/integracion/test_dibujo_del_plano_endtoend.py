@@ -52,6 +52,11 @@ async def test_como_abre_se_elige_en_el_tipo_lo_leen_los_vanos_puestos_y_no_muev
         return await metros(casa), piezas, [(x["caras"], x["medidas"]) for x in colocados]
 
     antes = await todo()
+    # Cada renglón dice en qué cara se pone: la pantalla no lo lee de su nombre.
+    ((_caras, medidas),) = antes[2]
+    assert medidas and all(m["cara"] in ("interior", "fachada", None) for m in medidas), medidas
+    de_cantera = {m["nombre"]: m["cara"] for m in medidas if m["nombre"].startswith("Marco de cantera")}
+    assert de_cantera == {n: ("interior" if n.endswith("interior") else "fachada") for n in de_cantera}, medidas
     ruta = f"{API}/vanos-version/{p1['id']}"
     assert (await ok(await control.patch(ruta, json={"como_abre": "dos_hojas"})))["como_abre"] == "dos_hojas"
     (ya_puesta,) = await ok(await control.get(f"{API}/planos/{hoja}/vanos"))

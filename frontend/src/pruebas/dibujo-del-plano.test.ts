@@ -107,9 +107,9 @@ const colocado = (mas: Partial<ArtefactoColocado>): ArtefactoColocado => ({
   id: 'c', trazo_id: null, vano_id: null, en_trazo: 't', plano_id: 'p', artefacto_id: 'a', raiz_id: 'r', version: 1, nombre: 'Pieza', forma: 'punto', simbolo: null,
   tipo: null, espacio_id: null, opciones: {}, version_para_actualizar: null, ...mas,
 });
-const medida = (nombre: string) => ({ uid: nombre, nombre, concepto_id: 'x', clave: 'ACA', unidad: 'ml', cantidad: '1' });
+const medida = (nombre: string, cara = 'fachada') => ({ uid: nombre, nombre, concepto_id: 'x', clave: 'ACA', unidad: 'ml', cantidad: '1', cara });
 const DE_FACHADA = [medida('Marco de cantera de fachada'), medida('Sellado del marco de fachada')];
-const POR_DENTRO = [...DE_FACHADA, medida('Marco de cantera interior')];
+const POR_DENTRO = [...DE_FACHADA, medida('Marco de cantera interior', 'interior')];
 
 describe('el marco de cantera', () => {
   const lados = { cara_izquierda: 'fachada', cara_derecha: 'interior' } as const;

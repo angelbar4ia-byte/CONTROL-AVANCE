@@ -91943,6 +91943,18 @@
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cantidad"
+          },
+          "cara": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara",
+            "description": "La cara del muro en que se pone: `interior`, `fachada` o vacía si no depende de la cara."
           }
         },
         "type": "object",

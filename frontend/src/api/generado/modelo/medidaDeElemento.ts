@@ -5,6 +5,7 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { MedidaDeElementoCara } from "./medidaDeElementoCara";
 
 export interface MedidaDeElemento {
   uid: string;
@@ -14,4 +15,6 @@ export interface MedidaDeElemento {
   unidad: string;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   cantidad: string;
+  /** La cara del muro en que se pone: `interior`, `fachada` o vacía si no depende de la cara. */
+  cara?: MedidaDeElementoCara;
 }

@@ -2915,6 +2915,7 @@ export type * from "./medicionRespuestaParentId";
 export * from "./medicionRespuestaTipo";
 export * from "./medidaCuantificacion";
 export type * from "./medidaDeElemento";
+export type * from "./medidaDeElementoCara";
 export type * from "./medidaDeLosRecorridosElectricos";
 export type * from "./mezclaCalculada";
 export type * from "./modificacionPeticion";

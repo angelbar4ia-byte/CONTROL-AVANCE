@@ -177,3 +177,65 @@ test.describe('Cuantificador · el dibujo del plano', () => {
     await expect(marcaDelWc).toHaveCount(1);
   });
 });
+
+test.describe('Cuantificador · el dibujo del plano con el dedo', () => {
+  test.setTimeout(90_000);
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
+
+  test('desplazar desde un mueble no lo mueve; un toque lo elige y, elegido, se arrastra; un segundo dedo lo suelta donde estaba', async ({ page, context, request }) => {
+    const e = await prepararPlano(request);
+    const puntos = async () =>
+      (await llamarApi<{ features: { geometry: { type: string; coordinates: number[] } }[] }>(request, 'control', 'GET', `/planos/${e.planoId}/trazos`)).features
+        .filter((f) => f.geometry.type === 'Point')
+        .map((f) => f.geometry.coordinates.map(Math.round).join(','))
+        .sort();
+    await entrarComo(page, 'control');
+    await page.goto(`/cuantificador?obra=${e.obraId}&plano=${e.planoId}`);
+    const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
+    await planoQuieto(page, lienzo);
+
+    const cdp = await context.newCDPSession(page);
+    type Dedo = { x: number; y: number };
+    const dedos = (type: string, ...p: Dedo[]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: p.map((q, id) => ({ ...q, id })) });
+    const arrastrar = async (de: Dedo, dx: number) => {
+      await dedos('touchStart', de);
+      for (let i = 1; i <= 6; i += 1) await dedos('touchMove', { x: de.x + (dx * i) / 6, y: de.y });
+      await dedos('touchEnd');
+    };
+    const zona = page.getByTestId('zona-de-mueble');
+    const centro = async () => {
+      const c = (await zona.boundingBox())!;
+      return { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+    };
+    const elegidos = lienzo.locator('[data-trazo-id].is-selected');
+    const antes = await puntos();
+
+    // Sin elegir, arrastrar encima del WC desplaza el plano.
+    const primero = await centro();
+    await arrastrar(primero, 60);
+    await expect.poll(async () => Math.round((await centro()).x - primero.x)).toBeGreaterThan(30);
+    expect(await puntos()).toEqual(antes);
+    await expect(elegidos).toHaveCount(0);
+
+    // Un toque lo elige.
+    const toque = await centro();
+    await dedos('touchStart', toque);
+    await dedos('touchEnd');
+    await expect(elegidos).toHaveAttribute('data-trazo-id', (await zona.getAttribute('data-zona-de'))!);
+
+    // Elegido, un segundo dedo cancela el arrastre sin moverlo.
+    const a = await centro();
+    await dedos('touchStart', a);
+    await dedos('touchMove', { x: a.x + 40, y: a.y });
+    await dedos('touchStart', { x: a.x + 40, y: a.y }, { x: a.x + 200, y: a.y });
+    await dedos('touchMove', { x: a.x + 30, y: a.y }, { x: a.x + 230, y: a.y });
+    await dedos('touchEnd');
+    await planoQuieto(page, lienzo);
+    expect(await puntos()).toEqual(antes);
+
+    // Elegido, el dedo lo arrastra.
+    await expect(elegidos).toHaveCount(1);
+    await arrastrar(await centro(), 60);
+    await expect.poll(puntos).not.toEqual(antes);
+  });
+});
