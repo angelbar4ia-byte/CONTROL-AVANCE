@@ -54,8 +54,8 @@ class MedidorDeAcabados:
         caras: dict[UUID, list[CaraDeMuro]] = {e: [] for e in pedidos}
         por_hoja: dict[tuple[str, int], list[UUID]] = {}
         for espacio_id, e in pedidos.items():
-            # Uno dibujado a mano no sigue a la red: no tiene caras que medir.
-            if e["contorno_origen"] == "red":
+            # Uno dibujado a mano no sigue a la red, y uno que se abrió conserva un contorno viejo: ninguno tiene caras que medir.
+            if e["contorno_origen"] == "red" and e["recinto_cerrado"]:
                 por_hoja.setdefault((str(e["plano_id"]), int(e["version_plano"])), []).append(espacio_id)
         if not por_hoja:
             return caras

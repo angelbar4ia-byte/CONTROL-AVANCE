@@ -350,3 +350,23 @@ async def test_el_azulejo_de_dos_cuartos_bajo_un_muro_de_una_pieza_no_cambia_al_
     p = await control.post(f"{API}/red-de-muros/tramos/{trazo}/partir", json={"distancia_m": "4"})
     assert p.status_code == 200, p.text
     await revisar()
+
+
+async def test_un_cuarto_que_se_abre_deja_de_contar_su_azulejo_y_avisa_hasta_cerrarse(escenario: Escenario, control: httpx.AsyncClient) -> None:
+    ids = await _catalogo_y_arbol(escenario, ("AZULEJO",))
+    plano, _ = await _recamara(control, escenario, ids)
+    assert (await _elegir(control, "recamara", azulejo_concepto_id=ids["AZULEJO"], azulejo_altura_m="1.2")).status_code == 200
+    esperado = (D("3.85") * 2 + D("2.85") * 2) * D("1.2")
+    assert await _medido(escenario, ids["actividad_AZULEJO"]) == esperado
+
+    # Sin uno de sus muros el cuarto conserva su último contorno, pero ya no se mide contra él.
+    muro = (await control.get(f"{API}/planos/{plano}/red-de-muros", params={"version_plano": 1})).json()["tramos"][-1]
+    assert (await control.delete(f"{API}/trazos/{muro['trazo_id']}")).status_code == 200
+    linea = (await _lineas(control, escenario))["azulejo|Azulejo"]
+    assert linea["cuenta"] is False and linea["estado"] == "sin_medida" and "ningún muro de la red" in linea["aviso"]
+    assert await _medido(escenario, ids["actividad_AZULEJO"]) is None
+
+    await _tramo(control, plano, escenario, muro["nodo_ini_id"], muro["nodo_fin_id"])
+    linea = (await _lineas(control, escenario))["azulejo|Azulejo"]
+    assert linea["cuenta"] is True and D(str(linea["cantidad"])) == esperado
+    assert await _medido(escenario, ids["actividad_AZULEJO"]) == esperado
