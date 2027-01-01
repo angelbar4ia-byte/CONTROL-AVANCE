@@ -77,6 +77,8 @@ export interface DatosDelDibujo {
   readonly lineas: readonly LineaADibujar[];
   readonly muebles: readonly PiezaADibujar[];
   readonly salidas: readonly PiezaADibujar[];
+  /** Las salidas sin símbolo (un punto suelto) que van en un circuito: el plano les pone su número. */
+  readonly numeros: readonly { readonly id: string; readonly punto: Punto; readonly circuito: number }[];
   readonly origenes: readonly OrigenADibujar[];
   readonly marcos: ReadonlyMap<string, MarcoDeVano>;
   /** Los trazos que la capa dibuja: su figura de siempre se queda (para tocarla) pero no se ve. */
@@ -213,6 +215,12 @@ export function datosDelDibujo(trazos: readonly TrazoDeDatos[], colocados: reado
     dibujados.add(origen.trazo_id);
   }
 
+  const conPieza = new Set(colocados.map((c) => c.trazo_id));
+  const numeros = trazos.flatMap((t) => {
+    const punto = t.properties.circuito != null && !conPieza.has(String(t.id)) ? puntoUnico(t.geometry) : null;
+    return punto ? [{ id: String(t.id), punto, circuito: t.properties.circuito! }] : [];
+  });
+
   const categorias = new Map<string, Categoria>();
   const poner = (id: string, c: Categoria | null) => c && categorias.set(id, c);
   muros.forEach((m) => poner(m.id, 'muros'));
@@ -222,5 +230,5 @@ export function datosDelDibujo(trazos: readonly TrazoDeDatos[], colocados: reado
   salidas.forEach((s) => poner(s.id, categoriaDeServicio(SALIDAS[s.clave]!.servicio)));
   origenes.forEach((q) => poner(q.id, categoriaDeServicio(q.clase)));
 
-  return { unidadesPorMetro: u, muros, losas, tubos, lineas, muebles, salidas, origenes, marcos, dibujados, categorias };
+  return { unidadesPorMetro: u, muros, losas, tubos, lineas, muebles, salidas, numeros, origenes, marcos, dibujados, categorias };
 }

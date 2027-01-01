@@ -16,7 +16,7 @@ export interface EspacioPeticion {
    * @maxLength 60
    */
   nombre: string;
-  /** La clave de un tipo del catálogo (`/tipos-de-espacio`); sin él, «otro». No cambia ningún cálculo. */
+  /** La clave de un tipo del catálogo (`/tipos-de-espacio`); sin él, «otro». Solo «cocina» cambia algo: sus contactos van en un circuito eléctrico aparte. */
   tipo?: EspacioPeticionTipo;
   /** El nivel donde está (informativo). */
   nivel_id?: EspacioPeticionNivelId;

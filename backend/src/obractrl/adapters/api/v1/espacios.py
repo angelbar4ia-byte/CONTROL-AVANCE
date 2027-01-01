@@ -29,7 +29,7 @@ _ESCRIBE = {403: {"description": "Solo Control de obra edita los espacios."}, 40
 
 class EspacioPeticion(BaseModel):
     nombre: str = Field(min_length=1, max_length=60, description="Nombre del espacio (único en la obra), p. ej. «Recámara 1».")
-    tipo: str | None = Field(default=None, max_length=40, description="La clave de un tipo del catálogo (`/tipos-de-espacio`); sin él, «otro». No cambia ningún cálculo.")
+    tipo: str | None = Field(default=None, max_length=40, description="La clave de un tipo del catálogo (`/tipos-de-espacio`); sin él, «otro». Solo «cocina» cambia algo: sus contactos van en un circuito eléctrico aparte.")
     nivel_id: UUID | None = Field(default=None, description="El nivel donde está (informativo).")
     area_m2: Decimal | None = Field(default=None, gt=0, le=100000, description="m² del espacio, si se conocen.")
 

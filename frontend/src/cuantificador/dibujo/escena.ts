@@ -441,6 +441,17 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     }
   }
 
+  // El número de circuito de las salidas que son un punto suelto, con la marca de siempre.
+  for (const s of oculta(categoriaDeServicio('el')) || lejos ? [] : datos.numeros) {
+    const c = P(s.punto);
+    if (s.circuito === o.circuitoAbierto) meter('halo', s.id, circulo(c[0], c[1], radio * 2 + 3, 'e-halo'));
+    const l = radio + 7;
+    peticiones.push({
+      id: s.id, texto: `C${s.circuito}`, clase: 'r-salida r-circuito s-el', prioridad: PRIORIDAD.circuito, letra: 10,
+      lugares: ([[l, -l], [-l, -l], [l, l], [-l, l]] as Punto[]).map((d) => lugar(c, d)),
+    });
+  }
+
   const esquinasDeLosa = (o.pildoras ?? []).map((p) => {
     const anillo = p.anillo.map((q) => ver(P(q)));
     const libre = esquinaLibre(anillo, p.ancho, p.alto, [...ocupado, ...paredes], recorridos);

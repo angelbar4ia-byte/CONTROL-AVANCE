@@ -119,7 +119,13 @@ export function PanelDeCircuitos({ planoId, puedeEditar, onCambio, onError }: Pr
       ))}
       {circuitos.map((c) => (
         <div key={c.id} className="mct__bloque" data-testid="circuito" data-numero={c.numero}>
-          <button type="button" className="btn btn--sm" aria-expanded={abierto === c.numero} onClick={() => abrir(abierto === c.numero ? null : c.numero)}>
+          <button
+            type="button"
+            className="btn btn--sm"
+            // El renglón es largo y el panel angosto: se parte en vez de empujarlo de lado.
+            style={{ whiteSpace: 'normal', textAlign: 'left', height: 'auto', width: '100%' }}
+            aria-expanded={abierto === c.numero}
+            onClick={() => abrir(abierto === c.numero ? null : c.numero)}>
             {renglonDelCircuito(c)}
           </button>
           {c.a_mano && <span className="badge badge--warn">a mano</span>}
