@@ -21,6 +21,12 @@ from obractrl.domain.cuantificacion.circuitos_electricos import (
     planear,
     repartir_exceso,
 )
+from obractrl.domain.cuantificacion.instalacion_electrica import (
+    Conectada,
+    EntradaDeRecorrido,
+    calcular_recorrido,
+    repartir_por_circuito,
+)
 from obractrl.domain.cuantificacion.recorrido_automatico import longitud
 
 # ── La casa de la muestra: metros ─────────────────────────────────────────────────────────────────────────
@@ -384,3 +390,35 @@ def test_propiedad_del_reparto() -> None:
         assert sum(partes) == pytest.approx(max(0.0, sum(m for m, _ in renglones) - sum(t for _, t in renglones)))
         for parte, (medido, trae) in zip(partes, renglones, strict=True):
             assert 0 <= parte <= max(0.0, medido - trae) + 1e-9
+
+
+# ── El exceso por circuito y la tierra, en el cálculo del recorrido ───────────────────────────────────────
+
+
+def _cable(salida: str, largo: float, trae: float = 0.0, **campos: object) -> EntradaDeRecorrido:
+    tubo = ({"material": "cable", "diametro": "12", "metros": trae},) if trae else ()
+    return EntradaDeRecorrido(
+        elemento_clave="REC-CAB", largo_m=largo, calibre="12", conectadas=(Conectada(salida_id=salida, aparato="contacto", tubo=tubo),), **campos  # type: ignore[arg-type]
+    )
+
+
+def test_la_tierra_es_un_segundo_concepto_de_un_conductor() -> None:
+    r = calcular_recorrido(_cable("a", 5.0, trae=4.0, tierra="14"))
+    assert [(c["concepto"]["clave"], c["cantidad"]) for c in r["conceptos"]] == [("EJ-896", 6.0), ("EJ-895", 5.0)]
+    assert (r["medido_m"], r["resta_m"], r["exceso_m"]) == (15.0, 4.0, 11.0)
+
+
+def test_la_tierra_del_mismo_calibre_se_suma_en_un_solo_concepto() -> None:
+    r = calcular_recorrido(_cable("a", 5.0, tierra="12"))
+    assert [(c["concepto"]["clave"], c["cantidad"]) for c in r["conceptos"]] == [("EJ-896", 15.0)]
+
+
+def test_lo_que_a_una_salida_le_sobra_lo_aprovecha_su_circuito_y_la_cuenta_cuadra() -> None:
+    entradas = [_cable("a", 2.0, trae=10.0, circuito="C2"), _cable("b", 8.0, trae=2.0, circuito="C2"), _cable("c", 8.0, trae=2.0, circuito="C3")]
+    a, b, c = (calcular_recorrido(i) for i in repartir_por_circuito(entradas))
+    # En C2: medido 4 + 16, traen 12: el circuito paga 8 (y no los 14 que pagaría b por su cuenta).
+    assert a["exceso_m"] + b["exceso_m"] == pytest.approx(8.0)
+    assert c["exceso_m"] == pytest.approx(14.0)
+    assert b["restas"][-1]["aparato"] == "Le sobra al circuito C2" and b["restas"][-1]["tubo_m"] == pytest.approx(6.0)
+    assert b["medido_m"] - b["resta_m"] == pytest.approx(b["exceso_m"])
+    assert not a["advertencias"]

@@ -30,10 +30,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from obractrl.domain.cuantificacion.artefactos_de_instalacion import armar_artefacto
+from obractrl.domain.cuantificacion.circuitos_electricos import repartir_exceso
 from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
     ErrorDeInstalacion,
 )
@@ -67,6 +68,7 @@ __all__ = [
     "familia_de",
     "normalizar_recorrido",
     "normalizar_salida",
+    "repartir_por_circuito",
     "tubo_de_salida",
 ]
 
@@ -526,6 +528,12 @@ class EntradaDeRecorrido:
     subida_m: float | None = None
     conectadas: tuple[Conectada, ...] = ()
     espacio_id: str | None = None
+    tierra: str | None = None
+    """Solo el cableado: el calibre del conductor de tierra que corre con la línea (uno) (0243)."""
+    circuito: str | None = None
+    """«C2»: el circuito de su manguera. Con él, lo que paga sale de `repartir_por_circuito` (`pagado`) (0243)."""
+    pagado: Mapping[str, float] | None = None
+    """De cada material (`"ducto"` o el calibre), lo que este recorrido paga después de aprovechar lo que a otros de su circuito les sobra."""
 
 
 def _clave_nueva(elemento_clave: str, p: Mapping[str, Any]) -> tuple[str, str]:
@@ -539,17 +547,22 @@ def calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
     return r
 
 
-def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
-    """El recorrido: largo medido (línea del plano con la escala + subida), ducto o cable de las salidas conectadas, exceso y el concepto por ml que lo paga."""
+def _medir(i: EntradaDeRecorrido) -> tuple[dict[str, Any], float, dict[str, float], list[dict[str, Any]], list[str]]:
+    """``(parámetros, trayecto, lo medido por material, las restas, avisos)``. El material es `"ducto"` o el calibre del cable: la tierra es uno más (o se suma al del mismo calibre)."""
     p = normalizar_recorrido(
         i.elemento_clave, tipo_de_ducto=i.tipo_de_ducto, diametro=i.diametro, calibre=i.calibre, conductores=i.conductores, subida_m=i.subida_m
     )
     if not _numero_valido(i.largo_m, 0.0, LARGO_MAXIMO_M) or i.largo_m <= 0:
         raise ErrorDeInstalacionElectrica(f"El largo del recorrido va de más de 0 a {LARGO_MAXIMO_M:,.0f} m.")
-    familia = familia_de(i.elemento_clave)
-    es_cable = familia == "cable"
+    es_cable = familia_de(i.elemento_clave) == "cable"
     trayecto = float(i.largo_m) + p["subida_m"]
-    medido = trayecto * p["conductores"] if es_cable else trayecto
+    medidos = {"ducto": trayecto}
+    if es_cable:
+        medidos = {p["calibre"]: trayecto * p["conductores"]}
+        if i.tierra is not None:
+            if i.tierra not in CALIBRES:
+                raise ErrorDeInstalacionElectrica(f"El calibre de tierra «{i.tierra}» no está en el catálogo: {', '.join(CALIBRES)}.")
+            medidos[i.tierra] = medidos.get(i.tierra, 0.0) + trayecto
     restas: list[dict[str, Any]] = []
     advertencias: list[str] = []
     vistas: set[str] = set()
@@ -558,32 +571,97 @@ def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
             raise ErrorDeInstalacionElectrica("Una salida solo se conecta una vez al recorrido.")
         vistas.add(c.salida_id)
         if es_cable:
-            del_material = [t for t in c.tubo if t["material"] == "cable" and t["diametro"] == p["calibre"]]
-            otros = [t for t in c.tubo if t["material"] == "cable" and t["diametro"] != p["calibre"]]
+            del_material = [t for t in c.tubo if t["material"] == "cable" and t["diametro"] in medidos]
+            otros = [t for t in c.tubo if t["material"] == "cable" and t["diametro"] not in medidos]
             if otros and not del_material:
                 advertencias.append(f"El cableado de la salida de {c.aparato} es de otro calibre ({otros[0]['diametro']}): no se resta de este recorrido de calibre {p['calibre']}.")
         else:
             del_material = [t for t in c.tubo if t["material"] in TIPOS_DE_DUCTO]
         metros = sum(float(t["metros"]) for t in del_material)
         restas.append({"salida_id": c.salida_id, "aparato": c.aparato, "variante": c.variante, "concepto": c.concepto, "tubo_m": metros, "tubo": [dict(t) for t in del_material]})
-    resta = sum(r["tubo_m"] for r in restas)
-    exceso = max(0.0, medido - resta)
+    return p, trayecto, medidos, restas, advertencias
+
+
+def _traidos(medidos: Mapping[str, float], restas: Sequence[Mapping[str, Any]]) -> dict[str, float]:
+    return {m: sum(float(t["metros"]) for r in restas for t in r["tubo"] if m == "ducto" or t["diametro"] == m) for m in medidos}
+
+
+def repartir_por_circuito(entradas: Sequence[EntradaDeRecorrido]) -> list[EntradaDeRecorrido]:
+    """Las mismas entradas con lo que paga cada una: en cada circuito, y para un mismo material, lo que a una salida le sobra lo aprovechan las demás de su manguera. Las que no van
+    en circuito quedan como están. La que no se puede medir se deja sin reparto: su cálculo dirá por qué."""
+    grupos: dict[tuple[str, ...], list[tuple[int, str, float, float]]] = {}
+    for n, i in enumerate(entradas):
+        if i.circuito is None:
+            continue
+        try:
+            p, _, medidos, restas, _ = _medir(i)
+        except ErrorDeInstalacionElectrica:
+            continue
+        traidos = _traidos(medidos, restas)
+        for m, medido in medidos.items():
+            llave = (i.circuito, m, str(p["tipo_de_ducto"]), str(p["diametro"]))
+            grupos.setdefault(llave, []).append((n, m, medido, traidos[m]))
+    pagado: dict[int, dict[str, float]] = {}
+    for renglones in grupos.values():
+        for (n, m, _, _), parte in zip(renglones, repartir_exceso([(x[2], x[3]) for x in renglones]), strict=True):
+            pagado.setdefault(n, {})[m] = parte
+    return [replace(i, pagado=pagado[n]) if n in pagado else i for n, i in enumerate(entradas)]
+
+
+def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
+    """El recorrido: largo medido (línea del plano con la escala + subida), ducto o cable de las salidas conectadas, exceso y el concepto por ml que lo paga. Un cableado con tierra de
+    otro calibre tiene dos materiales y dos conceptos."""
+    p, trayecto, medidos, restas, advertencias = _medir(i)
+    familia = familia_de(i.elemento_clave)
+    es_cable = familia == "cable"
+    traidos = _traidos(medidos, restas)
+    propios = {m: max(0.0, medido - traidos[m]) for m, medido in medidos.items()}
+    excesos = {m: float(i.pagado[m]) for m in medidos} if i.pagado is not None else propios
+    medido = sum(medidos.values())
+    traido = sum(r["tubo_m"] for r in restas)
     que = "cable" if es_cable else "ducto"
     unidad_medida = "m de conductor" if es_cable else "m"
-    if resta > medido:
-        advertencias.append(
-            f"Lo que ya traen las salidas conectadas ({resta:.2f} m de {que}) es mayor que lo medido ({medido:.2f} {unidad_medida}): el recorrido no suma. Revisa las salidas conectadas o el largo de la línea."
-        )
+    if i.pagado is None:
+        if traido > medido:
+            advertencias.append(
+                f"Lo que ya traen las salidas conectadas ({traido:.2f} m de {que}) es mayor que lo medido ({medido:.2f} {unidad_medida}): el recorrido no suma. "
+                "Revisa las salidas conectadas o el largo de la línea."
+            )
+    else:
+        compartido = sum(max(0.0, propios[m] - excesos[m]) for m in medidos)
+        if compartido > 1e-9:
+            restas.append(
+                {
+                    "salida_id": "", "aparato": f"Le sobra al circuito {i.circuito}", "variante": None, "concepto": None, "tubo_m": compartido,
+                    "tubo": [],
+                }
+            )
     if not restas:
         advertencias.append(f"El recorrido no tiene salidas conectadas: se cuenta todo lo medido. Conecta las salidas que alimenta para descontar su {que}.")
-    nuevo = CONCEPTOS_NUEVOS[_clave_nueva(i.elemento_clave, p)]
-    concepto = {
-        "parte": "recorrido", "elemento_clave": i.elemento_clave, "ref": None, "concepto": _ficha_nueva(nuevo), "toma": [que], "cantidad": exceso, "unidad": "ml",
-        "nota": (
-            f"{exceso:.2f} ml de exceso = {medido:.2f} {unidad_medida} medidos − {resta:.2f} m que ya traen {len(restas)} salidas conectadas "
-            "(concepto nuevo propuesto: no cuenta hasta autorizarse)."
-        ),
-    }
+    resta = sum(r["tubo_m"] for r in restas)
+    exceso = sum(excesos.values())
+    conectadas = len(i.conectadas)
+    conceptos: list[dict[str, Any]] = []
+    insumos: list[dict[str, Any]] = []
+    for material_medido, medido_del_material in medidos.items():
+        nuevo = CONCEPTOS_NUEVOS[_clave_nueva(i.elemento_clave, p if not es_cable else {**p, "calibre": material_medido})]
+        suyo = excesos[material_medido]
+        if len(medidos) == 1:
+            de_donde = f"{medido_del_material:.2f} {unidad_medida} medidos − {resta:.2f} m que ya traen {conectadas} salidas conectadas"
+        else:
+            de_donde = f"{medido_del_material:.2f} {unidad_medida} medidos de calibre {material_medido} − {traidos[material_medido]:.2f} m que ya traen {conectadas} salidas conectadas"
+        conceptos.append(
+            {
+                "parte": "recorrido", "elemento_clave": i.elemento_clave, "ref": None, "concepto": _ficha_nueva(nuevo), "toma": [que], "cantidad": suyo, "unidad": "ml",
+                "nota": f"{suyo:.2f} ml de exceso = {de_donde} (concepto nuevo propuesto: no cuenta hasta autorizarse).",
+            }
+        )
+        insumos.append(
+            {
+                "parte": que, "clave": nuevo["insumo"][0], "descripcion": nuevo["insumo"][1], "unidad": nuevo["insumo"][2], "cantidad": suyo * nuevo["insumo"][3],
+                "nota": f"{suyo:.2f} ml de exceso × {nuevo['insumo'][3]:g} {nuevo['insumo'][2]} por ml (rollo de 100 m en el poliducto y el cable, pieza de 50 m en el poliflex: supuesto).",
+            }
+        )
     material = {"clave": p["tipo_de_ducto"], "nombre": NOMBRE_DEL_MATERIAL[p["tipo_de_ducto"]]} if not es_cable else {"clave": "cable", "nombre": f"Cable calibre {p['calibre']}"}
     return {
         "clave": i.elemento_clave,
@@ -600,14 +678,9 @@ def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
         "restas": restas,
         "exceso_m": exceso,
         "suma": exceso > 0,
-        "insumos": [
-            {
-                "parte": que, "clave": nuevo["insumo"][0], "descripcion": nuevo["insumo"][1], "unidad": nuevo["insumo"][2], "cantidad": exceso * nuevo["insumo"][3],
-                "nota": f"{exceso:.2f} ml de exceso × {nuevo['insumo'][3]:g} {nuevo['insumo'][2]} por ml (rollo de 100 m en el poliducto y el cable, pieza de 50 m en el poliflex: supuesto).",
-            }
-        ],
-        "conceptos": [concepto],
-        "por_espacio": [{"espacio_id": i.espacio_id, "conceptos": [dict(concepto)]}],
+        "insumos": insumos,
+        "conceptos": conceptos,
+        "por_espacio": [{"espacio_id": i.espacio_id, "conceptos": [dict(c) for c in conceptos]}],
         "mano_de_obra": {
             "estado": "sin_mano_de_obra",
             "nota": "El recorrido no calcula mano de obra: el catálogo no trae destajo por ml para el ducto ni para el cable y no se inventa. El concepto propuesto va sin destajo ni precio.",
