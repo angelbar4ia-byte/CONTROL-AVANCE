@@ -307,7 +307,7 @@ def _lamina(
         elif "ac" in clases:
             notas.append("La línea cortada es agua caliente.")
         if any(f["caliente"] is None for f in filas.values()):
-            notas.append("«–» en agua caliente: no hay tubería caliente trazada hasta ese mueble.")
+            notas.append("«–» en agua caliente: ese mueble no tiene conectado un ramal de agua caliente.")
     if any(t["carril"] != 0 for t in tramos):
         notas.append("Dos tubos distintos por el mismo lugar se dibujan lado a lado.")
     if recorridos or lineas:
