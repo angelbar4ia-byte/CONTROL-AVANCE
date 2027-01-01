@@ -61,6 +61,7 @@ class RepositorioLaminasSQL:
                    (t.muro_tipo is not null or t.muro_material is not null or t.muro_plantilla_id is not null
                       or exists (select 1 from muro_tramo mt where mt.trazo_id = t.id)) as es_muro,
                    (t.version_plano < p.version) as por_revisar,
+                   to_jsonb(t)->>'pendiente_pct' as pendiente_pct, (to_jsonb(t)->>'revestimiento_de') is not null as revestimiento,
                    ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson
               from trazo t join plano p on p.id = t.plano_id
              where t.plano_id = :p and t.hueco_de is null and not t.propuesta and ST_GeometryType(t.geometria) = 'ST_LineString'
@@ -120,3 +121,22 @@ class RepositorioLaminasSQL:
             return {}
         filas = await self._filas("select clave, descripcion from insumo where clave = any(cast(:c as text[]))", c=list(claves))
         return {str(f["clave"]): str(f["descripcion"]) for f in filas if f["descripcion"]}
+
+    async def subzonas_de_la_hoja(self, plano_id: UUID) -> list[dict[str, Any]]:
+        """Las subzonas de piso de los cuartos de la hoja, con su contorno (unidades de plano) y el concepto de su piso."""
+        filas = await self._filas(
+            """
+            select s.id, s.espacio_id, s.nombre, s.concepto_id, ST_AsGeoJSON(s.geometria, 9, 0) as geojson,
+                   ST_X(ST_PointOnSurface(s.geometria)) as x, ST_Y(ST_PointOnSurface(s.geometria)) as y
+              from espacio_subzona s join espacio e on e.id = s.espacio_id
+             where e.plano_id = :p order by s.created_at, s.id
+            """,
+            p=str(plano_id),
+        )
+        return [{**f, "contorno": [anillo[:-1] for anillo in json.loads(f.pop("geojson"))["coordinates"]]} for f in filas]
+
+    async def descripciones_de_conceptos(self, ids: Collection[str]) -> dict[str, str]:
+        filas = await self._filas(
+            "select id, coalesce(nullif(btrim(descripcion), ''), clave) as nombre from concepto where id = any(cast(:i as uuid[]))", i=sorted(ids)
+        )
+        return {str(f["id"]): str(f["nombre"]) for f in filas}

@@ -15,11 +15,14 @@ export function anchoDe(texto: string, tam: number, peso: Peso = 400): number {
   return (suma * tam) / 1000;
 }
 
-/** El texto en renglones que caben en `maximo`; una palabra que sola no cabe se parte. */
+/** Los espacios donde se puede partir un renglón: todos menos el de no separar (U+00A0). */
+const DONDE_SE_PARTE = /[^\S\u00a0]+/;
+
+/** El texto en renglones que caben en `maximo`; una palabra que sola no cabe se parte. Lo unido con U+00A0 no se separa. */
 export function partir(texto: string, tam: number, maximo: number, peso: Peso = 400): string[] {
   const renglones: string[] = [];
   let actual = '';
-  for (let palabra of texto.split(/\s+/).filter(Boolean)) {
+  for (let palabra of texto.split(DONDE_SE_PARTE).filter(Boolean)) {
     const junto = actual ? `${actual} ${palabra}` : palabra;
     if (anchoDe(junto, tam, peso) <= maximo) {
       actual = junto;
@@ -35,5 +38,6 @@ export function partir(texto: string, tam: number, maximo: number, peso: Peso = 
     actual = palabra;
   }
   if (actual) renglones.push(actual);
-  return renglones;
+  // El espacio de no separar ya cumplió: se escribe como un espacio cualquiera.
+  return renglones.map((r) => r.replaceAll('\u00a0', ' '));
 }

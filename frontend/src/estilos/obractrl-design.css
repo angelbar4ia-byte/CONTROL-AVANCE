@@ -3781,6 +3781,8 @@ svg.visor { will-change: transform; }
 .laminas__grupo { border: 1px solid var(--c-line); border-radius: 6px; padding: 8px; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .laminas__grupo legend { font-size: var(--fs-sm); padding: 0 4px; }
 .laminas__casilla { display: flex; align-items: center; gap: 8px; }
+.laminas__casilla:has(input:disabled) { color: var(--c-text-mute); }
+.laminas__porque { padding-left: 24px; color: var(--c-text-mute); }
 .laminas__eje { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .laminas__eje .input { width: 100%; min-width: 0; }
 .laminas__ejes { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--c-line); padding-top: 8px; }

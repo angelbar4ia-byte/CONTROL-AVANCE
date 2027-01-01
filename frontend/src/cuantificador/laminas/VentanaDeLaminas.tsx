@@ -22,8 +22,10 @@ import { datosDelDibujo, type TrazoDeDatos } from '../dibujo/datos';
 import type { VanoDeEscena } from '../dibujo/escena';
 import { transformacionDeVista, type VistaDelPlano } from '../vista';
 
-import { laminaDeAlbanileria } from './alb';
+import { laminaDeAcabados } from './aca';
+import { laminaDeAlbanileria, type EntradaDeLamina, type ResultadoDeLamina } from './alb';
 import { EjesYNorte } from './EjesYNorte';
+import { laminaDeAgua, laminaDeDrenaje } from './instalaciones';
 import { armarJuego, norteComoSeVe, type LaminaArmada, type TipoDeLamina } from './lamina';
 import { ESCALAS, PAPELES, type Papel } from './papel';
 import { documentoSvg } from './svg';
@@ -37,10 +39,17 @@ interface Props {
   readonly onCerrar: () => void;
 }
 
-const TIPOS: readonly { tipo: TipoDeLamina; nombre: string }[] = [
-  { tipo: 'ALB', nombre: 'Albañilería (ALB)' },
-  { tipo: 'VAN', nombre: 'Puertas, ventanas y canceles (VAN)' },
+/** En el orden del juego. La eléctrica todavía no sale: se ve apagada, con su porqué. */
+const TIPOS: readonly { tipo: TipoDeLamina; nombre: string; arma: ((e: EntradaDeLamina) => ResultadoDeLamina) | null }[] = [
+  { tipo: 'ALB', nombre: 'Albañilería (ALB)', arma: laminaDeAlbanileria },
+  { tipo: 'VAN', nombre: 'Puertas, ventanas y canceles (VAN)', arma: laminaDeVanos },
+  { tipo: 'ACA', nombre: 'Acabados (ACA)', arma: laminaDeAcabados },
+  { tipo: 'ELE', nombre: 'Eléctrica (ELE)', arma: null },
+  { tipo: 'HID', nombre: 'Hidráulica (HID)', arma: laminaDeAgua },
+  { tipo: 'SAN', nombre: 'Sanitaria (SAN)', arma: laminaDeDrenaje },
 ];
+
+const SIN_ELECTRICA = 'La eléctrica llega con los circuitos.';
 
 const SIN_SERVICIO = 'Las láminas todavía no están disponibles: falta actualizar el servidor.';
 
@@ -57,7 +66,7 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
   const plantillas = useListarPlantillasApiV1MuroPlantillasGet({
     query: { enabled: (features ?? []).some((f) => f.properties.muro_plantilla_id != null && !f.properties.muro_material) },
   });
-  const [tipos, setTipos] = useState<ReadonlySet<TipoDeLamina>>(() => new Set(TIPOS.map((t) => t.tipo)));
+  const [tipos, setTipos] = useState<ReadonlySet<TipoDeLamina>>(() => new Set(TIPOS.filter((t) => t.arma).map((t) => t.tipo)));
   const [papel, setPapel] = useState<Papel>('doble_carta');
   const [escala, setEscala] = useState<number | 'auto'>('auto');
   const [cantidades, setCantidades] = useState(false);
@@ -98,12 +107,15 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
       clave: v.clave, piezas: v.piezas, bisagra: v.bisagra, ladoHoja: v.lado_hoja, aperturaGrados: v.apertura_grados, comoAbre: v.como_abre,
     }));
     const entrada = { datos, dibujo, vanos: deEscena, vista, papel, escala, cantidades, colocados: colocados.data };
-    const hechas = [
-      ...(tipos.has('ALB') ? [laminaDeAlbanileria(entrada)] : []),
-      ...(tipos.has('VAN') ? [laminaDeVanos(entrada)] : []),
-    ];
+    // Se arman todas, marcadas o no: así la que no tiene nada en esta hoja sale apagada y dice por qué.
+    const todas = new Map(TIPOS.flatMap((t) => (t.arma ? [[t.tipo, t.arma(entrada)] as const] : [])));
+    const hechas = [...todas].filter(([tipo]) => tipos.has(tipo)).map(([, h]) => h);
+    const vacias = new Map([...todas].flatMap(([tipo, h]) => (h.laminas.length === 0 && h.motivo ? [[tipo, h.motivo] as const] : [])));
     const juego = armarJuego(hechas.flatMap((h) => h.laminas), { datos, papel, fecha: hoy(), norte });
-    return { juego, escala: hechas.find((h) => h.escala !== null)?.escala ?? null, motivos: [...new Set(hechas.flatMap((h) => (h.motivo ? [h.motivo] : [])))] };
+    return {
+      juego, vacias, escala: hechas.find((h) => h.escala !== null)?.escala ?? null,
+      motivos: [...new Set(hechas.flatMap((h) => (h.motivo ? [h.motivo] : [])))],
+    };
   }, [listo, datos, features, vanos.data, colocados.data, plantillas.data, tipos, papel, escala, cantidades, vista, norte]);
 
   const descargar = async (juego: readonly LaminaArmada[]) => {
@@ -129,6 +141,8 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
   const fallo = sinServicio ? null : (laminas.error ?? trazos.error ?? vanos.error ?? colocados.error);
   // Sin ninguna lámina que enseñar, el porqué ocupa la vista previa; con alguna, lo que no salió se dice arriba de ella.
   const motivo = sinServicio ? SIN_SERVICIO : datos?.motivo_sin_laminas ?? (armado && armado.juego.length === 0 && armado.motivos.length ? armado.motivos.join('. ') : null);
+  /** Por qué no se puede marcar una lámina; `null`: sí se puede. Con la hoja entera sin láminas, el porqué ya está en la vista previa. */
+  const apagada = (tipo: TipoDeLamina) => (tipo === 'ELE' ? SIN_ELECTRICA : datos?.motivo_sin_laminas ? null : (armado?.vacias.get(tipo) ?? null));
 
   return (
     <div className="scrim">
@@ -143,16 +157,25 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
           <div className="laminas__opciones">
             <fieldset className="laminas__grupo">
               <legend>Qué láminas</legend>
-              {TIPOS.map((t) => (
-                <label key={t.tipo} className="laminas__casilla">
-                  <input
-                    type="checkbox"
-                    checked={tipos.has(t.tipo)}
-                    onChange={(e) => setTipos((s) => new Set(e.target.checked ? [...s, t.tipo] : [...s].filter((x) => x !== t.tipo)))}
-                  />
-                  {t.nombre}
-                </label>
-              ))}
+              {TIPOS.map((t) => {
+                const porQue = apagada(t.tipo);
+                return (
+                  <div key={t.tipo}>
+                    <label className="laminas__casilla">
+                      <input
+                        type="checkbox"
+                        checked={tipos.has(t.tipo) && porQue === null}
+                        disabled={porQue !== null}
+                        aria-describedby={porQue ? `lamina-${t.tipo}` : undefined}
+                        onChange={(e) => setTipos((s) => new Set(e.target.checked ? [...s, t.tipo] : [...s].filter((x) => x !== t.tipo)))}
+                      />
+                      {t.nombre}
+                    </label>
+                    {porQue && <p id={`lamina-${t.tipo}`} className="laminas__nota laminas__porque">{porQue}</p>}
+                  </div>
+                );
+              })}
+              {datos?.instalaciones?.hay_gas && <p className="laminas__nota">El gas todavía no tiene lámina.</p>}
             </fieldset>
             <label className="field">
               <span className="field__label">Papel</span>
@@ -215,7 +238,6 @@ export default function VentanaDeLaminas({ planoId, vista, puedeEditar, onCerrar
                 <button type="button" className="btn btn--sm" aria-pressed={acercada} onClick={() => setAcercada((a) => !a)}>
                   {acercada ? 'Ver completa' : 'Ver de cerca'}
                 </button>
-                {armado.motivos.map((m) => <p key={m} className="laminas__nota" role="status">{m}.</p>)}
                 {armado.juego.map((l) => (
                   <Previa key={`${l.clave}-${l.numero}`} lamina={l} papel={papel} fuentes={fuentes} acercada={acercada} />
                 ))}

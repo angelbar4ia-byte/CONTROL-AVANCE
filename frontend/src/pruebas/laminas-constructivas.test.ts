@@ -688,3 +688,42 @@ describe('VAN: la vista de frente y las bisagras', () => {
     expect(textoDe(con(SENTIDOS[0], false, false, { tipo: 'ventana', como_abre: 'corrediza', exterior: null, donde: [] })).join(' ')).not.toContain('Sin cuartos cerrados');
   });
 });
+
+describe('el rótulo de la planta de albañilería', () => {
+  const VISTAS_DE_LA_HOJA: readonly (readonly [string, VistaDelPlano])[] = [
+    ['derecha', VISTA_NORMAL],
+    ['girada 90°', { rotacionGrados: 90, volteoH: false, volteoV: false }],
+    ['en espejo', { rotacionGrados: 0, volteoH: true, volteoV: false }],
+  ];
+  const puesto = (e: EntradaDeLamina) => {
+    const nodos = juego(e)[0]!.nodos;
+    const planta = todos({ e: 'g', a: {}, h: [...nodos] }).find((x) => x.a.className === 'planta')!;
+    const nombre = nodos.find((x) => x.texto?.startsWith('PLANTA') || x.texto === 'Planta')!;
+    return { planta: todos(planta), nombre };
+  };
+
+  it.each(VISTAS_DE_LA_HOJA)('con la hoja %s en 90 × 60 cm va debajo de la planta, sin tocar cotas ni claves', (_, vista) => {
+    const { planta, nombre } = puesto({ ...variada(), vista, papel: 'noventa_por_sesenta' });
+    // El renglón ocupa desde 30 unidades sobre su línea base.
+    const arriba = Number(nombre.a.y) - 30;
+    const alturas = planta.flatMap((x): number[] => {
+      if (x.texto !== undefined) return [Number(x.a.y ?? 0)];
+      if (x.e === 'rect') return [Number(x.a.y) + Number(x.a.height)];
+      return [...String(x.a.d ?? '').matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[2]));
+    });
+    expect(Math.max(...alturas)).toBeLessThan(arriba);
+    expect(Math.max(...alturas)).toBeGreaterThan(arriba - 200);
+  });
+
+  it.each(VISTAS_DE_LA_HOJA.filter(([, v]) => v.rotacionGrados === 0))('con la hoja %s en doble carta a 1:50 sigue en la esquina', (_, vista) => {
+    const e = { ...variada(), vista };
+    expect(laminaDeAlbanileria(e).escala).toBe(50);
+    expect(Number(puesto(e).nombre.a.y)).toBeLessThan(200);
+  });
+
+  it('girada 90° en doble carta la planta sale a 1:75 y, como ahí sí hay lugar, va debajo', () => {
+    const e = { ...variada(), vista: VISTAS_DE_LA_HOJA[1]![1] };
+    expect(laminaDeAlbanileria(e).escala).toBe(75);
+    expect(Number(puesto(e).nombre.a.y)).toBeGreaterThan(1500);
+  });
+});

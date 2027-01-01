@@ -17,6 +17,8 @@ import type { LaminasRespuestaCastilloSinClave } from "./laminasRespuestaCastill
 import type { VanoDeLaTabla } from "./vanoDeLaTabla";
 import type { CuartoDeLamina } from "./cuartoDeLamina";
 import type { LaminasRespuestaCorte } from "./laminasRespuestaCorte";
+import type { LaminasRespuestaAcabados } from "./laminasRespuestaAcabados";
+import type { LaminasRespuestaInstalaciones } from "./laminasRespuestaInstalaciones";
 
 export interface LaminasRespuesta {
   plano_id: string;
@@ -43,4 +45,6 @@ export interface LaminasRespuesta {
   vanos?: VanoDeLaTabla[];
   cuartos?: CuartoDeLamina[];
   corte?: LaminasRespuestaCorte;
+  acabados?: LaminasRespuestaAcabados;
+  instalaciones?: LaminasRespuestaInstalaciones;
 }
