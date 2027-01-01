@@ -201,7 +201,7 @@ class TramoDeInstalacion(BaseModel):
     y1: float
     x2: float
     y2: float
-    clase: Literal["el", "af", "ac", "dr", "ch", "td"]
+    clase: Literal["af", "ac", "dr", "ch", "td"]
     principal: bool = Field(description="De una línea principal.")
     rotulo: str = Field(description="El diámetro del ramal o las letras de la línea.")
     estilo: int = Field(description="Cuál de los tubos de la tabla (sin contar las líneas principales).")
@@ -210,7 +210,7 @@ class TramoDeInstalacion(BaseModel):
 
 
 class TuboDeInstalacion(BaseModel):
-    clase: Literal["el", "af", "ac", "dr", "ch", "td"]
+    clase: Literal["af", "ac", "dr", "ch", "td"]
     principal: bool
     estilo: int
     texto: str

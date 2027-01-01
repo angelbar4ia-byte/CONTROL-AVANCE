@@ -1,4 +1,4 @@
-"""Las láminas de instalaciones (ELE, HID, SAN): qué tramos se dibujan y lo que dicen sus tablas.
+"""Las láminas de instalaciones (HID, SAN): qué tramos se dibujan y lo que dicen sus tablas.
 
 Aquí no se mide nada: los metros llegan del cálculo de cada recorrido y de cada línea principal; solo se agrupan por diámetro. Para dibujar, lo que
 varios recorridos comparten sale una sola vez, y dos tubos distintos por el mismo lugar salen lado a lado.

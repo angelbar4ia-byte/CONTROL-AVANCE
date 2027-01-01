@@ -1,6 +1,6 @@
-"""Las láminas de instalaciones de una hoja (ELE, HID, SAN): las salidas y los muebles que tiene, los recorridos con lo que mide cada uno (el `medido_m`
+"""Las láminas de instalaciones de una hoja (HID, SAN): las salidas y los muebles que tiene, los recorridos con lo que mide cada uno (el `medido_m`
 de su cálculo: lo dibujado más sus subidas, sin restar lo que ya traen las salidas, que es cuenta de cobro) y las líneas principales con los metros de
-sus tramos. Aquí no se vuelve a medir: se agrupa y se dice por dónde dibujar."""
+sus tramos. Aquí no se vuelve a medir: se agrupa y se dice por dónde dibujar. De la eléctrica solo van sus salidas: sus ductos llegan con los circuitos."""
 
 from __future__ import annotations
 
@@ -35,7 +35,8 @@ _MOTIVO = {
 }
 _PREFIJO = {"IEC": "electrica", "IHD": "hidraulica", "ISN": "sanitaria", "IGA": "gas"}
 _DE_LA_SALIDA = {"SAL-ELE": "electrica", "SAL-HID": "hidraulica", "SAL-SAN": "sanitaria", "SAL-GAS": "gas"}
-_DEL_RECORRIDO = {"REC-DUC": "electrica", "REC-CAB": "electrica", "REC-HID": "hidraulica", "REC-SAN": "sanitaria", "REC-GAS": "gas"}
+_DEL_RECORRIDO = {"REC-HID": "hidraulica", "REC-SAN": "sanitaria", "REC-GAS": "gas"}
+"""Los recorridos que se miden para una lámina. Los eléctricos no: sus metros salen con los circuitos."""
 _DEL_SIMBOLO = {
     "CON": "electrica", "APA": "electrica", "CEN": "electrica", "ARB": "electrica", "SPO": "electrica", "SPE": "electrica", "TV": "electrica",
     "TVA": "electrica", "VYD": "electrica", "TIM": "electrica", "ZUM": "electrica", "ACO": "electrica", "CDC": "electrica", "LLN": "hidraulica",
@@ -66,8 +67,6 @@ async def instalaciones_de_la_hoja(
     sueltas: list[dict[str, Any]] = []
     hay_gas = False
     sin_medir: dict[str, int] = {}
-    cables_con_calibre = False
-    hay_cables = False
     for zona in await zonas.zonas_de_la_obra(obra_id):
         if str(zona["plano_id"]) != str(plano_id):
             continue
@@ -82,12 +81,10 @@ async def instalaciones_de_la_hoja(
                 if clave in _DE_LA_SALIDA:
                     sueltas.append(f)
                     continue
-                servicio = _DEL_RECORRIDO[clave]
-                r = c["calculo"]
-                if clave == "REC-CAB":
-                    hay_cables = True
-                    cables_con_calibre = cables_con_calibre or bool(f.get("calibre"))
+                servicio = _DEL_RECORRIDO.get(clave)
+                if servicio is None:
                     continue
+                r = c["calculo"]
                 if r is None or str(f["trazo_id"]) not in puntos_de:
                     sin_medir[servicio] = sin_medir.get(servicio, 0) + 1
                     continue
@@ -160,9 +157,9 @@ async def instalaciones_de_la_hoja(
     for servicio in _SERVICIOS:
         salida[servicio] = _lamina(
             servicio, piezas=[p for p in piezas if servicio in p["servicios"]], recorridos=[r for r in recorridos if r["servicio"] == servicio],
-            todos=recorridos, lineas=[x for x in lineas if x["servicio"] == servicio], puntos_de=puntos_de, m=m,
+            lineas=[x for x in lineas if x["servicio"] == servicio], puntos_de=puntos_de, m=m,
             origenes=[o for o in de_origen if o["servicio"] == servicio and o.get("geojson")], gestor=electricas if servicio == "electrica" else hidrosanitarias,
-            sin_medir=sin_medir.get(servicio, 0), pendiente=pendiente, hay_cables=hay_cables, cables_con_calibre=cables_con_calibre,
+            sin_medir=sin_medir.get(servicio, 0), pendiente=pendiente,
         )
     return salida
 
@@ -197,18 +194,18 @@ async def _lineas_principales(artefactos: Any, obra_id: UUID, plano_id: UUID, pu
 
 
 def _clase(servicio: str, caliente: bool) -> str:
-    if servicio == "electrica":
-        return "el"
     if servicio == "sanitaria":
         return "dr"
     return "ac" if caliente else "af"
 
 
 def _lamina(
-    servicio: str, *, piezas: list[dict[str, Any]], recorridos: list[dict[str, Any]], todos: list[dict[str, Any]], lineas: list[dict[str, Any]],
-    puntos_de: dict[str, Any], m: float, origenes: list[dict[str, Any]], gestor: Any, sin_medir: int, pendiente: set[str], hay_cables: bool,
-    cables_con_calibre: bool,
+    servicio: str, *, piezas: list[dict[str, Any]], recorridos: list[dict[str, Any]], lineas: list[dict[str, Any]], puntos_de: dict[str, Any], m: float,
+    origenes: list[dict[str, Any]], gestor: Any, sin_medir: int, pendiente: set[str],
 ) -> dict[str, Any]:
+    if servicio == "electrica":
+        # Solo las salidas y su cuenta: ni ductos ni metros.
+        recorridos, lineas = [], []
     if not (piezas or recorridos or lineas or sin_medir):
         return {"motivo": _MOTIVO[servicio], "piezas": [], "tramos": [], "tubos": [], "muebles": [], "origenes": [], "notas": []}
     recorridos = sorted(recorridos, key=lambda r: r["trazo"])
@@ -231,10 +228,7 @@ def _lamina(
         )
     for i, (caliente, material_clave, material, diametro) in enumerate(llaves):
         del_grupo = [r for r in recorridos if (r["caliente"], r["material_clave"], r["diametro"]) == (caliente, material_clave, diametro)]
-        nombre = material[0].upper() + material[1:]
-        if servicio == "electrica":
-            texto = f'{nombre} de {diametro}"'
-        elif servicio == "hidraulica":
+        if servicio == "hidraulica":
             texto = f'Ramal de {material} de {diametro}", agua {"caliente" if caliente else "fría"}'
         else:
             texto = f'Ramal de {material} de {diametro}"'
@@ -307,12 +301,7 @@ def _lamina(
         que = {"electrica": "de donde sale la instalación eléctrica", "hidraulica": "la entrada de agua", "sanitaria": "a donde llega el drenaje"}[servicio]
         notas.append(f"«{letra}» es {que}.")
     clases = {t["clase"] for t in tramos}
-    if servicio == "electrica":
-        if piezas:
-            notas.append("Los muebles van en gris, solo para ubicar.")
-        if any(len(t["recorridos"]) > 1 for t in tramos):
-            notas.append("Donde varios ductos del mismo diámetro van juntos se dibuja una sola línea; los metros cuentan cada ducto.")
-    elif servicio == "hidraulica":
+    if servicio == "hidraulica":
         if {"af", "ac"} <= clases:
             notas.append("La línea continua es agua fría y la cortada, agua caliente: se distinguen también en blanco y negro.")
         elif "ac" in clases:
@@ -327,22 +316,14 @@ def _lamina(
     if automaticos:
         notas.append(f"{_cuantos(automaticos, 'recorrido lo trazó', 'recorridos los trazó')} el sistema: revisa por dónde va antes de construir.")
     sin_trazo = [p for p in piezas if not suyos_de[p["id"]] and p["salidas"].get(servicio)]
-    if sin_trazo:
-        if servicio == "electrica":
-            notas.append(f"Salidas sin ducto: {len(sin_trazo)}.")
-        else:
-            nombres = ", ".join(sorted({p["nombre"] for p in sin_trazo}, key=str.casefold))
-            notas.append(f"Sin {'tubería' if servicio == 'hidraulica' else 'desagüe'} trazado: {nombres}.")
+    if sin_trazo and servicio != "electrica":
+        nombres = ", ".join(sorted({p["nombre"] for p in sin_trazo}, key=str.casefold))
+        notas.append(f"Sin {'tubería' if servicio == 'hidraulica' else 'desagüe'} trazado: {nombres}.")
     if sin_medir:
         notas.append(f"Sin medir: {_cuantos(sin_medir, 'recorrido', 'recorridos')}.")
-    if servicio == "electrica":
-        if hay_cables:
-            notas.append("Esta lámina lleva los ductos; los cables no van.")
-        faltan = ["altura de cada salida", "circuitos", *([] if cables_con_calibre else ["calibre de los cables"])]
-        notas.append(f"Sin capturar: {', '.join(faltan[:-1])} y {faltan[-1]}.")
-    elif servicio == "hidraulica":
+    if servicio == "hidraulica":
         notas.append("Haz la prueba de presión antes de tapar.")
-    else:
+    elif servicio == "sanitaria":
         drenaje = [r["trazo"] for r in recorridos] + [t for linea in lineas for t in linea["trazos"]]
         sin_pendiente = sum(1 for t in drenaje if t not in pendiente)
         faltan = []

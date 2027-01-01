@@ -117448,7 +117448,6 @@
           "clase": {
             "type": "string",
             "enum": [
-              "el",
               "af",
               "ac",
               "dr",
@@ -119216,7 +119215,6 @@
           "clase": {
             "type": "string",
             "enum": [
-              "el",
               "af",
               "ac",
               "dr",

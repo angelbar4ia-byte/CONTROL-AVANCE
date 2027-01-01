@@ -11,7 +11,6 @@ export type TuboDeInstalacionClase =
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const TuboDeInstalacionClase = {
-  el: "el",
   af: "af",
   ac: "ac",
   dr: "dr",
