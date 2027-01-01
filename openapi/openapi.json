@@ -26796,6 +26796,310 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/circuitos": {
+      "get": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "El cuadro de circuitos de la hoja",
+        "operationId": "cuadro_de_circuitos_api_v1_planos__plano_id__circuitos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroDeCircuitos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja o el circuito no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Un circuito nuevo con esas salidas (solo Control de obra)",
+        "operationId": "nuevo_circuito_api_v1_planos__plano_id__circuitos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalidasDelCircuito"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroDeCircuitos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja o el circuito no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "Ese cambio no se puede hacer (salidas de otra hoja, mini split acompañado, circuito con salidas, calibre que no existe)."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/circuitos/armar": {
+      "post": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Volver a armar los circuitos de la hoja (olvida lo cambiado a mano en ellos; solo Control de obra)",
+        "operationId": "armar_circuitos_api_v1_planos__plano_id__circuitos_armar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroDeCircuitos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja o el circuito no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/circuitos-electricos/{circuito_id}": {
+      "put": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Cambiar la pastilla o el calibre (solo Control de obra)",
+        "operationId": "cambiar_circuito_api_v1_circuitos_electricos__circuito_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "circuito_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuito Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioDelCircuito"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroDeCircuitos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja o el circuito no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "Ese cambio no se puede hacer (salidas de otra hoja, mini split acompañado, circuito con salidas, calibre que no existe)."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Quitar un circuito vacío (solo Control de obra)",
+        "operationId": "quitar_circuito_api_v1_circuitos_electricos__circuito_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "circuito_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuito Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroDeCircuitos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja o el circuito no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "Ese cambio no se puede hacer (salidas de otra hoja, mini split acompañado, circuito con salidas, calibre que no existe)."
+          }
+        }
+      }
+    },
+    "/api/v1/circuitos-electricos/{circuito_id}/salidas": {
+      "put": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Pasar esas salidas a este circuito (solo Control de obra)",
+        "operationId": "pasar_salidas_al_circuito_api_v1_circuitos_electricos__circuito_id__salidas_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "circuito_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuito Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalidasDelCircuito"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuadroDeCircuitos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja o el circuito no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "Ese cambio no se puede hacer (salidas de otra hoja, mini split acompañado, circuito con salidas, calibre que no existe)."
+          }
+        }
+      }
+    },
     "/api/v1/biblioteca-de-elementos/baston/{clave}": {
       "get": {
         "tags": [
@@ -46896,6 +47200,17 @@
             "title": "Aviso De Recorrido",
             "description": "Por qué no trajo recorrido; solo en la respuesta de quien lo cambió."
           },
+          "circuito": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CircuitoDeLaSalida"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El circuito de su salida eléctrica; solo en la respuesta de quien lo cambió (0243)."
+          },
           "version_para_actualizar": {
             "anyOf": [
               {
@@ -48362,6 +48677,17 @@
             ],
             "title": "Hoja Base Id",
             "description": "La hoja base de cuyos muros salió la línea, solo con `ruteo = alineacion`."
+          },
+          "circuito": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CircuitoDeLaSalida"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo la eléctrica: el circuito en el que quedó la salida (0243)."
           }
         },
         "type": "object",
@@ -49410,6 +49736,30 @@
           "calculado"
         ],
         "title": "CPURespuesta"
+      },
+      "CableDelCircuito": {
+        "properties": {
+          "calibre": {
+            "type": "string",
+            "title": "Calibre"
+          },
+          "metros": {
+            "type": "number",
+            "title": "Metros",
+            "description": "Metros de conductor, la tierra incluida."
+          },
+          "de_mas": {
+            "type": "number",
+            "title": "De Mas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calibre",
+          "metros",
+          "de_mas"
+        ],
+        "title": "CableDelCircuito"
       },
       "Cada": {
         "type": "string",
@@ -54207,6 +54557,49 @@
         ],
         "title": "CambioDeUnidadRespuesta"
       },
+      "CambioDelCircuito": {
+        "properties": {
+          "amperes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  15,
+                  20,
+                  30,
+                  40,
+                  50
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amperes",
+            "description": "La pastilla; vacío = la que tiene."
+          },
+          "calibre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "14",
+                  "12",
+                  "10",
+                  "8"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibre",
+            "description": "El cable de todos sus recorridos; vacío = el que tiene."
+          }
+        },
+        "type": "object",
+        "title": "CambioDelCircuito"
+      },
       "CaminoDeColadoYCimbra": {
         "properties": {
           "estado": {
@@ -57511,6 +57904,144 @@
           "trazo_id"
         ],
         "title": "CimientoDeLaZonaPeticion"
+      },
+      "CircuitoDeLaSalida": {
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre",
+            "description": "Alumbrado, Contactos, Cocina, Fuerza o Mini split."
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero",
+          "nombre"
+        ],
+        "title": "CircuitoDeLaSalida"
+      },
+      "CircuitoDelCuadro": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "clase": {
+            "type": "string",
+            "title": "Clase"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "polos": {
+            "type": "integer",
+            "title": "Polos"
+          },
+          "amperes": {
+            "type": "integer",
+            "title": "Amperes"
+          },
+          "calibre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibre",
+            "description": "`null` = el catálogo no trae el cable de este circuito (mini split)."
+          },
+          "tierra": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tierra"
+          },
+          "a_mano": {
+            "type": "boolean",
+            "title": "A Mano",
+            "description": "Alguien lo cambió: ya no se rearma solo."
+          },
+          "salidas": {
+            "items": {
+              "$ref": "#/components/schemas/SalidaDelCircuito"
+            },
+            "type": "array",
+            "title": "Salidas"
+          },
+          "cuentan": {
+            "type": "integer",
+            "title": "Cuentan",
+            "description": "Las que cuentan para el límite: focos en el alumbrado, salidas en los demás."
+          },
+          "limite": {
+            "type": "integer",
+            "title": "Limite"
+          },
+          "watts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watts",
+            "description": "`null` en fuerza y mini split: sin dato."
+          },
+          "mangueras": {
+            "items": {
+              "$ref": "#/components/schemas/MangueraDelCircuito"
+            },
+            "type": "array",
+            "title": "Mangueras",
+            "description": "Vacío sin escala o sin recorridos."
+          },
+          "cables": {
+            "items": {
+              "$ref": "#/components/schemas/CableDelCircuito"
+            },
+            "type": "array",
+            "title": "Cables"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "clase",
+          "nombre",
+          "polos",
+          "amperes",
+          "calibre",
+          "tierra",
+          "a_mano",
+          "salidas",
+          "cuentan",
+          "limite",
+          "watts",
+          "mangueras",
+          "cables"
+        ],
+        "title": "CircuitoDelCuadro"
       },
       "ClaseDeInsumoRespuesta": {
         "properties": {
@@ -68128,6 +68659,57 @@
           "nombre"
         ],
         "title": "CuadrillaRespuesta"
+      },
+      "CuadroDeCircuitos": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "circuitos": {
+            "items": {
+              "$ref": "#/components/schemas/CircuitoDelCuadro"
+            },
+            "type": "array",
+            "title": "Circuitos"
+          },
+          "sin_circuito": {
+            "items": {
+              "$ref": "#/components/schemas/SalidaSinCircuito"
+            },
+            "type": "array",
+            "title": "Sin Circuito"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "por_armar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Por Armar",
+            "description": "Por qué conviene volver a armar: lo guardado no coincide con lo que saldría hoy."
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "circuitos",
+          "sin_circuito",
+          "avisos",
+          "por_armar"
+        ],
+        "title": "CuadroDeCircuitos"
       },
       "CuartoDeLamina": {
         "properties": {
@@ -91221,6 +91803,36 @@
         ],
         "title": "MamposteriaDelMuroRespuesta"
       },
+      "MangueraDelCircuito": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "title": "Tipo",
+            "description": "poliducto o poliflex."
+          },
+          "diametro": {
+            "type": "string",
+            "title": "Diametro"
+          },
+          "metros": {
+            "type": "number",
+            "title": "Metros"
+          },
+          "de_mas": {
+            "type": "number",
+            "title": "De Mas",
+            "description": "Lo que se paga de más sobre lo que ya traen sus salidas, repartido en el circuito."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "diametro",
+          "metros",
+          "de_mas"
+        ],
+        "title": "MangueraDelCircuito"
+      },
       "ManoDeObraDeLaInstalacion": {
         "properties": {
           "estado": {
@@ -112541,6 +113153,37 @@
         ],
         "title": "SalidaDelCatalogoDeGas"
       },
+      "SalidaDelCircuito": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "El id de la salida suelta o «colocado:uid» si es de un mueble."
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "espacio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "espacio"
+        ],
+        "title": "SalidaDelCircuito"
+      },
       "SalidaElectricaDelCatalogo": {
         "properties": {
           "clave": {
@@ -112693,6 +113336,61 @@
           "fecha"
         ],
         "title": "SalidaRespuesta"
+      },
+      "SalidaSinCircuito": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "El id de la salida suelta o «colocado:uid» si es de un mueble."
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "espacio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio"
+          },
+          "porque": {
+            "type": "string",
+            "title": "Porque"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "espacio",
+          "porque"
+        ],
+        "title": "SalidaSinCircuito"
+      },
+      "SalidasDelCircuito": {
+        "properties": {
+          "salidas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Salidas",
+            "description": "El id de cada salida o «colocado:uid»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "salidas"
+        ],
+        "title": "SalidasDelCircuito"
       },
       "SalidasQueCuentanDosVeces": {
         "properties": {
@@ -118151,6 +118849,34 @@
             "title": "Propuesta",
             "description": "Propuesto por una herramienta automática y aún sin revisar: no suma cantidad (0092).",
             "default": false
+          },
+          "circuito": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circuito",
+            "description": "Solo salidas y recorridos eléctricos en circuito: su número (0243)."
+          },
+          "va_por": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "techo",
+                  "piso"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Va Por",
+            "description": "Por dónde va su manguera: la losa de arriba (`techo`, línea continua) o el `piso` (punteada)."
           },
           "propuesta_origen": {
             "anyOf": [

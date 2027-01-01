@@ -8,6 +8,7 @@
 import type { AutotrazoDeLaSalidaAviso } from "./autotrazoDeLaSalidaAviso";
 import type { AutotrazoDeLaSalidaRuteo } from "./autotrazoDeLaSalidaRuteo";
 import type { AutotrazoDeLaSalidaHojaBaseId } from "./autotrazoDeLaSalidaHojaBaseId";
+import type { AutotrazoDeLaSalidaCircuito } from "./autotrazoDeLaSalidaCircuito";
 
 export interface AutotrazoDeLaSalida {
   /** Los recorridos que la salida trae (ya trazados): ducto y cableado en la eléctrica; uno en las demás. */
@@ -18,4 +19,6 @@ export interface AutotrazoDeLaSalida {
   ruteo?: AutotrazoDeLaSalidaRuteo;
   /** La hoja base de cuyos muros salió la línea, solo con `ruteo = alineacion`. */
   hoja_base_id?: AutotrazoDeLaSalidaHojaBaseId;
+  /** Solo la eléctrica: el circuito en el que quedó la salida (0243). */
+  circuito?: AutotrazoDeLaSalidaCircuito;
 }

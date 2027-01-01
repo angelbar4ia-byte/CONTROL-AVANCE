@@ -28,6 +28,8 @@ import type {
 import type {
   CalculoDeLaInstalacionElectricaPeticion,
   CalculoDeLasInstalacionesElectricasDeLaZona,
+  CambioDelCircuito,
+  CuadroDeCircuitos,
   DefinicionDeLaInstalacionElectrica,
   HTTPValidationError,
   InstalacionElectricaCalculada,
@@ -35,6 +37,7 @@ import type {
   InstalacionElectricaDeLaZonaPeticion,
   PropuestaDeEstructura,
   ResultadoDeProponer,
+  SalidasDelCircuito,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -2812,6 +2815,973 @@ export const useProponerConceptosDeLasInstalacionesElectricasApiV1ZonasDeLosaZon
   > => {
     const mutationOptions =
       getProponerConceptosDeLasInstalacionesElectricasApiV1ZonasDeLosaZonaIdInstalacionesElectricasProponerConceptosPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * @summary El cuadro de circuitos de la hoja
+ */
+export const cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet = (
+  planoId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CuadroDeCircuitos>(
+    { url: `/api/v1/planos/${planoId}/circuitos`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfiniteQueryKey =
+  (planoId?: string) => {
+    return ["infinite", `/api/v1/planos/${planoId}/circuitos`] as const;
+  };
+
+export const getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetQueryKey = (
+  planoId?: string,
+) => {
+  return [`/api/v1/planos/${planoId}/circuitos`] as const;
+};
+
+export const getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    planoId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfiniteQueryKey(
+        planoId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+      >
+    > = ({ signal }) =>
+      cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet(
+        planoId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!planoId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>>
+  >;
+export type CuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El cuadro de circuitos de la hoja
+ */
+
+export function useCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetInfiniteQueryOptions(
+      planoId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetQueryOptions = <
+  TData = Awaited<
+    ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetQueryKey(planoId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>>
+  > = ({ signal }) =>
+    cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet(
+      planoId,
+      requestOptions,
+      signal,
+    );
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!planoId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type CuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetQueryResult =
+  NonNullable<
+    Awaited<ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>>
+  >;
+export type CuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetQueryError =
+  void | HTTPValidationError;
+
+export function useCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet<
+  TData = Awaited<
+    ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet<
+  TData = Awaited<
+    ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet<
+  TData = Awaited<
+    ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El cuadro de circuitos de la hoja
+ */
+
+export function useCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet<
+  TData = Awaited<
+    ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof cuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetQueryOptions(
+      planoId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Un circuito nuevo con esas salidas (solo Control de obra)
+ */
+export const nuevoCircuitoApiV1PlanosPlanoIdCircuitosPost = (
+  planoId: string,
+  salidasDelCircuito: SalidasDelCircuito,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CuadroDeCircuitos>(
+    {
+      url: `/api/v1/planos/${planoId}/circuitos`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: salidasDelCircuito,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getNuevoCircuitoApiV1PlanosPlanoIdCircuitosPostMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof nuevoCircuitoApiV1PlanosPlanoIdCircuitosPost>>,
+    TError,
+    { planoId: string; data: SalidasDelCircuito },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof nuevoCircuitoApiV1PlanosPlanoIdCircuitosPost>>,
+  TError,
+  { planoId: string; data: SalidasDelCircuito },
+  TContext
+> => {
+  const mutationKey = ["nuevoCircuitoApiV1PlanosPlanoIdCircuitosPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof nuevoCircuitoApiV1PlanosPlanoIdCircuitosPost>>,
+    { planoId: string; data: SalidasDelCircuito }
+  > = (props) => {
+    const { planoId, data } = props ?? {};
+
+    return nuevoCircuitoApiV1PlanosPlanoIdCircuitosPost(
+      planoId,
+      data,
+      requestOptions,
+    );
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type NuevoCircuitoApiV1PlanosPlanoIdCircuitosPostMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof nuevoCircuitoApiV1PlanosPlanoIdCircuitosPost>>
+  >;
+export type NuevoCircuitoApiV1PlanosPlanoIdCircuitosPostMutationBody =
+  SalidasDelCircuito;
+export type NuevoCircuitoApiV1PlanosPlanoIdCircuitosPostMutationError = void;
+
+/**
+ * @summary Un circuito nuevo con esas salidas (solo Control de obra)
+ */
+export const useNuevoCircuitoApiV1PlanosPlanoIdCircuitosPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof nuevoCircuitoApiV1PlanosPlanoIdCircuitosPost>>,
+      TError,
+      { planoId: string; data: SalidasDelCircuito },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof nuevoCircuitoApiV1PlanosPlanoIdCircuitosPost>>,
+  TError,
+  { planoId: string; data: SalidasDelCircuito },
+  TContext
+> => {
+  const mutationOptions =
+    getNuevoCircuitoApiV1PlanosPlanoIdCircuitosPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Volver a armar los circuitos de la hoja (olvida lo cambiado a mano en ellos; solo Control de obra)
+ */
+export const armarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost = (
+  planoId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CuadroDeCircuitos>(
+    {
+      url: `/api/v1/planos/${planoId}/circuitos/armar`,
+      method: "POST",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getArmarCircuitosApiV1PlanosPlanoIdCircuitosArmarPostMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof armarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost>
+      >,
+      TError,
+      { planoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof armarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost>
+    >,
+    TError,
+    { planoId: string },
+    TContext
+  > => {
+    const mutationKey = ["armarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof armarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost>
+      >,
+      { planoId: string }
+    > = (props) => {
+      const { planoId } = props ?? {};
+
+      return armarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost(
+        planoId,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ArmarCircuitosApiV1PlanosPlanoIdCircuitosArmarPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof armarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost>
+    >
+  >;
+
+export type ArmarCircuitosApiV1PlanosPlanoIdCircuitosArmarPostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Volver a armar los circuitos de la hoja (olvida lo cambiado a mano en ellos; solo Control de obra)
+ */
+export const useArmarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof armarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost>
+      >,
+      TError,
+      { planoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof armarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost>
+  >,
+  TError,
+  { planoId: string },
+  TContext
+> => {
+  const mutationOptions =
+    getArmarCircuitosApiV1PlanosPlanoIdCircuitosArmarPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Cambiar la pastilla o el calibre (solo Control de obra)
+ */
+export const cambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut = (
+  circuitoId: string,
+  cambioDelCircuito: CambioDelCircuito,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<CuadroDeCircuitos>(
+    {
+      url: `/api/v1/circuitos-electricos/${circuitoId}`,
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      data: cambioDelCircuito,
+    },
+    options,
+  );
+};
+
+export const getCambiarCircuitoApiV1CircuitosElectricosCircuitoIdPutMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut>
+      >,
+      TError,
+      { circuitoId: string; data: CambioDelCircuito },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof cambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut>
+    >,
+    TError,
+    { circuitoId: string; data: CambioDelCircuito },
+    TContext
+  > => {
+    const mutationKey = [
+      "cambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof cambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut>
+      >,
+      { circuitoId: string; data: CambioDelCircuito }
+    > = (props) => {
+      const { circuitoId, data } = props ?? {};
+
+      return cambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut(
+        circuitoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type CambiarCircuitoApiV1CircuitosElectricosCircuitoIdPutMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof cambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut>
+    >
+  >;
+export type CambiarCircuitoApiV1CircuitosElectricosCircuitoIdPutMutationBody =
+  CambioDelCircuito;
+export type CambiarCircuitoApiV1CircuitosElectricosCircuitoIdPutMutationError =
+  void;
+
+/**
+ * @summary Cambiar la pastilla o el calibre (solo Control de obra)
+ */
+export const useCambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut>
+      >,
+      TError,
+      { circuitoId: string; data: CambioDelCircuito },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof cambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut>
+  >,
+  TError,
+  { circuitoId: string; data: CambioDelCircuito },
+  TContext
+> => {
+  const mutationOptions =
+    getCambiarCircuitoApiV1CircuitosElectricosCircuitoIdPutMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Quitar un circuito vacío (solo Control de obra)
+ */
+export const quitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete = (
+  circuitoId: string,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<CuadroDeCircuitos>(
+    { url: `/api/v1/circuitos-electricos/${circuitoId}`, method: "DELETE" },
+    options,
+  );
+};
+
+export const getQuitarCircuitoApiV1CircuitosElectricosCircuitoIdDeleteMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof quitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete
+        >
+      >,
+      TError,
+      { circuitoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof quitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete>
+    >,
+    TError,
+    { circuitoId: string },
+    TContext
+  > => {
+    const mutationKey = [
+      "quitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof quitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete
+        >
+      >,
+      { circuitoId: string }
+    > = (props) => {
+      const { circuitoId } = props ?? {};
+
+      return quitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete(
+        circuitoId,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type QuitarCircuitoApiV1CircuitosElectricosCircuitoIdDeleteMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof quitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete>
+    >
+  >;
+
+export type QuitarCircuitoApiV1CircuitosElectricosCircuitoIdDeleteMutationError =
+  void;
+
+/**
+ * @summary Quitar un circuito vacío (solo Control de obra)
+ */
+export const useQuitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof quitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete
+        >
+      >,
+      TError,
+      { circuitoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof quitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete>
+  >,
+  TError,
+  { circuitoId: string },
+  TContext
+> => {
+  const mutationOptions =
+    getQuitarCircuitoApiV1CircuitosElectricosCircuitoIdDeleteMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Pasar esas salidas a este circuito (solo Control de obra)
+ */
+export const pasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut =
+  (
+    circuitoId: string,
+    salidasDelCircuito: SalidasDelCircuito,
+    options?: SecondParameter<typeof peticion>,
+  ) => {
+    return peticion<CuadroDeCircuitos>(
+      {
+        url: `/api/v1/circuitos-electricos/${circuitoId}/salidas`,
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        data: salidasDelCircuito,
+      },
+      options,
+    );
+  };
+
+export const getPasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPutMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof pasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut
+        >
+      >,
+      TError,
+      { circuitoId: string; data: SalidasDelCircuito },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof pasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut
+      >
+    >,
+    TError,
+    { circuitoId: string; data: SalidasDelCircuito },
+    TContext
+  > => {
+    const mutationKey = [
+      "pasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof pasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut
+        >
+      >,
+      { circuitoId: string; data: SalidasDelCircuito }
+    > = (props) => {
+      const { circuitoId, data } = props ?? {};
+
+      return pasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut(
+        circuitoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type PasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPutMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof pasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut
+      >
+    >
+  >;
+export type PasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPutMutationBody =
+  SalidasDelCircuito;
+export type PasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPutMutationError =
+  void;
+
+/**
+ * @summary Pasar esas salidas a este circuito (solo Control de obra)
+ */
+export const usePasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof pasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut
+          >
+        >,
+        TError,
+        { circuitoId: string; data: SalidasDelCircuito },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof pasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut
+      >
+    >,
+    TError,
+    { circuitoId: string; data: SalidasDelCircuito },
+    TContext
+  > => {
+    const mutationOptions =
+      getPasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPutMutationOptions(
         options,
       );
 

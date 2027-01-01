@@ -46,6 +46,9 @@ from obractrl.adapters.api.v1.cimentacion_de_red import (
     router as router_cimentacion_de_red,
 )
 from obractrl.adapters.api.v1.cimientos import router as router_cimientos
+from obractrl.adapters.api.v1.circuitos_electricos import (
+    router as router_circuitos_electricos,
+)
 from obractrl.adapters.api.v1.cliente import router as router_cliente
 from obractrl.adapters.api.v1.comprobaciones import router as router_comprobaciones
 from obractrl.adapters.api.v1.conceptos_de_elemento import (
@@ -251,6 +254,7 @@ api_v1.include_router(router_instalaciones_autotrazadas)
 api_v1.include_router(router_salidas_en_otra_partida)
 api_v1.include_router(router_alineacion_de_hojas)
 api_v1.include_router(router_instalaciones_electricas)
+api_v1.include_router(router_circuitos_electricos)
 api_v1.include_router(router_bastones)
 api_v1.include_router(router_plantillas_de_muro)
 api_v1.include_router(router_artefactos)

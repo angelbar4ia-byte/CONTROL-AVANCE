@@ -396,6 +396,7 @@ from obractrl.application.casos_uso.gestionar_cierre_de_obra import (
     ConsultarCierreDeObra,
     Participar,
 )
+from obractrl.application.casos_uso.gestionar_circuitos import GestionarCircuitos
 from obractrl.application.casos_uso.gestionar_cohorte_ensamble import (
     DeclararCohorte,
     RetirarDeCohorte,
@@ -774,6 +775,7 @@ __all__ = [
     "GestionarCastillosDeLaRedDep",
     "GestionarCimentacionDeRedDep",
     "GestionarCimientosDep",
+    "GestionarCircuitosDep",
     "GestionarConceptosDeElementoDep",
     "GestionarCorreccionesDeCatalogoDep",
     "GestionarDomosDep",
@@ -1201,6 +1203,7 @@ def obtener_consultar_cuantificacion(sesion: SesionRLS) -> ConsultarCuantificaci
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
         notas=RepositorioNotasPlanoSQL(sesion),
         matrices=RepositorioMatricesSQL(sesion),
+        circuitos=RepositorioCircuitosElectricosSQL(sesion),
     )
 
 
@@ -1866,12 +1869,23 @@ def _instalacion_electrica_de_zona(sesion: SesionRLS, sincronizador: Sincronizar
         dejar_de_contar=_dejar_de_contar(sesion),
     )
     gestor.de_muebles = _lector_de_muebles(sesion)
-    gestor.armador = CircuitosDeLaHoja(
+    gestor.armador = _circuitos_de_la_hoja(sesion)
+    return gestor
+
+
+def _circuitos_de_la_hoja(sesion: SesionRLS) -> CircuitosDeLaHoja:
+    return CircuitosDeLaHoja(
         circuitos=RepositorioCircuitosElectricosSQL(sesion), instalaciones=RepositorioInstalacionesElectricasDeZonaSQL(sesion),
         origenes=RepositorioOrigenesDeInstalacionSQL(sesion), zonas=RepositorioZonasDeLosaSQL(sesion), muebles=RepositorioMueblesSQL(sesion),
         lector=_lector_de_muebles(sesion),
     )
-    return gestor
+
+
+def obtener_gestionar_circuitos(sesion: SesionRLS) -> GestionarCircuitos:
+    return GestionarCircuitos(
+        armador=_circuitos_de_la_hoja(sesion), circuitos=RepositorioCircuitosElectricosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
+        sincronizador=_sincronizador_de_tomas(sesion),
+    )
 
 
 def obtener_gestionar_instalaciones_electricas(sesion: SesionRLS) -> GestionarInstalacionesElectricas:
@@ -2491,6 +2505,7 @@ GestionarMurosDeConcretoDep = Annotated[GestionarMurosDeConcreto, Depends(obtene
 GestionarInstalacionesHidrosanitariasDep = Annotated[GestionarInstalacionesHidrosanitarias, Depends(obtener_gestionar_instalaciones_hidrosanitarias)]
 GestionarPropuestasDeInstalacionDep = Annotated[GestionarPropuestasDeInstalacion, Depends(obtener_gestionar_propuestas_de_instalacion)]
 GestionarInstalacionesElectricasDep = Annotated[GestionarInstalacionesElectricas, Depends(obtener_gestionar_instalaciones_electricas)]
+GestionarCircuitosDep = Annotated[GestionarCircuitos, Depends(obtener_gestionar_circuitos)]
 GestionarPropuestasDeInstalacionElectricaDep = Annotated[
     GestionarPropuestasDeInstalacionElectrica, Depends(obtener_gestionar_propuestas_de_instalacion_electrica)
 ]

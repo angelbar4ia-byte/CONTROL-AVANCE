@@ -1092,6 +1092,8 @@ class TrazoPropiedades(BaseModel):
         default=False,
         description="Propuesto por una herramienta automática y aún sin revisar: no suma cantidad (0092).",
     )
+    circuito: int | None = Field(default=None, description="Solo salidas y recorridos eléctricos en circuito: su número (0243).")
+    va_por: Literal["techo", "piso"] | None = Field(default=None, description="Por dónde va su manguera: la losa de arriba (`techo`, línea continua) o el `piso` (punteada).")
     propuesta_origen: Literal["conteo_auto", "takeoff"] | None = None
     propuesta_actividad_id: UUID | None = Field(
         default=None, description="El concepto para el que se propuso."
@@ -1228,6 +1230,8 @@ async def trazos_de_plano(
                     muro_acabado=trazo.get("muro_acabado"),
                     muro_material=trazo.get("muro_material"),
                     muro_ubicacion=trazo.get("muro_ubicacion"),
+                    circuito=trazo.get("circuito"),
+                    va_por=trazo.get("va_por"),
                     muro_plantilla_id=trazo.get("muro_plantilla_id"),
                     revestimiento_de=trazo.get("revestimiento_de"),
                     revestimiento_cara=trazo.get("revestimiento_cara"),

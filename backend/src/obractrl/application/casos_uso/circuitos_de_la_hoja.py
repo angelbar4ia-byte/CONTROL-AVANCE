@@ -65,6 +65,10 @@ class HojaElectrica:
     circuitos: list[dict[str, Any]]
     ocupados: list[int]
     losas: list[list[Punto]]
+    espacios: dict[str, str] = field(default_factory=dict)
+    """``id → nombre``."""
+    sin_zona: list[tuple[str, str]] = field(default_factory=list)
+    """``(id, nombre)`` de las salidas de muebles que caen fuera de toda zona de losa: no llevan recorrido ni circuito."""
 
 
 @dataclass
@@ -174,7 +178,9 @@ class CircuitosDeLaHoja:
             return None
         obra_id, version = UUID(str(plano["obra_id"])), int(plano["version"])
         escala = float(plano["escala_m_por_unidad"]) if plano["escala_m_por_unidad"] else None
-        cocinas = await self._circuitos.cocinas(obra_id)
+        espacios = await self._circuitos.espacios(obra_id)
+        cocinas = {i for i, e in espacios.items() if e["tipo"] == "cocina"}
+        sin_zona: list[tuple[str, str]] = []
         salidas: dict[str, SalidaDeLaHoja] = {}
         for f in await self._circuitos.salidas(plano_id, version):
             espacio = str(f["espacio_id"]) if f["espacio_id"] else None
@@ -194,6 +200,7 @@ class CircuitosDeLaHoja:
             fuentes = {str(p["id"]): p["fuente"] for p in puestos}
             _, elementos, _ = await self._lector.elementos([p["id"] for p in puestos])
             for suyos in elementos.values():
+                sin_zona.extend((e.salida_id, _nombre(e.aparato)) for e in suyos if e.elemento_clave == "SAL-ELE" and e.zona_id is None)
                 electricos = [e for e in suyos if e.elemento_clave == "SAL-ELE" and e.zona_id is not None]
                 for e in electricos:
                     salidas[e.salida_id] = self._de_mueble(e, electricos, fuentes[str(e.colocado_id)], cocinas)
@@ -209,6 +216,7 @@ class CircuitosDeLaHoja:
             plano_id=plano_id, obra_id=obra_id, version=version, escala=escala, salidas=salidas, origenes=origenes,
             recorridos=await self._circuitos.recorridos(plano_id, version), circuitos=await self._circuitos.circuitos(plano_id, version),
             ocupados=await self._circuitos.numeros_de_otras_hojas(obra_id, plano_id, version), losas=losas,
+            espacios={i: e["nombre"] for i, e in espacios.items()}, sin_zona=sin_zona,
         )
 
     @staticmethod

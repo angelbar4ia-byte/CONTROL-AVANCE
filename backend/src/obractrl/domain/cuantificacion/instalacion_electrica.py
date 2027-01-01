@@ -654,6 +654,8 @@ def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
             {
                 "parte": "recorrido", "elemento_clave": i.elemento_clave, "ref": None, "concepto": _ficha_nueva(nuevo), "toma": [que], "cantidad": suyo, "unidad": "ml",
                 "nota": f"{suyo:.2f} ml de exceso = {de_donde} (concepto nuevo propuesto: no cuenta hasta autorizarse).",
+                # De qué material es y cuánto se midió de él: un cableado con tierra trae dos.
+                "calibre": material_medido if es_cable else None, "medido_m": medido_del_material,
             }
         )
         insumos.append(

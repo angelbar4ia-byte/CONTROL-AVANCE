@@ -60,7 +60,7 @@ class RepositorioCircuitosElectricosSQL:
     async def recorridos(self, plano_id: UUID, version: int) -> list[dict[str, Any]]:
         return _con_geojson(
             await self._filas(
-                "select i.id, i.elemento_clave, i.trazo_id, i.trazado, i.calibre, i.tierra, i.espacio_id, r.colocado_id, r.elemento_uid, "
+                "select i.id, i.elemento_clave, i.trazo_id, i.trazado, i.calibre, i.tierra, i.espacio_id, i.tipo_de_ducto, i.diametro, i.conductores, i.subida_m, r.colocado_id, r.elemento_uid, "
                 "coalesce((select array_agg(c.salida_id order by c.created_at, c.salida_id) from instalacion_electrica_conexion c where c.recorrido_id = i.id), '{}') as conectadas, "
                 f"{_PUNTO_O_LINEA} as geojson from instalacion_electrica_zona i join trazo t on t.id = i.trazo_id "  # noqa: S608
                 "left join recorrido_de_artefacto r on r.electrica_id = i.id "
@@ -90,8 +90,30 @@ class RepositorioCircuitosElectricosSQL:
         )
         return [int(f["numero"]) for f in filas]
 
-    async def cocinas(self, obra_id: UUID) -> set[str]:
-        return {str(f["id"]) for f in await self._filas("select id from espacio where obra_id = :o and tipo = 'cocina'", o=str(obra_id))}
+    async def espacios(self, obra_id: UUID) -> dict[str, dict[str, Any]]:
+        return {str(f["id"]): dict(f) for f in await self._filas("select id, nombre, tipo from espacio where obra_id = :o", o=str(obra_id))}
+
+    async def circuito(self, circuito_id: UUID) -> dict[str, Any] | None:
+        filas = await self._filas(
+            "select id, obra_id, plano_id, version_plano, numero, clase, polos, amperes, calibre, tierra, a_mano from circuito_electrico where id = :i", i=str(circuito_id)
+        )
+        return dict(filas[0]) if filas else None
+
+    async def de_los_trazos(self, plano_id: UUID) -> dict[UUID, tuple[int, str]]:
+        """``trazo → (número, clase)`` de los puntos de salida y de las líneas de recorrido de la hoja que van en un circuito."""
+        filas = await self._filas(
+            "select x.trazo_id, c.numero, c.clase from ("
+            "select i.trazo_id, s.circuito_id from circuito_salida s join instalacion_electrica_zona i on i.id = s.salida_id "
+            "union select ac.trazo_id, s.circuito_id from circuito_salida s join artefacto_colocado ac on ac.id = s.colocado_id "
+            "union select i.trazo_id, s.circuito_id from instalacion_electrica_conexion k join circuito_salida s on s.salida_id = k.salida_id "
+            "join instalacion_electrica_zona i on i.id = k.recorrido_id "
+            "union select i.trazo_id, s.circuito_id from recorrido_de_artefacto r join circuito_salida s on s.colocado_id = r.colocado_id and s.elemento_uid = r.elemento_uid "
+            "join instalacion_electrica_zona i on i.id = r.electrica_id"
+            ") x join circuito_electrico c on c.id = x.circuito_id where c.plano_id = :p order by c.numero desc",
+            p=str(plano_id),
+        )
+        # Un mueble con salidas en dos circuitos lleva el de número menor.
+        return {UUID(str(f["trazo_id"])): (int(f["numero"]), f["clase"]) for f in filas}
 
     async def hojas_de_trazos(self, trazo_ids: Sequence[UUID]) -> set[UUID]:
         if not trazo_ids:

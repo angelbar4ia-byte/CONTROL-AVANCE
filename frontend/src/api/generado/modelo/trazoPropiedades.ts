@@ -30,6 +30,8 @@ import type { ConexionDeMuro } from "./conexionDeMuro";
 import type { TrazoPropiedadesServicio } from "./trazoPropiedadesServicio";
 import type { TrazoPropiedadesMedicionId } from "./trazoPropiedadesMedicionId";
 import type { TrazoPropiedadesForma } from "./trazoPropiedadesForma";
+import type { TrazoPropiedadesCircuito } from "./trazoPropiedadesCircuito";
+import type { TrazoPropiedadesVaPor } from "./trazoPropiedadesVaPor";
 import type { TrazoPropiedadesPropuestaOrigen } from "./trazoPropiedadesPropuestaOrigen";
 import type { TrazoPropiedadesPropuestaActividadId } from "./trazoPropiedadesPropuestaActividadId";
 import type { TrazoPropiedadesPropuestaMedida } from "./trazoPropiedadesPropuestaMedida";
@@ -91,6 +93,10 @@ export interface TrazoPropiedades {
   n_huecos?: number;
   /** Propuesto por una herramienta automática y aún sin revisar: no suma cantidad (0092). */
   propuesta?: boolean;
+  /** Solo salidas y recorridos eléctricos en circuito: su número (0243). */
+  circuito?: TrazoPropiedadesCircuito;
+  /** Por dónde va su manguera: la losa de arriba (`techo`, línea continua) o el `piso` (punteada). */
+  va_por?: TrazoPropiedadesVaPor;
   propuesta_origen?: TrazoPropiedadesPropuestaOrigen;
   /** El concepto para el que se propuso. */
   propuesta_actividad_id?: TrazoPropiedadesPropuestaActividadId;

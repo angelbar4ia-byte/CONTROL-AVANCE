@@ -47,6 +47,11 @@ class ArtefactoDeLaSalida(BaseModel):
     partes: list[ParteDelArtefacto]
 
 
+class CircuitoDeLaSalida(BaseModel):
+    numero: int
+    nombre: str = Field(description="Alumbrado, Contactos, Cocina, Fuerza o Mini split.")
+
+
 class AutotrazoDeLaSalida(BaseModel):
     recorridos: list[UUID] = Field(description="Los recorridos que la salida trae (ya trazados): ducto y cableado en la eléctrica; uno en las demás.")
     aviso: str | None = Field(
@@ -61,6 +66,7 @@ class AutotrazoDeLaSalida(BaseModel):
         ),
     )
     hoja_base_id: UUID | None = Field(default=None, description="La hoja base de cuyos muros salió la línea, solo con `ruteo = alineacion`.")
+    circuito: CircuitoDeLaSalida | None = Field(default=None, description="Solo la eléctrica: el circuito en el que quedó la salida (0243).")
 
 
 class OrigenDeInstalacion(BaseModel):

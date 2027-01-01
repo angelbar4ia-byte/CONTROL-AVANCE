@@ -27,6 +27,7 @@ from obractrl.adapters.api.v1.catalogos import (
     ROLES_QUE_VEN_PRECIOS,
 )
 from obractrl.adapters.api.v1.cuantificacion import ROLES_QUE_TRAZAN
+from obractrl.adapters.api.v1.instalaciones_autotrazadas import CircuitoDeLaSalida
 from obractrl.domain.shared.diccionario import FuenteTrazo, Rol
 
 router = APIRouter(tags=["artefactos"])
@@ -351,6 +352,7 @@ class ArtefactoColocado(BaseModel):
     lineas: list[LineaDelColocado] = Field(default_factory=list, description="Lo que mide y cuenta la línea completa de la que es tramo.")
     recorridos: list[UUID] = Field(default_factory=list, description="Los recorridos que salieron con él.")
     aviso_de_recorrido: str | None = Field(default=None, description="Por qué no trajo recorrido; solo en la respuesta de quien lo cambió.")
+    circuito: CircuitoDeLaSalida | None = Field(default=None, description="El circuito de su salida eléctrica; solo en la respuesta de quien lo cambió (0243).")
     version_para_actualizar: int | None
     ya_contados: dict[str, str] = Field(default_factory=dict, description="Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta.")
     caras: list[Literal["interior", "fachada"]] | None = Field(default=None, description="En una puerta o ventana: a qué caras da; los elementos de otra cara no cuentan.")

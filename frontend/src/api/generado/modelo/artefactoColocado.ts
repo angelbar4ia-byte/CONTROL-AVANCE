@@ -14,6 +14,7 @@ import type { ArtefactoColocadoEspacioId } from "./artefactoColocadoEspacioId";
 import type { ArtefactoColocadoOpciones } from "./artefactoColocadoOpciones";
 import type { LineaDelColocado } from "./lineaDelColocado";
 import type { ArtefactoColocadoAvisoDeRecorrido } from "./artefactoColocadoAvisoDeRecorrido";
+import type { ArtefactoColocadoCircuito } from "./artefactoColocadoCircuito";
 import type { ArtefactoColocadoVersionParaActualizar } from "./artefactoColocadoVersionParaActualizar";
 import type { ArtefactoColocadoYaContados } from "./artefactoColocadoYaContados";
 import type { ArtefactoColocadoCaras } from "./artefactoColocadoCaras";
@@ -45,6 +46,8 @@ export interface ArtefactoColocado {
   recorridos?: string[];
   /** Por qué no trajo recorrido; solo en la respuesta de quien lo cambió. */
   aviso_de_recorrido?: ArtefactoColocadoAvisoDeRecorrido;
+  /** El circuito de su salida eléctrica; solo en la respuesta de quien lo cambió (0243). */
+  circuito?: ArtefactoColocadoCircuito;
   version_para_actualizar: ArtefactoColocadoVersionParaActualizar;
   /** Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta. */
   ya_contados?: ArtefactoColocadoYaContados;

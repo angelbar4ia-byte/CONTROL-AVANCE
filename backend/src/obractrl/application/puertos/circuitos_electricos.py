@@ -36,8 +36,14 @@ class RepositorioCircuitosElectricos(Protocol):
 
     async def numeros_de_otras_hojas(self, obra_id: UUID, plano_id: UUID, version: int) -> list[int]: ...
 
-    async def cocinas(self, obra_id: UUID) -> set[str]:
-        """Los espacios de la obra que son cocina."""
+    async def espacios(self, obra_id: UUID) -> dict[str, dict[str, Any]]:
+        """``id → {nombre, tipo}`` de los espacios de la obra."""
+        ...
+
+    async def circuito(self, circuito_id: UUID) -> dict[str, Any] | None: ...
+
+    async def de_los_trazos(self, plano_id: UUID) -> dict[UUID, tuple[int, str]]:
+        """``trazo → (número, clase)`` de los puntos de salida y las líneas de recorrido que van en un circuito."""
         ...
 
     async def hojas_de_trazos(self, trazo_ids: Sequence[UUID]) -> set[UUID]:

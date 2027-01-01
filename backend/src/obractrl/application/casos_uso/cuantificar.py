@@ -60,6 +60,9 @@ from obractrl.application.casos_uso.capturar_avance import ActividadNoEncontrada
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import (
     ObraNoEncontrada,
 )
+from obractrl.application.puertos.circuitos_electricos import (
+    RepositorioCircuitosElectricos,
+)
 from obractrl.application.puertos.cuantificacion import (
     RepositorioEnlacesCuantificacion,
     RepositorioMatrices,
@@ -84,6 +87,7 @@ from obractrl.domain.cuantificacion.carpinteria import (
     cadena_intermedia_z_m,
 )
 from obractrl.domain.cuantificacion.castillos_por_nivel import area_por_tramos
+from obractrl.domain.cuantificacion.circuitos_electricos import REGLAS
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import alto_de_castillo
 from obractrl.domain.cuantificacion.conversion import (
     CAMPOS_POR_MODO,
@@ -2638,12 +2642,14 @@ class ConsultarCuantificacion:
         enlaces: RepositorioEnlacesCuantificacion,
         notas: RepositorioNotasPlano,
         matrices: RepositorioMatrices | None = None,
+        circuitos: RepositorioCircuitosElectricos | None = None,
     ) -> None:
         self._planos = planos
         self._trazos = trazos
         self._enlaces = enlaces
         self._notas = notas
         self._matrices = matrices
+        self._circuitos = circuitos
 
     async def planos_de_obra(self, obra_id: UUID) -> list[dict]:
         await self._exigir_obra(obra_id)
@@ -2657,7 +2663,13 @@ class ConsultarCuantificacion:
             raise PlanoNoEncontrado(
                 f"El plano {plano_id} no existe o no está en tu alcance."
             )
-        return plano, await self._trazos.de_plano(plano_id)
+        trazos = await self._trazos.de_plano(plano_id)
+        if self._circuitos is not None and (en_circuito := await self._circuitos.de_los_trazos(plano_id)):
+            # La eléctrica: el número de su circuito y si su línea va por la losa de arriba o por el piso (0243).
+            trazos = [
+                {**t, "circuito": c[0], "va_por": REGLAS[c[1]].va_por} if (c := en_circuito.get(UUID(str(t["id"])))) else t for t in trazos
+            ]
+        return plano, trazos
 
     async def notas_de_plano(self, plano_id: UUID) -> list[dict]:
         """Las notas del plano; leerlas no pide rol (solo anotar lo pide)."""
