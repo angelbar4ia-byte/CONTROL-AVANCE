@@ -1,8 +1,8 @@
 """Qué pasa con las sucesoras cuando se mueve la fecha de una actividad (0215, 0218).
 
-Vale para una reprogramación que se aplica, para una fecha editada a mano y para una
-duración nueva, que mueve el término. La fecha nueva mueve la actividad **también en la
-ruta crítica** y con ella a lo que le sigue:
+Vale para una reprogramación que se aplica, para una fecha editada a mano, para una
+duración nueva, que mueve el término, y para otros vínculos, que mueven el inicio. La
+fecha nueva mueve la actividad **también en la ruta crítica** y con ella a lo que le sigue:
 
 * las sucesoras **libres** se recorren solas. Las que tienen fechas capturadas las
   recorren los mismos días hábiles que se movió el día al que las mandan sus
@@ -15,8 +15,12 @@ ruta crítica** y con ella a lo que le sigue:
   predecesora la deja, pero puede terminar cuando ya estaba programada, y entonces lo
   que sigue no se recorre.
 
-Para que «quedarse quieta» sea cierto en la ruta crítica, la que el motor movería recibe
-un ancla (`inicio_dias`) en el día que ya tenía.
+La que cambia de **vínculos** sigue a sus predecesoras nuevas con las mismas excepciones, y
+también se avisa: se atrasa si la empujan más allá de donde está y se adelanta si iba pegada
+a las de antes. Si le sobra lugar o se queda sin predecesoras, conserva su fecha capturada.
+
+Para que «quedarse quieta» sea cierto en la ruta crítica, la que el cambio sacaría de su
+lugar recibe un ancla (`inicio_dias`) en el día que ya tenía.
 
 El desplazamiento se mide entre dos cálculos que solo difieren en la ventana de la
 actividad reprogramada —la que tenía y la aceptada—, no contra la ruta vigente: una obra
@@ -38,6 +42,7 @@ from typing import Any
 
 from obractrl.domain.programacion.calendario import CalendarioLaboral
 from obractrl.domain.programacion.cpm import (
+    CicloEnGrafoError,
     Lugar,
     NodoCPM,
     ResultadoCPM,
@@ -101,6 +106,8 @@ class Cascada:
     cambios: dict[str, dict[str, Any]]
     """Por actividad, los campos de `ActividadProgramable` que hay que escribir."""
     sucesoras: tuple[SucesoraAfectada, ...] = ()
+    """Las que dependen de la editada y, si cambiaron sus vínculos, antes que ellas la
+    editada misma: también sigue a sus predecesoras."""
 
 
 def recorrer_sucesoras(
@@ -114,6 +121,7 @@ def recorrer_sucesoras(
     asignadas: frozenset[str] = frozenset(),
     fijar_anclas: bool = True,
     editada: ActividadProgramable | None = None,
+    trae_inicio: bool = True,
     trae_termino: bool = True,
     refuerzos: Mapping[str, int] | None = None,
 ) -> Cascada:
@@ -125,22 +133,28 @@ def recorrer_sucesoras(
     escribe ninguna y a cada actividad solo la detiene su fecha capturada.
 
     `editada` es la actividad con lo que la misma edición le cambió a su estructura. Si
-    cambió su duración o sus tramos, esos mandan y no se deducen de las fechas. Con
-    `trae_termino=False` ese término nadie lo pidió, es el que ya tenía, y entonces sigue
-    a la duración: inicio más lo que ocupa. El de una asignada no: espera su
-    reprogramación (P-4).
+    cambió su duración o sus tramos, esos mandan y no se deducen de las fechas.
+
+    Con `trae_inicio=False` o `trae_termino=False` esa fecha nadie la pidió, es la que ya
+    tenía, y sigue a lo que cambió: el inicio a los vínculos, y el término al inicio y a la
+    duración. Las de una asignada no: esperan su reprogramación (P-4).
 
     `refuerzos` son las cuadrillas nuevas de la actividad o de sus sucesoras.
     """
     refuerzos = dict(refuerzos or {})
-    if editada is not None:
-        actividades = [
-            replace(a, dependencias=editada.dependencias) if a.id == actividad_id else a
-            for a in actividades
-        ]
     por_id = {a.id: a for a in actividades}
+    editada = editada or por_id[actividad_id]
+    try:
+        vigente = calcular_cpm(nodos_cpm(actividades), arranque, calendario=calendario)
+    except CicloEnGrafoError:
+        # Ya traía un ciclo, que quizá estos vínculos deshacen. Sin una ruta de antes con
+        # qué comparar, se mide con ellos.
+        por_id[actividad_id] = replace(
+            por_id[actividad_id], dependencias=editada.dependencias
+        )
+        actividades = list(por_id.values())
+        vigente = calcular_cpm(nodos_cpm(actividades), arranque, calendario=calendario)
     movida = por_id[actividad_id]
-    vigente = calcular_cpm(nodos_cpm(actividades), arranque, calendario=calendario)
     fecha_de = calendario.conversor(arranque)
 
     # Lo que se ve en pantalla: lo capturado y, donde no hay, lo que calcula el motor.
@@ -166,9 +180,48 @@ def recorrer_sucesoras(
     def ancla(dia: date) -> Decimal:
         return Decimal(max(0, calendario.dias_entre(calendario.primer_habil(arranque), dia)))
 
+    def a_donde_la_mandan(a: ActividadProgramable) -> date:
+        """El día al que sus predecesoras mandan a la editada si queda como `a`."""
+        obra = [a if otra.id == actividad_id else otra for otra in actividades]
+        lugar = pasada_adelante(nodos_cpm(obra), arranque, calendario=calendario)[a.id]
+        return fecha_de(lugar.empuje)
+
+    toca_fechas = (fecha_inicio, fecha_termino) != (movida.fecha_inicio, movida.fecha_termino)
+    duracion_dada = (editada.duracion_dias, editada.tramos) != (
+        movida.duracion_dias,
+        movida.tramos,
+    )
+    # La ventana que se capturó ya dice cuánto dura con más gente.
+    se_acorta = actividad_id in refuerzos and not (
+        duracion_dada or fecha_termino != movida.fecha_termino
+    )
+    revinculada = editada.dependencias != movida.dependencias
+    sigue_vinculos = revinculada and not trae_inicio
+    solo_vinculos = sigue_vinculos and not trae_termino
+    # Cambiar lo que dura no cambia cuándo empieza: la sigue colocando el motor.
+    solo_dura_distinto = (
+        not toca_fechas and not revinculada and (duracion_dada or bool(refuerzos))
+    )
+
+    # --- A dónde la mandan sus vínculos nuevos ---------------------------------
+    inicio_antes = inicio_de(movida, vigente)
+    sitio = destino = calendario.primer_habil(inicio_antes)
+    motivo = _motivo_de_quedarse(movida, asignadas) if sigue_vinculos else None
+    # Sin predecesoras nadie la manda a otro día: conserva el que se capturó.
+    if sigue_vinculos and (
+        movida.fecha_inicio is None or any(dep.ref in por_id for dep in editada.dependencias)
+    ):
+        nueva = reforzar(editada, refuerzos[actividad_id]) if se_acorta else editada
+        la_mandan = a_donde_la_mandan(nueva)
+        if _la_mueve(a_donde_la_mandan(movida), la_mandan, sitio):
+            destino = la_mandan
+    if destino != sitio and motivo is None:
+        fecha_inicio = fecha_inicio and destino
+        if not trae_termino and fecha_termino is not None:
+            fecha_termino = sumar(fecha_termino, calendario.dias_entre(sitio, destino))
+
     # --- La ventana de la reprogramada: la que tenía y la aceptada -------------
     span = _span(movida)
-    inicio_antes = inicio_de(movida, vigente)
     # Sin término capturado, lo que mide su barra en la ruta: una predecesora pudo
     # empujarla más allá del inicio que se capturó, y eso no la hace más larga.
     en_la_ruta = vigente[actividad_id]
@@ -176,10 +229,15 @@ def recorrer_sucesoras(
         inicio_antes, calendario.dias_entre(en_la_ruta.inicio_temprano, en_la_ruta.fin_temprano)
     )
     termino_antes = movida.fecha_termino or fin_de_la_barra
-    inicio = fecha_inicio or inicio_antes
+    inicio = fecha_inicio or (destino if motivo is None and destino != sitio else inicio_antes)
     termino = fecha_termino or sumar(
         termino_antes, calendario.dias_entre(inicio_antes, inicio)
     )
+    if sigue_vinculos and trae_termino and termino < inicio:
+        raise ErrorDeProgramacion(
+            f"Con esos vínculos la actividad empieza el {inicio}, después del término que "
+            f"se capturó ({termino})."
+        )
     # La duración cambia en lo que cambió la ventana, no se iguala a ella: así vale lo
     # mismo si las fechas se capturaron contando el último día o sin contarlo.
     ventana = calendario.dias_entre(inicio, termino)
@@ -188,34 +246,19 @@ def recorrer_sucesoras(
         # No cabía en la que tenía: su duración cambió sin que se moviera su término, como
         # la de una asignada que esperaba esta reprogramación. Dura lo que dice la nueva.
         estirado = ventana - calendario.dias_entre(inicio_antes, fin_de_la_barra)
-    toca_fechas = (fecha_inicio, fecha_termino) != (movida.fecha_inicio, movida.fecha_termino)
-    duracion_dada = editada is not None and (editada.duracion_dias, editada.tramos) != (
-        movida.duracion_dias,
-        movida.tramos,
-    )
-    # Cambiar lo que dura no cambia cuándo empieza: la sigue colocando el motor.
-    solo_dura_distinto = not toca_fechas and (duracion_dada or bool(refuerzos))
     termino_por_duracion = (
         duracion_dada
         and fecha_termino is not None
         and not trae_termino
         and actividad_id not in asignadas
     )
-    if duracion_dada:
-        assert editada is not None  # noqa: S101
-        aceptada = replace(
-            movida, duracion_dias=editada.duracion_dias, tramos=editada.tramos
-        )
-    else:
-        aceptada = _estirar(movida, estirado) if estirado else movida
-    if actividad_id in refuerzos:
-        if duracion_dada or fecha_termino != movida.fecha_termino:
-            # La ventana que se capturó ya dice cuánto dura con esa gente.
-            aceptada = replace(aceptada, cuadrillas=refuerzos[actividad_id])
-        else:
-            aceptada = reforzar(aceptada, refuerzos[actividad_id])
-            if fecha_termino is not None:
-                fecha_termino = sumar(fecha_termino, _span(aceptada) - span)
+    aceptada = editada if duracion_dada or not estirado else _estirar(editada, estirado)
+    if se_acorta:
+        aceptada = reforzar(aceptada, refuerzos[actividad_id])
+        if fecha_termino is not None:
+            fecha_termino = sumar(fecha_termino, _span(aceptada) - span)
+    elif actividad_id in refuerzos:
+        aceptada = replace(aceptada, cuadrillas=refuerzos[actividad_id])
     aceptada = replace(
         aceptada,
         fecha_inicio=fecha_inicio,
@@ -234,15 +277,13 @@ def recorrer_sucesoras(
         if a.fecha_termino is not None and acortado:
             a = replace(a, fecha_termino=sumar(a.fecha_termino, acortado))
         final[ref] = a
-    quietas: dict[str, MotivoDeQuedarse] = {}
-    for ref in sucesoras:
-        a = por_id[ref]
-        if ref in asignadas:
-            quietas[ref] = MotivoDeQuedarse.ASIGNADA
-        elif a.avance_pct > 0 or a.fecha_real_termino is not None:
-            quietas[ref] = MotivoDeQuedarse.INICIADA
-        elif a.inicio_dias is not None:
-            quietas[ref] = MotivoDeQuedarse.ARRANQUE_FIJO
+    quietas = {
+        ref: razon
+        for ref in sucesoras
+        if (razon := _motivo_de_quedarse(por_id[ref], asignadas)) is not None
+    }
+    if motivo is not None:
+        quietas[actividad_id] = motivo
 
     def lugares(
         reprogramada: ActividadProgramable,
@@ -252,7 +293,7 @@ def recorrer_sucesoras(
     ) -> dict[str, Lugar]:
         """Dónde queda cada una con la reprogramada en `dia` y las quietas en su sitio.
 
-        Sin `dia`, la reprogramada va donde la pone el motor."""
+        Sin `dia`, la reprogramada va donde la pone el motor, con sus fracciones de día."""
         grafo: list[ActividadProgramable] = []
         for original in actividades:
             a = con.get(original.id, original)
@@ -269,7 +310,10 @@ def recorrer_sucesoras(
             nodos_cpm(grafo), arranque, calendario=calendario, ajustar=ajustar
         )
 
-    antes = lugares(movida, None if solo_dura_distinto else inicio_antes, {})
+    la_pone_el_motor = solo_dura_distinto or (
+        solo_vinculos and motivo is None and en_la_ruta.inicio_temprano == sitio
+    )
+    antes = lugares(movida, None if la_pone_el_motor else inicio_antes, {})
 
     def corrido(ref: str, empuje: float) -> int:
         """Cuánto se movió el día al que la mandan sus predecesoras."""
@@ -283,7 +327,7 @@ def recorrer_sucesoras(
             nodo, inicio_capturado=a.fecha_inicio, termino_capturado=a.fecha_termino
         )
 
-    despues = lugares(aceptada, None if solo_dura_distinto else inicio, final, llevar)
+    despues = lugares(aceptada, None if la_pone_el_motor else inicio, final, llevar)
     empujada = {ref: fecha_de(lugar.empuje) for ref, lugar in despues.items()}
     if termino_por_duracion:
         en_su_lugar = despues[actividad_id]
@@ -294,38 +338,57 @@ def recorrer_sucesoras(
         aceptada = replace(aceptada, fecha_termino=fecha_termino)
 
     # --- Cómo queda cada una -----------------------------------------------------
-    # Si solo cambió lo que dura, no se movió: no hay nada que anclar.
-    necesita_ancla = not solo_dura_distinto and (
-        movida.inicio_dias is not None
-        or empujada[actividad_id] != calendario.primer_habil(inicio)
-    )
-    if fijar_anclas and necesita_ancla:
+    # La fecha que alguien pidió se fija si sus predecesoras no la mandan ahí.
+    if (
+        fijar_anclas
+        and not solo_vinculos
+        and not solo_dura_distinto
+        and (
+            movida.inicio_dias is not None
+            or empujada[actividad_id] != calendario.primer_habil(inicio)
+        )
+    ):
         aceptada = replace(aceptada, inicio_dias=ancla(inicio))
     escritas = {**por_id, **final, actividad_id: aceptada}
     for ref in sucesoras:
-        a = por_id[ref]
         if ref not in quietas:
             escritas[ref] = recorrer(final[ref], corrido(ref, despues[ref].empuje))
-        elif fijar_anclas and a.inicio_dias is None:
-            sitio = calendario.primer_habil(inicio_de(a, vigente))
-            # Una fecha capturada ya la detiene ahí; solo le falta que no la empujen.
-            if empujada[ref] > sitio or (a.fecha_inicio is None and empujada[ref] != sitio):
-                escritas[ref] = replace(final[ref], inicio_dias=ancla(sitio))
+
+    def detener(nodo: NodoCPM, empuje: float) -> NodoCPM:
+        """Fija en su sitio a la quieta que el programa, como queda, sacaría de él."""
+        if nodo.ref not in quietas or nodo.inicio_dias is not None:
+            return nodo
+        a = por_id[nodo.ref]
+        donde = calendario.primer_habil(inicio_de(a, vigente))
+        iria = fecha_de(empuje)
+        if a.fecha_inicio is not None:
+            iria = max(iria, donde)
+        # A la que ya estaba encimada de sus predecesoras no la movió este cambio si la ruta
+        # la deja en el mismo día que antes.
+        if iria in (donde, vigente[a.id].inicio_temprano):
+            return nodo
+        escritas[a.id] = replace(escritas[a.id], inicio_dias=ancla(donde))
+        return replace(nodo, inicio_dias=float(ancla(donde)))
+
+    if fijar_anclas:
+        pasada_adelante(
+            nodos_cpm(list(escritas.values())), arranque, calendario=calendario, ajustar=detener
+        )
     ruta = calcular_cpm(nodos_cpm(list(escritas.values())), arranque, calendario=calendario)
 
     # --- Qué se avisa ------------------------------------------------------------
     afectadas: list[SucesoraAfectada] = []
-    for ref in sucesoras:
+    siguen = sucesoras
+    if sigue_vinculos:
+        siguen = [actividad_id, *sucesoras]
+        empujada[actividad_id] = destino
+    for ref in siguen:
         a = por_id[ref]
         mostrado = inicio_de(a, vigente)
         termino_mostrado = termino_de(a, vigente)
         if ref in quietas:
-            sitio = calendario.primer_habil(mostrado)
-            empujada_antes = fecha_de(antes[ref].empuje)
-            # Se avisa si este cambio la empuja más allá de donde está, o si iba pegada
-            # a sus predecesoras y ahora podría adelantarse. Si le sobra lugar, no.
-            if empujada[ref] != empujada_antes and (
-                empujada[ref] > sitio or empujada_antes == sitio
+            if _la_mueve(
+                fecha_de(antes[ref].empuje), empujada[ref], calendario.primer_habil(mostrado)
             ):
                 afectadas.append(
                     SucesoraAfectada(
@@ -334,14 +397,14 @@ def recorrer_sucesoras(
                         empujada[ref],
                         quietas[ref],
                         termino_anterior=termino_mostrado,
-                        termino_nuevo=sumar(empujada[ref], _span(final[ref])),
-                        cuadrillas=final[ref].cuadrillas,
+                        termino_nuevo=sumar(empujada[ref], _span(escritas[ref])),
+                        cuadrillas=escritas[ref].cuadrillas,
                     )
                 )
             continue
 
         nuevo = inicio_de(escritas[ref], ruta)
-        if nuevo != mostrado or ref in refuerzos:
+        if nuevo != mostrado or (ref in refuerzos and ref != actividad_id):
             afectadas.append(
                 SucesoraAfectada(
                     ref,
@@ -349,10 +412,11 @@ def recorrer_sucesoras(
                     nuevo,
                     termino_anterior=termino_mostrado,
                     termino_nuevo=termino_de(escritas[ref], ruta),
-                    cuadrillas=final[ref].cuadrillas,
-                    cuadrillas_sugeridas=_cuadrillas_para_absorber(
-                        a, calendario.dias_entre(mostrado, nuevo)
-                    ),
+                    cuadrillas=escritas[ref].cuadrillas,
+                    # A la que se le captura la duración, más gente no la acorta.
+                    cuadrillas_sugeridas=None
+                    if duracion_dada and ref == actividad_id
+                    else _cuadrillas_para_absorber(a, calendario.dias_entre(mostrado, nuevo)),
                 )
             )
 
@@ -402,6 +466,24 @@ def _sucesoras_de(origen: str, actividades: Sequence[ActividadProgramable]) -> l
                 orden.append(ref)
                 cola.append(ref)
     return orden
+
+
+def _motivo_de_quedarse(
+    a: ActividadProgramable, asignadas: frozenset[str]
+) -> MotivoDeQuedarse | None:
+    if a.id in asignadas:
+        return MotivoDeQuedarse.ASIGNADA
+    if a.avance_pct > 0 or a.fecha_real_termino is not None:
+        return MotivoDeQuedarse.INICIADA
+    return None if a.inicio_dias is None else MotivoDeQuedarse.ARRANQUE_FIJO
+
+
+def _la_mueve(la_mandaban: date, la_mandan: date, sitio: date) -> bool:
+    """¿Que sus predecesoras ya no la manden al mismo día mueve a la que está en `sitio`?
+
+    Sí, si la empujan más allá de donde está o si iba pegada a ellas y ahora podría
+    adelantarse. Si le sobra lugar, no."""
+    return la_mandan != la_mandaban and (la_mandan > sitio or la_mandaban == sitio)
 
 
 def _estirar(a: ActividadProgramable, dias: int) -> ActividadProgramable:

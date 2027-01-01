@@ -338,6 +338,7 @@ export function PanelActividad({
         {afectadas !== null ? (
           <DependientesAfectadas
             afectadas={afectadas}
+            editadaId={fila.actividadId}
             nombreDe={(id) =>
               actividades.find((otra) => otra.actividadId === id)?.descripcion ?? id
             }

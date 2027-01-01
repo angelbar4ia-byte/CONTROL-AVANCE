@@ -17,7 +17,12 @@ from obractrl.domain.programacion.cascada import (
     recorrer_sucesoras,
     reforzar,
 )
-from obractrl.domain.programacion.cpm import Dependencia, Tramo, calcular_cpm
+from obractrl.domain.programacion.cpm import (
+    CicloEnGrafoError,
+    Dependencia,
+    Tramo,
+    calcular_cpm,
+)
 from obractrl.domain.programacion.reglas import (
     ActividadProgramable,
     ErrorDeProgramacion,
@@ -480,3 +485,190 @@ def test_el_termino_que_se_manda_le_gana_a_la_duracion() -> None:
     # Con otro inicio y otra duración, el término es el que les toca a los dos.
     r = mover(obra, dia(9), dia(7), editada=ocho, trae_termino=False)
     assert r.cambios["a"]["fecha_termino"] == dia(17)
+
+
+def test_la_que_ya_estaba_encimada_no_se_fija_si_el_cambio_no_la_mueve() -> None:
+    # b está capturada el 4 y debe esperar cinco días a que a empiece: la ruta la pone el 7.
+    b = act("b", 5, fecha_inicio=dia(4), fecha_termino=dia(9))
+    obra = [
+        act("a", 5, fecha_inicio=dia(2), fecha_termino=dia(7)),
+        replace(b, dependencias=(Dependencia("a", "SS", 5),)),
+        act("c", 2, "b"),
+    ]
+    asignadas = frozenset({"b", "c"})
+    r = durar(obra, 8, asignadas=asignadas)
+    assert set(r.cambios) == {"a"}
+    assert r.sucesoras == ()
+    # Si el cambio sí la empuja a otro día, se quedan las dos donde se ven.
+    r = mover(obra, dia(5), dia(10), asignadas=asignadas)
+    assert r.cambios["b"] == {"inicio_dias": Decimal(2)}
+    assert r.cambios["c"] == {"inicio_dias": Decimal(10)}
+    assert inicios(obra, r) == {"a": dia(5), "b": dia(4), "c": dia(12)}
+
+
+# --- Cambiar los vínculos ------------------------------------------------------
+
+
+def con_vinculos(actividades, *vinculos) -> list[ActividadProgramable]:  # type: ignore[no-untyped-def]
+    deps = tuple(Dependencia(v) if isinstance(v, str) else v for v in vinculos)
+    return [replace(x, dependencias=deps) if x.id == "a" else x for x in actividades]
+
+
+def vincular(actividades, *vinculos, **kw) -> Cascada:  # type: ignore[no-untyped-def]
+    """Cambia de quién depende `a`. Sus fechas, si no se dice otra cosa, son las que tenía."""
+    a = next(x for x in actividades if x.id == "a")
+    nueva = next(x for x in con_vinculos(actividades, *vinculos) if x.id == "a")
+    kw = {"termino": a.fecha_termino, "trae_termino": "termino" in kw, **kw}
+    return mover(actividades, a.fecha_inicio, editada=nueva, trae_inicio=False, **kw)
+
+
+def test_la_que_se_vincula_empieza_cuando_la_dejan_y_recorre_lo_que_sigue() -> None:
+    obra = [
+        act("p", 10),
+        act("a", 5, fecha_inicio=dia(2), fecha_termino=dia(7)),
+        act("b", 5, "a", fecha_inicio=dia(7), fecha_termino=dia(12)),
+        act("d", 3, "a", fecha_inicio=dia(7), fecha_termino=dia(10)),
+        act("c", 2, "b"),
+    ]
+    r = vincular(obra, "p", asignadas=frozenset({"d"}))
+    # No queda con arranque fijo: seguirá a sus predecesoras.
+    assert r.cambios["a"] == {"fecha_inicio": dia(12), "fecha_termino": dia(17)}
+    assert r.cambios["b"] == {"fecha_inicio": dia(17), "fecha_termino": dia(22)}
+    assert r.sucesoras == (
+        SucesoraAfectada("a", dia(2), dia(12)),
+        SucesoraAfectada("b", dia(7), dia(17)),
+        SucesoraAfectada("d", dia(7), dia(17), MotivoDeQuedarse.ASIGNADA),
+        SucesoraAfectada("c", dia(12), dia(22)),
+    )
+    assert inicios(con_vinculos(obra, "p"), r) == {
+        "p": dia(2),
+        "a": dia(12),
+        "b": dia(17),
+        "d": dia(7),
+        "c": dia(22),
+    }
+
+
+def test_solo_se_adelanta_la_que_iba_pegada_a_su_predecesora() -> None:
+    pegada = [
+        act("p", 10),
+        act("q", 4),
+        act("z", 20),
+        act("a", 5, "p", fecha_inicio=dia(12), fecha_termino=dia(17)),
+        act("b", 5, "a", fecha_inicio=dia(17), fecha_termino=dia(22)),
+    ]
+    r = vincular(pegada, "q")
+    assert r.cambios == {
+        "a": {"fecha_inicio": dia(6), "fecha_termino": dia(11)},
+        "b": {"fecha_inicio": dia(11), "fecha_termino": dia(16)},
+    }
+    # La misma espera vale como otro vínculo.
+    r = vincular(pegada, Dependencia("p", "FS", 3))
+    assert r.cambios["a"]["fecha_inicio"] == dia(15)
+    # Dos días después de que la dejaba p: esperaba por otra cosa.
+    con_lugar = [
+        replace(x, fecha_inicio=dia(14), fecha_termino=dia(19)) if x.id == "a" else x
+        for x in pegada
+    ]
+    assert vincular(con_lugar, "q") == Cascada(cambios={})
+    assert vincular(con_lugar, "z").cambios["a"]["fecha_inicio"] == dia(22)
+
+
+def test_sin_predecesoras_conserva_la_fecha_que_se_capturo() -> None:
+    obra = [
+        act("p", 10),
+        act("a", 5, "p", fecha_inicio=dia(12), fecha_termino=dia(17)),
+        act("b", 5, "a"),
+    ]
+    assert vincular(obra) == Cascada(cambios={})
+    # Sin fecha capturada nada la detiene: empieza con la obra.
+    obra[1] = act("a", 5, "p")
+    r = vincular(obra)
+    assert r.cambios == {}
+    assert r.sucesoras == (
+        SucesoraAfectada("a", dia(12), dia(2)),
+        SucesoraAfectada("b", dia(17), dia(7)),
+    )
+
+
+@pytest.mark.parametrize(
+    ("campos", "asignadas", "motivo", "cambios"),
+    [
+        ({}, {"a"}, MotivoDeQuedarse.ASIGNADA, {"a": {"inicio_dias": Decimal(0)}}),
+        (
+            {"avance_pct": Decimal(40)},
+            set(),
+            MotivoDeQuedarse.INICIADA,
+            {"a": {"inicio_dias": Decimal(0)}},
+        ),
+        ({"inicio_dias": Decimal(0)}, set(), MotivoDeQuedarse.ARRANQUE_FIJO, {}),
+    ],
+)
+def test_la_que_no_se_mueve_sola_solo_avisa_a_donde_la_mandan(  # type: ignore[no-untyped-def]
+    campos, asignadas, motivo, cambios
+) -> None:
+    obra = [
+        act("p", 10),
+        act("a", 5, fecha_inicio=dia(2), fecha_termino=dia(7), **campos),
+        act("b", 5, "a", fecha_inicio=dia(7), fecha_termino=dia(12)),
+    ]
+    r = vincular(obra, "p", asignadas=frozenset(asignadas))
+    assert r == Cascada(
+        cambios=cambios, sucesoras=(SucesoraAfectada("a", dia(2), dia(12), motivo),)
+    )
+    [a] = r.sucesoras
+    assert a.termino_nuevo == dia(17)
+    assert inicios(con_vinculos(obra, "p"), r) == {"p": dia(2), "a": dia(2), "b": dia(7)}
+
+
+def test_la_fecha_que_se_captura_junto_con_los_vinculos_es_la_que_vale() -> None:
+    obra = [
+        act("p", 10),
+        act("a", 5, fecha_inicio=dia(2), fecha_termino=dia(7)),
+        act("b", 5, "a"),
+    ]
+    [_, nueva, _] = con_vinculos(obra, "p")
+    r = mover(obra, dia(15), dia(20), editada=nueva)
+    assert r.cambios["a"]["fecha_inicio"] == dia(15)
+    assert r.sucesoras == (SucesoraAfectada("b", dia(7), dia(20)),)
+    # Si solo se capturó el término, empieza cuando la dejan y dura lo que queda.
+    r = vincular(obra, "p", termino=dia(20))
+    assert r.cambios["a"] == {
+        "fecha_inicio": dia(12),
+        "fecha_termino": dia(20),
+        "duracion_dias": Decimal(8),
+    }
+    with pytest.raises(ErrorDeProgramacion, match="después del término"):
+        vincular(obra, "p", termino=dia(10))
+
+
+def test_los_vinculos_dicen_cuando_empieza_y_la_duracion_cuando_termina() -> None:
+    obra = [
+        act("p", 10),
+        act("a", 6, fecha_inicio=dia(2), fecha_termino=dia(8)),
+        act("b", 5, "a"),
+    ]
+    [_, nueva, _] = con_vinculos(obra, "p")
+    juntos = {"trae_inicio": False, "trae_termino": False}
+    r = mover(obra, dia(2), dia(8), editada=replace(nueva, duracion_dias=Decimal(8)), **juntos)
+    assert r.cambios["a"] == {
+        "fecha_inicio": dia(12),
+        "fecha_termino": dia(20),
+        "duracion_dias": Decimal(8),
+    }
+    # Con el doble de gente, la mitad de los días.
+    r = mover(obra, dia(2), dia(8), editada=nueva, refuerzos={"a": 2}, **juntos)
+    assert r.cambios["a"] == {
+        "fecha_inicio": dia(12),
+        "fecha_termino": dia(15),
+        "duracion_dias": Decimal(3),
+        "cuadrillas": 2,
+    }
+
+
+def test_los_vinculos_que_deshacen_un_ciclo_se_pueden_guardar() -> None:
+    en_ciclo = [act("p", 10), act("a", 5, "b"), act("b", 5, "a")]
+    assert vincular(en_ciclo, "p") == Cascada(cambios={})
+    obra = [act("p", 10), act("a", 5), act("b", 5, "a")]
+    with pytest.raises(CicloEnGrafoError):
+        vincular(obra, "b")

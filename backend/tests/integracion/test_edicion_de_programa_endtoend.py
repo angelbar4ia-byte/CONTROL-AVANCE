@@ -14,7 +14,8 @@ partida. Y «cada edición se agrega a una bitácora que no se borra»
  4. el Super intendente no edita el programa;
  5. la bitácora solo trae lo que esa persona pidió (no lo que el recálculo
     reescribió solo), la ve quien ve la obra y otra organización no ve nada;
- 6. mover una fecha recorre a las que dependen, salvo las que se refuerzan (0218);
+ 6. mover una fecha recorre a las que dependen, salvo las que se refuerzan (0218), y
+    cambiar los vínculos, también a la propia actividad;
  7. el ancla `inicio_dias` que el PATCH aceptaba ahora sí se escribe.
 """
 
@@ -327,6 +328,71 @@ async def test_cambiar_solo_la_duracion_recorre_las_que_dependen(
         str(escenario.actividad_id): ("estructura", {"duracion_dias", "fecha_termino"}),
         segunda: ("fechas", {"fecha_inicio", "fecha_termino"}),
     }
+
+
+async def test_cambiar_los_vinculos_recorre_a_la_actividad_y_a_las_que_dependen(
+    escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    segunda, tercera = await _con_sucesoras(escenario)
+    ruta = f"/api/v1/actividades/{segunda}/programacion"
+    fechas = {"fecha_inicio": "2026-03-07", "fecha_termino": "2026-03-13"}
+    assert (await control.patch(ruta, json=fechas)).status_code == 200
+    ya_estaban = len(await _bitacora(control, escenario))
+
+    # Ahora espera tres días a que termine la primera.
+    espera = {"ref": str(escenario.actividad_id), "tipo": "FS", "lag_dias": 3}
+    cuerpo = {"dependencias": [espera]}
+    previa = (await control.post(f"{ruta}/previa", json=cuerpo)).json()
+    assert [(s["actividad_id"], s["inicio_anterior"], s["inicio_nuevo"]) for s in previa] == [
+        (segunda, "2026-03-07", "2026-03-10"),
+        (tercera, "2026-03-13", "2026-03-16"),
+    ]
+    assert len(await _bitacora(control, escenario)) == ya_estaban
+
+    respuesta = await control.patch(ruta, json=cuerpo)
+    assert respuesta.status_code == 200, respuesta.text
+    guardada = respuesta.json()
+    assert guardada["sucesoras"] == previa
+    assert guardada["fecha_inicio"] == guardada["inicio_temprano"] == "2026-03-10"
+    assert guardada["fecha_termino"] == guardada["fin_temprano"] == "2026-03-16"
+    assert (await _inicios(control, escenario))[tercera] == "2026-03-16"
+
+    [edicion] = (await _bitacora(control, escenario))[:-ya_estaban]
+    assert edicion["tipo"] == "estructura"
+    assert set(edicion["despues"]) == {"dependencias", "fecha_inicio", "fecha_termino"}
+
+
+async def test_la_asignada_no_se_mueve_por_sus_vinculos_y_se_avisa(
+    escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    segunda, _ = await _con_sucesoras(escenario)
+    contratista = str(uuid.uuid4())
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "insert into contratista (id, org_id, clave, razon_social) "
+                "values (:id, :org, 'CONT-V', 'Contratista de Prueba')"
+            ),
+            {"id": contratista, "org": escenario.org_id},
+        )
+        await conn.execute(
+            text("update actividad set contratista_id = :c where id = :id"),
+            {"c": contratista, "id": segunda},
+        )
+    await engine.dispose()
+    antes = await _inicios(control, escenario)
+
+    # Sin predecesoras podría empezar con la obra, pero su fecha no se mueve sola (P-4).
+    respuesta = await control.patch(
+        f"/api/v1/actividades/{segunda}/programacion", json={"dependencias": []}
+    )
+    assert respuesta.status_code == 200, respuesta.text
+    [aviso] = respuesta.json()["sucesoras"]
+    assert aviso["actividad_id"] == segunda
+    assert aviso["motivo"] == "asignada"
+    assert aviso["inicio_nuevo"] == "2026-03-02"
+    assert await _inicios(control, escenario) == antes
 
 
 async def test_con_mas_cuadrillas_lo_que_sigue_no_se_recorre(

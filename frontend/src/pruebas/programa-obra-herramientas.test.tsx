@@ -271,6 +271,10 @@ describe('cuadrillas y las que dependen (0218)', () => {
       fecha_inicio: '2026-03-05',
       refuerzos: [{ actividad_id: 'b', cuadrillas: 3 }],
     });
+    // Al confirmar se cambió de idea sobre las que ya traía el formulario.
+    const conDos = { refuerzos: [{ actividad_id: 'a', cuadrillas: 2 }] };
+    expect(conRefuerzos(conDos, { a: 3 }).refuerzos).toEqual([{ actividad_id: 'a', cuadrillas: 3 }]);
+    expect(conRefuerzos(conDos, { b: 4 }).refuerzos).toHaveLength(2);
     expect(mueveDependientes({ frente_id: 'f2' })).toBe(false);
   });
 
@@ -287,6 +291,7 @@ describe('cuadrillas y las que dependen (0218)', () => {
   const dependientes = (afectadas: SucesoraDeEdicionRespuesta[], puedeReforzar: boolean) => (
     <DependientesAfectadas
       afectadas={afectadas}
+      editadaId="a"
       nombreDe={() => 'Plantilla'}
       puedeReforzar={puedeReforzar}
       ocupado={false}
@@ -319,10 +324,27 @@ describe('cuadrillas y las que dependen (0218)', () => {
     expect(container.textContent).toContain('ahora podría empezar el 05 mar 26');
     rerender(dependientes([{ ...plantilla, motivo: 'asignada' }], true));
     expect(container.textContent).toContain('el cambio la empujaría al 10 mar 26');
+    expect(container.textContent).not.toContain('captura su fecha');
+  });
+
+  it('a la que se edita la llama «Esta actividad» y la refuerza solo si le sirve', () => {
+    const esta = { ...plantilla, actividad_id: 'a' };
+    const { container, rerender } = render(dependientes([esta, plantilla], true));
+    const entradas = screen.getAllByTestId('dependiente').map((e) => e.textContent ?? '');
+    expect(entradas[0]).toContain('Esta actividad');
+    expect(entradas[0]).toContain('con 2 termina en su fecha');
+    expect(entradas[1]).toContain('Plantilla');
+    // Ni con más gente llega a su fecha: sus cuadrillas ya están en el formulario.
+    rerender(dependientes([{ ...esta, cuadrillas_sugeridas: null }], true));
+    expect(screen.queryByRole('button', { name: 'Reforzar' })).toBeNull();
+    rerender(dependientes([{ ...esta, motivo: 'arranque_fijo' }], true));
+    expect(container.textContent).toContain('Este cambio no mueve ninguna actividad');
+    expect(container.textContent).toContain('tiene arranque fijo; el cambio la empujaría al 10 mar');
+    expect(container.textContent).toContain('Si debe moverse, vuelve y captura su fecha.');
   });
 });
 
-describe('cambiar lo que dura', () => {
+describe('cambiar lo que dura o de quién depende', () => {
   const guardada = {
     actividad_id: 'a',
     descripcion: 'Muro',
@@ -368,7 +390,31 @@ describe('cambiar lo que dura', () => {
   it('mueve a las que dependen: con otra duración, otras pausas o sin ninguna', () => {
     expect(mueveDependientes({ duracion_dias: 8 })).toBe(true);
     expect(mueveDependientes({ tramos: [] })).toBe(true);
-    expect(mueveDependientes({ dependencias: [] })).toBe(false);
+    expect(mueveDependientes({ dependencias: [] })).toBe(true);
+  });
+
+  it('otros vínculos también preguntan, y se puede reforzar a la misma actividad', async () => {
+    dependientes = [
+      {
+        actividad_id: 'a',
+        inicio_anterior: '2026-03-02',
+        inicio_nuevo: '2026-03-05',
+        cuadrillas: 1,
+        cuadrillas_sugeridas: 2,
+      },
+    ];
+    render(panel(fila({ contratista: null })));
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar predecesora' }));
+    fireEvent.change(campo('Predecesora'), { target: { value: 'b' } });
+    fireEvent.click(guardar());
+    fireEvent.click(await screen.findByRole('button', { name: 'Reforzar' }));
+    await screen.findByText('Reforzada a 2 cuadrillas.');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar y guardar' }));
+    await screen.findByText(/Programación ajustada/);
+    expect(enviado('PATCH')).toEqual({
+      dependencias: [{ ref: 'b', tipo: 'FS', lag_dias: 0 }],
+      refuerzos: [{ actividad_id: 'a', cuadrillas: 2 }],
+    });
   });
 
   it('avisa qué hará el término, y calla si no sabe quién la tiene', () => {

@@ -7,4 +7,7 @@
  */
 import type { DependenciaDTO } from "./dependenciaDTO";
 
+/**
+ * De quién depende. Si no se manda el inicio, la actividad se recorre al día en que la dejan sus predecesoras nuevas; si le sobra lugar o se queda sin ellas, conserva el que se capturó. La asignada, la que ya empezó y la de arranque fijo no se mueven: solo se avisa.
+ */
 export type ProgramacionActividadPeticionDependencias = DependenciaDTO[] | null;

@@ -51,8 +51,9 @@ async def cemento(escenario: Escenario) -> uuid.UUID:
         ):
             usados = {k: v for k, v in base.items() if f":{k}" in sentencia}
             await conn.execute(text(sentencia), usados)
-        # El rango puede cruzar de año: las columnas salen del calendario de los dos.
-        for anio in (HOY.year, HOY.year + 1):
+        # Las columnas salen del calendario de cada año que toca el rango. Los primeros
+        # días de enero, la semana de hoy todavía es del año anterior.
+        for anio in (HOY.year - 1, HOY.year, HOY.year + 1):
             await conn.execute(
                 text(
                     "select app.generar_calendario(cast(:org as uuid), "
