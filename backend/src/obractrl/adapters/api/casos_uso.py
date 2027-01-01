@@ -465,6 +465,7 @@ from obractrl.application.casos_uso.gestionar_programacion import (
     IniciarObra,
     InstanciarProgramaObra,
     ProgramarNodoDelArbol,
+    QuitarArranquesFijos,
     RecalcularRutaCritica,
     ReplicarProgramaEnObras,
 )
@@ -836,6 +837,7 @@ __all__ = [
     "PublicarDisenoDePrototipoDep",
     "PublicarTasaDep",
     "PublicarVersionCPUDep",
+    "QuitarArranquesFijosDep",
     "QuitarHuecoDep",
     "RecalcularIngenieriaDep",
     "RecalcularRutaCriticaDep",
@@ -3159,6 +3161,16 @@ def obtener_editar_programacion(sesion: SesionRLS) -> EditarProgramacionActivida
     )
 
 
+def obtener_quitar_arranques_fijos(sesion: SesionRLS) -> QuitarArranquesFijos:
+    return QuitarArranquesFijos(
+        actividades=RepositorioActividadesSQL(sesion),
+        obras=RepositorioObrasSQL(sesion),
+        programas=RepositorioProgramasSQL(sesion),
+        ediciones=RepositorioEdicionesDeProgramaSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
 def obtener_iniciar_obra(sesion: SesionRLS) -> IniciarObra:
     return IniciarObra(
         actividades=RepositorioActividadesSQL(sesion),
@@ -3591,6 +3603,9 @@ ConsultarArbolProgramaDep = Annotated[
 ]
 ProgramarNodoDelArbolDep = Annotated[
     ProgramarNodoDelArbol, Depends(obtener_programar_nodo)
+]
+QuitarArranquesFijosDep = Annotated[
+    QuitarArranquesFijos, Depends(obtener_quitar_arranques_fijos)
 ]
 
 

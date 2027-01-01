@@ -14,6 +14,7 @@ from obractrl.domain.programacion.cascada import (
     Cascada,
     MotivoDeQuedarse,
     SucesoraAfectada,
+    quitar_arranques_fijos,
     recorrer_sucesoras,
     reforzar,
 )
@@ -808,3 +809,141 @@ def test_si_termina_con_otra_cuanto_dura_dice_hasta_donde_la_mandan() -> None:
         "duracion_dias": Decimal(8),
         "inicio_dias": None,
     }
+
+
+# --- Quitar varios arranques fijos de una vez -----------------------------------
+
+
+def soltar_varias(actividades, *ids: str, **kw):  # type: ignore[no-untyped-def]
+    return quitar_arranques_fijos(
+        actividades,
+        de=set(ids) or {a.id for a in actividades},
+        arranque=ARRANQUE,
+        calendario=kw.pop("calendario", SEMANA_NATURAL),
+        **kw,
+    )
+
+
+def test_de_varias_cada_una_conserva_su_dia_o_sigue_a_la_que_termina_despues() -> None:
+    obra = [
+        act("p", 5, inicio_dias=Decimal(0)),
+        act("a", 5, "p", inicio_dias=Decimal(10)),
+        act("b", 5, "a", fecha_inicio=dia(14), fecha_termino=dia(19), inicio_dias=Decimal(12)),
+        act("c", 5, "b", inicio_dias=Decimal(20)),
+    ]
+    r = soltar_varias(obra)
+    assert (r.sueltas, r.conservan) == (("p", "a", "b", "c"), {})
+    # a se queda en el 12 y termina el 17: b, que empezaba el 14, la espera, y c a ella no.
+    assert r.cascada.cambios == {
+        "p": {"inicio_dias": None},
+        "a": {"fecha_inicio": dia(12), "inicio_dias": None},
+        "b": {"fecha_inicio": dia(17), "fecha_termino": dia(22), "inicio_dias": None},
+        "c": {"inicio_dias": None},
+    }
+    assert r.cascada.sucesoras == (SucesoraAfectada("b", dia(14), dia(17)),)
+    assert inicios(obra, r.cascada) == {"p": dia(2), "a": dia(12), "b": dia(17), "c": dia(22)}
+
+
+def test_las_asignadas_y_las_iniciadas_conservan_su_arranque_fijo() -> None:
+    obra = [
+        act("p", 10, inicio_dias=Decimal(0)),
+        act("a", 5, "p", inicio_dias=Decimal(4)),
+        act("b", 5, "p", inicio_dias=Decimal(4), avance_pct=Decimal(20)),
+        act("c", 5, inicio_dias=Decimal(4), fecha_real_termino=dia(11)),
+    ]
+    r = soltar_varias(obra, asignadas=frozenset({"a"}))
+    assert r.sueltas == ("p",)
+    assert r.conservan == {
+        "a": MotivoDeQuedarse.ASIGNADA,
+        "b": MotivoDeQuedarse.INICIADA,
+        "c": MotivoDeQuedarse.INICIADA,
+    }
+    # Ya estaban encimadas de p, que no se movió: no hay nada que avisar.
+    assert r.cascada == Cascada(cambios={"p": {"inicio_dias": None}})
+
+
+def test_de_una_parte_lo_demas_solo_se_recorre_o_se_avisa() -> None:
+    obra = [
+        act("p", 10, inicio_dias=Decimal(0)),
+        act("a", 5, "p", inicio_dias=Decimal(4)),
+        act("libre", 5, "a", fecha_inicio=dia(11), fecha_termino=dia(16)),
+        act("fija", 5, "a", inicio_dias=Decimal(9)),
+        act("asignada", 5, "a", fecha_inicio=dia(11), fecha_termino=dia(16)),
+    ]
+    r = soltar_varias(obra, "a", "libre", asignadas=frozenset({"asignada"}))
+    assert (r.sueltas, r.conservan) == (("a",), {})
+    assert r.cascada.cambios == {
+        "a": {"inicio_dias": None},
+        "libre": {"fecha_inicio": dia(17), "fecha_termino": dia(22)},
+        # Para que la ruta crítica tampoco la mueva.
+        "asignada": {"inicio_dias": Decimal(9)},
+    }
+    assert r.cascada.sucesoras == (
+        SucesoraAfectada("a", dia(6), dia(12)),
+        SucesoraAfectada("libre", dia(11), dia(17)),
+        SucesoraAfectada("fija", dia(11), dia(17), MotivoDeQuedarse.ARRANQUE_FIJO),
+        SucesoraAfectada("asignada", dia(11), dia(17), MotivoDeQuedarse.ASIGNADA),
+    )
+
+
+def test_sin_fecha_de_arranque_conserva_el_suyo_la_que_se_iria_antes() -> None:
+    """Como nace la obra con las semanas del presupuesto: todas fijas y sin vínculos."""
+    obra = [
+        act("p", 5, inicio_dias=Decimal(0)),
+        act("a", 5, inicio_dias=Decimal(10)),
+        act("b", 5, "a", inicio_dias=Decimal(12)),
+        act("c", 5, "a", inicio_dias=Decimal(20)),
+    ]
+    r = soltar_varias(obra, fijar_anclas=False)
+    # Sin su ancla a empezaría el día 1, y c en cuanto termina a.
+    assert r.conservan == {
+        "a": MotivoDeQuedarse.SIN_FECHA_DE_ARRANQUE,
+        "c": MotivoDeQuedarse.SIN_FECHA_DE_ARRANQUE,
+    }
+    assert r.cascada == Cascada(
+        cambios={"p": {"inicio_dias": None}, "b": {"inicio_dias": None}},
+        sucesoras=(SucesoraAfectada("b", dia(14), dia(17)),),
+    )
+    # Con fecha de arranque su día sí es un día: se queda capturado.
+    assert soltar_varias(obra).conservan == {}
+
+
+def test_da_lo_mismo_que_quitarselo_una_por_una() -> None:
+    obra = [
+        act("a", 4, inicio_dias=Decimal(1)),
+        act("b", 6, "a", fecha_inicio=dia(4), fecha_termino=dia(12), inicio_dias=Decimal(2)),
+        act("c", 3, "a", fecha_inicio=dia(20), inicio_dias=Decimal(14)),
+        act("d", 5, "b", "c", inicio_dias=Decimal(3), avance_pct=Decimal(10)),
+        act("e", 5, "b", fecha_inicio=dia(12), fecha_termino=dia(18)),
+        act("f", 2, "e", "c", fecha_inicio=dia(18), inicio_dias=Decimal(12)),
+        act("g", 7, "f"),
+        act("h", 1, "g", "d", inicio_dias=Decimal(9)),
+    ]
+    de_una_vez = soltar_varias(
+        obra, asignadas=frozenset({"h"}), calendario=LUNES_A_VIERNES
+    )
+    assert de_una_vez.sueltas == ("a", "b", "c", "f")
+
+    escritas = obra
+    for ref in de_una_vez.sueltas:
+        una = next(a for a in escritas if a.id == ref)
+        paso = recorrer_sucesoras(
+            escritas,
+            actividad_id=ref,
+            fecha_inicio=una.fecha_inicio,
+            fecha_termino=una.fecha_termino,
+            arranque=ARRANQUE,
+            calendario=LUNES_A_VIERNES,
+            asignadas=frozenset({"h"}),
+            editada=replace(una, inicio_dias=None),
+            trae_inicio=False,
+            trae_termino=False,
+        )
+        escritas = [replace(a, **paso.cambios.get(a.id, {})) for a in escritas]
+    assert escritas == [replace(a, **de_una_vez.cascada.cambios.get(a.id, {})) for a in obra]
+
+
+def test_sin_arranques_fijos_que_quitar_no_cambia_nada() -> None:
+    obra = [act("a", 5), act("b", 5, "a", fecha_inicio=dia(20)), act("c", 5, inicio_dias=Decimal(3))]
+    r = soltar_varias(obra, "a", "b", "no es de la obra")
+    assert (r.sueltas, r.conservan, r.cascada) == ((), {}, Cascada(cambios={}))

@@ -23,6 +23,8 @@ solo entonces persisten. Ninguna regla vive aquí, solo la secuencia.
   y desfase (§11.2 `POST /obras/{id}/ruta-critica/recalcular`).
   `ConsultarRutaCritica` es la misma lectura sin escribir (§11.2 `GET`).
 * `EditarProgramacionActividad` — el ajuste manual (§11.2 `PATCH`).
+* `QuitarArranquesFijos` — ese mismo ajuste, solo para quitar el arranque fijo, a toda
+  una obra o a un frente (§11.2 `POST /obras/{id}/programa/arranques-fijos/quitar`).
 
 **Un ciclo aborta antes de escribir.** Las tres operaciones que tocan el
 cronograma calculan el CPM sobre el grafo resultante *en memoria* y solo
@@ -39,7 +41,7 @@ no su tabla.
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
@@ -65,8 +67,10 @@ from obractrl.domain.programacion.calendario import (
     CalendarioLaboral,
 )
 from obractrl.domain.programacion.cascada import (
+    ArranquesQuitados,
     Cascada,
     SucesoraAfectada,
+    quitar_arranques_fijos,
     recorrer_sucesoras,
 )
 from obractrl.domain.programacion.cpm import (
@@ -119,6 +123,7 @@ __all__ = [
     "ComandoIniciarObra",
     "ComandoInstanciarPrograma",
     "ComandoProgramarNodo",
+    "ComandoQuitarArranquesFijos",
     "ComandoRecalcularRutaCritica",
     "ComandoReplicarPrograma",
     "ConflictoJerarquia",
@@ -138,6 +143,7 @@ __all__ = [
     "ProgramaBaseNoEncontrado",
     "ProgramaInstanciadoEnObra",
     "ProgramarNodoDelArbol",
+    "QuitarArranquesFijos",
     "RecalcularRutaCritica",
     "ReplicaDePrograma",
     "ReplicaEnObra",
@@ -326,6 +332,21 @@ class ComandoEditarProgramacion:
     reprogramacion_id: UUID | None = None
     """Solo lo pone `AplicarReprogramacion`: la fecha de lo asignado se mueve por
     la cadena (D-533), y ese es el único camino que puede tocarla (P-4)."""
+
+
+@dataclass(frozen=True, slots=True)
+class ComandoQuitarArranquesFijos:
+    """§11.2 `POST /obras/{id}/programa/arranques-fijos/quitar` (Supervisor, C).
+
+    Sin `frente_id` ni `sin_frente`, los de toda la obra.
+    """
+
+    obra_id: UUID
+    rol: Rol
+    usuario_id: UUID
+    frente_id: UUID | None = None
+    sin_frente: bool = False
+    """Solo los de las que no tienen frente, ni propio ni el de su etapa."""
 
 
 # --- Resultados ----------------------------------------------------------
@@ -708,13 +729,16 @@ class _ConCronograma:
         self._obras = obras
         self._programas = programas
 
-    async def _contexto(
-        self, obra_id: UUID, fecha_corte: date | None
-    ) -> tuple[list[dict], date, date, dict | None]:
+    async def _obra(self, obra_id: UUID) -> dict:
         obra = await self._obras.obtener(obra_id)
         if obra is None:
             raise ObraNoEncontrada(f"Obra {obra_id} no encontrada en tu alcance.")
+        return obra
 
+    async def _contexto(
+        self, obra_id: UUID, fecha_corte: date | None
+    ) -> tuple[list[dict], date, date, dict | None]:
+        obra = await self._obra(obra_id)
         programa = await self._programas.programa_vigente(obra_id)
         filas = await self._actividades.programacion_de_obra(obra_id)
 
@@ -1369,11 +1393,7 @@ class EditarProgramacionActividad:
                 fecha_termino=programacion.fecha_termino,
                 arranque=arranque,
                 calendario=calendario,
-                asignadas=frozenset(
-                    str(f["id"])
-                    for f in filas
-                    if esta_asignada(contratista_id=f.get("contratista_id"))
-                ),
+                asignadas=_asignadas(filas),
                 fijar_anclas=(obra or {}).get("fecha_inicio") is not None,
                 editada=editada,
                 trae_inicio=cmd.fecha_inicio is not None or cmd.inicio_dias is not None,
@@ -1430,7 +1450,6 @@ class EditarProgramacionActividad:
             if cmd.reprogramacion_id is not None
             else {}
         )
-        filas_por_id = {str(f["id"]): f for f in filas}
         async with self._uow:
             try:
                 await self._actividades.actualizar_programacion(
@@ -1457,26 +1476,16 @@ class EditarProgramacionActividad:
                     **origen,
                 },
             )
-            for ref, campos in cascada.cambios.items():
-                if ref == actual_id:
-                    continue
-                columnas = _a_columnas(campos)
-                try:
-                    await self._actividades.actualizar_programacion(UUID(ref), columnas)
-                except RegistroNoEncontrado as exc:
-                    raise ActividadNoProgramable(
-                        f"La actividad sucesora {ref} ya no está en tu alcance."
-                    ) from exc
-                await self._ediciones.registrar(
-                    obra_id=obra_id,
-                    actividad_id=UUID(ref),
-                    usuario_id=cmd.usuario_id,
-                    rol=cmd.rol.value,
-                    # Aunque la edición fuera de estructura, a esta solo la recorrió.
-                    tipo="fechas" if columnas.keys() <= set(CAMPOS_DE_FECHAS) else tipo,
-                    antes={c: _a_json(filas_por_id[ref].get(c)) for c in columnas},
-                    despues={**{c: _a_json(v) for c, v in columnas.items()}, **origen},
-                )
+            await _escribir_cascada(
+                {ref: c for ref, c in cascada.cambios.items() if ref != actual_id},
+                obra_id=obra_id,
+                filas=filas,
+                cmd=cmd,
+                tipo=tipo,
+                origen=origen,
+                actividades=self._actividades,
+                ediciones=self._ediciones,
+            )
             if en_la_transaccion is not None:
                 await en_la_transaccion(cascada.sucesoras)
             await self._uow.commit()
@@ -1500,6 +1509,126 @@ class EditarProgramacionActividad:
             calendario=calendario,
         )
         return replace(ruta.actividades[0], sucesoras=cascada.sucesoras)
+
+
+class QuitarArranquesFijos(_ConCronograma):
+    """`POST /obras/{id}/programa/arranques-fijos/quitar` (S, C — §11.2).
+
+    Lo que el `PATCH` le hace a una actividad, a todas las de la obra o de un frente en una
+    sola unidad de trabajo: o quedan todas o ninguna
+    (`domain.programacion.cascada.quitar_arranques_fijos`).
+    """
+
+    def __init__(
+        self,
+        *,
+        actividades: RepositorioActividades,
+        obras: RepositorioObras,
+        programas: RepositorioProgramas,
+        ediciones: RepositorioEdicionesDePrograma,
+        uow: UnidadDeTrabajo,
+    ) -> None:
+        super().__init__(actividades=actividades, obras=obras, programas=programas)
+        self._ediciones = ediciones
+        self._uow = uow
+
+    async def simular(self, cmd: ComandoQuitarArranquesFijos) -> ArranquesQuitados:
+        """A cuáles se les quitaría y qué les pasaría a las demás, sin escribir nada."""
+        _, _, quitados, _ = await self._planear(cmd)
+        return quitados
+
+    async def ejecutar(self, cmd: ComandoQuitarArranquesFijos) -> ArranquesQuitados:
+        tipo, filas, quitados, resultados = await self._planear(cmd)
+        if not quitados.sueltas:
+            return quitados
+        async with self._uow:
+            await _escribir_cascada(
+                quitados.cascada.cambios,
+                obra_id=cmd.obra_id,
+                filas=filas,
+                cmd=cmd,
+                tipo=tipo,
+                actividades=self._actividades,
+                ediciones=self._ediciones,
+            )
+            await self._actividades.guardar_resultado_cpm(
+                cmd.obra_id, _a_guardable(resultados)
+            )
+            await self._uow.commit()
+        return quitados
+
+    async def _planear(
+        self, cmd: ComandoQuitarArranquesFijos
+    ) -> tuple[str, list[dict], ArranquesQuitados, dict[str, ResultadoCPM]]:
+        tipo = exigir_permiso_de_edicion(cmd.rol, ("inicio_dias",))
+        obra = await self._obra(cmd.obra_id)
+        filas = await self._actividades.programacion_de_obra(cmd.obra_id)
+        calendario = _calendario_de(await self._programas.programa_vigente(cmd.obra_id))
+        arranque = obra["fecha_inicio"] or date.today()
+
+        def le_toca(fila: dict) -> bool:
+            frente_id = fila["frente_efectivo_id"]
+            if cmd.sin_frente:
+                return frente_id is None
+            return cmd.frente_id is None or frente_id == cmd.frente_id
+
+        actividades = [_a_actividad(f) for f in filas]
+        quitados = quitar_arranques_fijos(
+            actividades,
+            de={str(f["id"]) for f in filas if le_toca(f)},
+            arranque=arranque,
+            calendario=calendario,
+            asignadas=_asignadas(filas),
+            fijar_anclas=obra["fecha_inicio"] is not None,
+        )
+        cambios = quitados.cascada.cambios
+        resultados = calcular_cpm(
+            nodos_cpm([replace(a, **cambios.get(a.id, {})) for a in actividades]),
+            arranque,
+            calendario=calendario,
+        )
+        return tipo, filas, quitados, resultados
+
+
+def _asignadas(filas: Sequence[dict]) -> frozenset[str]:
+    return frozenset(
+        str(f["id"])
+        for f in filas
+        if esta_asignada(contratista_id=f.get("contratista_id"))
+    )
+
+
+async def _escribir_cascada(
+    cambios: Mapping[str, dict],
+    *,
+    obra_id: UUID,
+    filas: Sequence[dict],
+    cmd: ComandoEditarProgramacion | ComandoQuitarArranquesFijos,
+    tipo: str,
+    origen: Mapping[str, object] | None = None,
+    actividades: RepositorioActividades,
+    ediciones: RepositorioEdicionesDePrograma,
+) -> None:
+    """Lo que una cascada le cambió a cada actividad, con su renglón en la bitácora."""
+    filas_por_id = {str(f["id"]): f for f in filas}
+    for ref, campos in cambios.items():
+        columnas = _a_columnas(campos)
+        try:
+            await actividades.actualizar_programacion(UUID(ref), columnas)
+        except RegistroNoEncontrado as exc:
+            raise ActividadNoProgramable(
+                f"La actividad {ref} ya no está en tu alcance."
+            ) from exc
+        await ediciones.registrar(
+            obra_id=obra_id,
+            actividad_id=UUID(ref),
+            usuario_id=cmd.usuario_id,
+            rol=cmd.rol.value,
+            # Aunque la edición fuera de estructura, a esta solo la recorrió.
+            tipo="fechas" if columnas.keys() <= set(CAMPOS_DE_FECHAS) else tipo,
+            antes={c: _a_json(filas_por_id[ref].get(c)) for c in columnas},
+            despues={**{c: _a_json(v) for c, v in columnas.items()}, **(origen or {})},
+        )
 
 
 def _a_columnas(campos: dict) -> dict:

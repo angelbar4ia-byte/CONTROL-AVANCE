@@ -8637,6 +8637,116 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/programa/arranques-fijos/quitar": {
+      "post": {
+        "tags": [
+          "programacion"
+        ],
+        "summary": "Quitar el arranque fijo de toda la obra o de un frente",
+        "description": "Cada actividad conserva su día y se recorre solo si una predecesora termina después,\ncon las que le siguen. Las asignadas y las que ya empezaron lo conservan. Cada cambio\nqueda en la bitácora del programa.",
+        "operationId": "quitar_arranques_fijos_del_programa_api_v1_obras__obra_id__programa_arranques_fijos_quitar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitarArranquesFijosPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArranquesQuitadosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance (§12.4)."
+          },
+          "422": {
+            "description": "El cronograma tiene dependencias circulares o la programación es inválida; nada se escribió (§6, §7.5)."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/programa/arranques-fijos/previa": {
+      "post": {
+        "tags": [
+          "programacion"
+        ],
+        "summary": "Qué pasaría al quitar el arranque fijo de toda la obra o de un frente",
+        "description": "El mismo cálculo que `quitar`, sin escribir nada.",
+        "operationId": "previa_de_quitar_arranques_fijos_api_v1_obras__obra_id__programa_arranques_fijos_previa_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitarArranquesFijosPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArranquesQuitadosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance (§12.4)."
+          },
+          "422": {
+            "description": "El cronograma tiene dependencias circulares o la programación es inválida; nada se escribió (§6, §7.5)."
+          }
+        }
+      }
+    },
     "/api/v1/obras/{obra_id}/ruta-critica": {
       "get": {
         "tags": [
@@ -46639,6 +46749,42 @@
         ],
         "title": "ArranqueRespuesta"
       },
+      "ArranquesQuitadosRespuesta": {
+        "properties": {
+          "sueltas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Sueltas",
+            "description": "Las que se quedan sin él: conservan su día y se recorren solo si una predecesora termina después."
+          },
+          "conservan": {
+            "items": {
+              "$ref": "#/components/schemas/ConservaArranqueFijoRespuesta"
+            },
+            "type": "array",
+            "title": "Conservan"
+          },
+          "afectadas": {
+            "items": {
+              "$ref": "#/components/schemas/SucesoraDeEdicionRespuesta"
+            },
+            "type": "array",
+            "title": "Afectadas",
+            "description": "Las que cambian de fecha, sean de este alcance o no, y las que no se mueven aunque el cambio las empuja."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sueltas",
+          "conservan",
+          "afectadas"
+        ],
+        "title": "ArranquesQuitadosRespuesta",
+        "description": "A cuáles se les quita el arranque fijo y qué le pasa al resto del programa."
+      },
       "Artefacto": {
         "properties": {
           "id": {
@@ -64333,6 +64479,26 @@
         ],
         "title": "ConflictoJerarquiaRespuesta",
         "description": "Un nodo cuya ventana capturada no cuadra con la de sus conceptos (§7.5).\n\n**No es un error: es la pregunta.** Las dos cifras viajan las dos porque lo\nque el usuario tiene que decidir es cuál conservar, y darle sólo una lo\nobligaría a ir a buscar la otra a otra pantalla."
+      },
+      "ConservaArranqueFijoRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo",
+            "description": "`asignada` · `iniciada` · `sin_fecha_de_arranque`: la obra no la tiene, y sin arranque fijo la actividad se iría antes de su día."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "motivo"
+        ],
+        "title": "ConservaArranqueFijoRespuesta"
       },
       "ConsumidorDelDriver": {
         "properties": {
@@ -106340,6 +106506,32 @@
         "type": "object",
         "title": "PuntoDivisoriaPeticion"
       },
+      "QuitarArranquesFijosPeticion": {
+        "properties": {
+          "frente_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frente Id",
+            "description": "Solo las actividades de este frente, el suyo o el de su etapa (§8.3)."
+          },
+          "sin_frente": {
+            "type": "boolean",
+            "title": "Sin Frente",
+            "description": "Solo las actividades que no tienen frente.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "QuitarArranquesFijosPeticion",
+        "description": "§11.2 `POST /obras/{id}/programa/arranques-fijos/quitar`. Vacía, toda la obra."
+      },
       "QuitarDeVanosPeticion": {
         "properties": {
           "vano_ids": {
@@ -115087,7 +115279,7 @@
           "cuadrillas_sugeridas"
         ],
         "title": "SucesoraDeEdicionRespuesta",
-        "description": "Qué le pasa a una actividad que depende de la editada, o a la editada misma si\ncambiaron sus vínculos o se le quitó el arranque fijo."
+        "description": "Qué le pasa a una actividad que depende de lo que se edita, o a la editada misma si\ncambiaron sus vínculos o se le quitó el arranque fijo."
       },
       "SugerenciaDeCaras": {
         "properties": {

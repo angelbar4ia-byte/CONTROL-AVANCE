@@ -20,10 +20,12 @@
  *   - `PATCH /actividades/{id}/programacion` → **S, C** la estructura y las
  *     fechas; **R** solo las fechas (0067). El backend rechaza con 403 un
  *     `PATCH` del residente que traiga duración, vínculos, tramos o frente.
+ *   - `POST /obras/{id}/programa/arranques-fijos/quitar` y su `previa` → **S, C**
  *   - `GET /obras/{id}/programa/ediciones` → **todos**: la bitácora de ediciones
  */
 
 import type { Rol } from '@/shell/navegacion';
+import { fmtEntero } from '@/lib/formato';
 import type { TonoBadge } from '@/lib/tonos';
 
 /**
@@ -71,6 +73,10 @@ export type AlcanceDeEdicion = 'completo' | 'fechas' | 'lectura';
 export function alcanceDeEdicion(rol: Rol): AlcanceDeEdicion {
   if (puedeEditarProgramacion(rol)) return 'completo';
   return rol === 'residente' ? 'fechas' : 'lectura';
+}
+
+export function cuantasActividades(n: number): string {
+  return `${fmtEntero(n)} ${n === 1 ? 'actividad' : 'actividades'}`;
 }
 
 /** Tono de la barra del Gantt (`.gantt__bar--*` del sistema de diseño). */

@@ -38,6 +38,7 @@ import { useListarObrasApiV1ObrasGet } from '@/api/generado/obras/obras';
 import { useListarFrentesApiV1FrentesGet } from '@/api/generado/proyectos/proyectos';
 import type {
   ArbolDeProgramaRespuesta,
+  ArranquesQuitadosRespuesta,
   FrenteRespuesta,
   ObraRespuesta,
   ProgramaObraRespuesta,
@@ -54,7 +55,9 @@ import { BarraHerramientasObra } from './BarraHerramientasObra';
 import { ANCHO_SEMANA, construirEscala } from './escala';
 import {
   agruparPorFrente,
+  alcanceDeGrupo,
   construirFilas,
+  cuantasPorSoltar,
   filtrarPorTexto,
   resumirPrograma,
   soloAtrasadas,
@@ -77,7 +80,13 @@ import {
 } from './jerarquia';
 import { PanelActividad } from './PanelActividad';
 import { ProgramarNodo } from './ProgramarNodo';
-import { alcanceDeEdicion, puedeEditarProgramacion, puedeVerCronograma } from './reglas';
+import { QuitarArranquesFijos, type AlcanceDeArranques } from './QuitarArranquesFijos';
+import {
+  alcanceDeEdicion,
+  cuantasActividades,
+  puedeEditarProgramacion,
+  puedeVerCronograma,
+} from './reglas';
 
 const ENCABEZADO: Record<Rol, { readonly eyebrow: string; readonly titulo: string }> = {
   residente: { eyebrow: 'Mi trabajo', titulo: 'Mi ruta crítica' },
@@ -122,6 +131,7 @@ export default function Programacion() {
   // usuario acaba de expandir cada vez que la consulta se revalida.
   const [colapsados, setColapsados] = useState<ReadonlySet<string> | null>(null);
   const [nodoAProgramar, setNodoAProgramar] = useState<FilaJerarquia | null>(null);
+  const [aSoltar, setASoltar] = useState<AlcanceDeArranques | null>(null);
 
   const obrasQ = useListarObrasApiV1ObrasGet<ObraRespuesta[], ErrorApi>({});
   // También los dados de baja: una etapa puede seguir en uno, y su grupo lleva nombre.
@@ -189,10 +199,11 @@ export default function Programacion() {
 
   const resumenes = rutaQ.data?.frentes;
   const grupos = useMemo(
-    () => agruparPorFrente(visibles, frentes, resumenes),
-    [visibles, frentes, resumenes],
+    () => agruparPorFrente(visibles, frentes, resumenes, filas),
+    [visibles, frentes, resumenes, filas],
   );
   const resumen = useMemo(() => resumirPrograma(filas), [filas]);
+  const nPorSoltar = useMemo(() => cuantasPorSoltar(filas), [filas]);
 
   const nodos = useMemo(
     () => construirFilasJerarquia(arbolQ.data, filas),
@@ -296,6 +307,18 @@ export default function Programacion() {
     if (vistaArbol) void arbolQ.refetch();
   }
 
+  function alQuitarArranques({ sueltas, afectadas }: ArranquesQuitadosRespuesta) {
+    const seMovieron = afectadas.filter((s) => !s.motivo).length;
+    setASoltar(null);
+    setAviso(
+      `Arranque fijo quitado a ${cuantasActividades(sueltas.length)}; ` +
+        (seMovieron === 0
+          ? 'ninguna cambió de fecha'
+          : `${seMovieron === 1 ? 'cambió' : 'cambiaron'} de fecha ${cuantasActividades(seMovieron)}`),
+    );
+    refrescar();
+  }
+
   return (
     <div className="page">
       <div className="page__header">
@@ -318,6 +341,16 @@ export default function Programacion() {
             >
               Instanciar programa
             </button>
+            {nPorSoltar > 0 && (
+              <button
+                type="button"
+                className="btn"
+                title="Para que se muevan con sus predecesoras"
+                onClick={() => setASoltar({ titulo: 'Toda la obra', peticion: {} })}
+              >
+                Quitar arranque fijo ({fmtEntero(nPorSoltar)})
+              </button>
+            )}
             <button
               type="button"
               className="btn btn--accent"
@@ -538,6 +571,12 @@ export default function Programacion() {
           fechaCorte={fechaCorteEfectiva}
           seleccionada={abierta}
           onSeleccionar={(fila) => setAbierta(fila.actividadId)}
+          onQuitarArranques={
+            edita
+              ? (grupo) =>
+                  setASoltar({ titulo: grupo.titulo, peticion: alcanceDeGrupo(grupo) })
+              : undefined
+          }
         />
       )}
 
@@ -571,6 +610,16 @@ export default function Programacion() {
           nodo={nodoAProgramar}
           onCerrar={() => setNodoAProgramar(null)}
           onProgramado={refrescar}
+        />
+      )}
+
+      {aSoltar !== null && obra !== null && (
+        <QuitarArranquesFijos
+          obra={obra}
+          alcance={aSoltar}
+          actividades={filas}
+          onCerrar={() => setASoltar(null)}
+          onQuitados={alQuitarArranques}
         />
       )}
 

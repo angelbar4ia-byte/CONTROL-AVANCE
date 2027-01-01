@@ -7,7 +7,7 @@
  * el servidor (`/programacion/previa`); aquí solo se muestran.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { SucesoraDeEdicionRespuesta } from '@/api/generado/modelo';
 import { fmtFecha } from '@/lib/formato';
@@ -65,27 +65,15 @@ export function DependientesAfectadas({
           <div key={s.actividad_id} data-testid="dependiente" className="col gap-4">
             <strong className="text-sm">{comoSeLlama(s)}</strong>
             {s.motivo ? (
-              <span className="text-sm">
-                <span className="badge badge--warn">No se mueve</span> {porqueNoSeMovio(s.motivo)};{' '}
-                {s.inicio_nuevo < s.inicio_anterior
-                  ? 'ahora podría empezar el'
-                  : 'el cambio la empujaría al'}{' '}
-                {fmtFecha(s.inicio_nuevo)}.
+              <PorQueNoSeMueve sucesora={s}>
                 {esEsta(s) &&
                   ` Si debe moverse, vuelve y ${
                     laDetieneSuArranque(s) ? 'quítale el arranque fijo' : 'captura su fecha'
                   }.`}
-              </span>
+              </PorQueNoSeMueve>
             ) : (
               <>
-                <span className="text-sm mono tnum">
-                  Inicio {fmtFecha(s.inicio_anterior)} → {fmtFecha(s.inicio_nuevo)}
-                  {' · '}
-                  Término{' '}
-                  {s.termino_anterior === s.termino_nuevo
-                    ? `${fmtFecha(s.termino_nuevo)} (igual)`
-                    : `${fmtFecha(s.termino_anterior)} → ${fmtFecha(s.termino_nuevo)}`}
-                </span>
+                <CambioDeFechas de={s} />
                 {puedeReforzar && (!esEsta(s) || leSirveReforzarse(s, reforzadas)) && (
                   <Refuerzo
                     key={reforzadas[s.actividad_id] ?? 'sin'}
@@ -102,7 +90,8 @@ export function DependientesAfectadas({
         ))}
         {puedeReforzar && afectadas.some((s) => !esEsta(s) && laDetieneSuArranque(s)) && (
           <span className="field__hint">
-            Las de arranque fijo se mueven con sus predecesoras si se lo quitas desde su panel.
+            Las de arranque fijo se mueven con sus predecesoras si se lo quitas desde su panel, o a
+            varias de una vez desde el programa.
           </span>
         )}
         <div className="row gap-8">
@@ -120,6 +109,42 @@ export function DependientesAfectadas({
         </div>
       </div>
     </section>
+  );
+}
+
+export function CambioDeFechas({ de: s }: { readonly de: SucesoraDeEdicionRespuesta }) {
+  // En un teléfono no caben las dos en un renglón: que no se parta una fecha.
+  const entera = { whiteSpace: 'nowrap' } as const;
+  return (
+    <span className="text-sm mono tnum">
+      <span style={entera}>
+        Inicio {fmtFecha(s.inicio_anterior)} → {fmtFecha(s.inicio_nuevo)}
+      </span>
+      {' · '}
+      <span style={entera}>
+        Término{' '}
+        {s.termino_anterior === s.termino_nuevo
+          ? `${fmtFecha(s.termino_nuevo)} (igual)`
+          : `${fmtFecha(s.termino_anterior)} → ${fmtFecha(s.termino_nuevo)}`}
+      </span>
+    </span>
+  );
+}
+
+export function PorQueNoSeMueve({
+  sucesora: s,
+  children,
+}: {
+  readonly sucesora: SucesoraDeEdicionRespuesta;
+  /** Qué hacer si debe moverse. */
+  readonly children?: ReactNode;
+}) {
+  return (
+    <span className="text-sm">
+      <span className="badge badge--warn">No se mueve</span> {porqueNoSeMovio(s.motivo ?? '')};{' '}
+      {s.inicio_nuevo < s.inicio_anterior ? 'ahora podría empezar el' : 'el cambio la empujaría al'}{' '}
+      {fmtFecha(s.inicio_nuevo)}.{children}
+    </span>
   );
 }
 
