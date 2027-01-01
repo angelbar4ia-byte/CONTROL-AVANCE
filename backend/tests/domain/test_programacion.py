@@ -546,6 +546,15 @@ class TestEditarProgramacion:
         assert editar_programacion(self._actual(), duracion_dias=Decimal(4)).frente_id == "frente-1"
         assert editar_programacion(self._actual(), quitar_frente=True).frente_id is None
 
+    def test_el_arranque_fijo_solo_se_va_si_se_pide_y_no_a_la_que_ya_empezo(self) -> None:
+        fija = replace(self._actual(), inicio_dias=Decimal(12))
+        assert editar_programacion(fija, duracion_dias=Decimal(4)).inicio_dias == Decimal(12)
+        assert editar_programacion(fija, quitar_arranque_fijo=True).inicio_dias is None
+        with pytest.raises(ErrorDeProgramacion, match="ya empezó"):
+            editar_programacion(
+                replace(fija, avance_pct=Decimal(10)), quitar_arranque_fijo=True
+            )
+
     def test_duracion_no_positiva_se_rechaza(self) -> None:
         with pytest.raises(ErrorDeProgramacion, match="positiva"):
             editar_programacion(self._actual(), duracion_dias=Decimal(0))

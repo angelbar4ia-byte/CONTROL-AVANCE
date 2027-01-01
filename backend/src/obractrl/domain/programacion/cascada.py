@@ -19,6 +19,10 @@ La que cambia de **vínculos** sigue a sus predecesoras nuevas con las mismas ex
 también se avisa: se atrasa si la empujan más allá de donde está y se adelanta si iba pegada
 a las de antes. Si le sobra lugar o se queda sin predecesoras, conserva su fecha capturada.
 
+La que se queda sin **arranque fijo** conserva su día —como fecha capturada, si nada más la
+detiene ahí— y se recorre solo si sus predecesoras terminan después. En una obra sin fecha de
+arranque el ancla no era un día: va a donde la dejan ellas.
+
 Para que «quedarse quieta» sea cierto en la ruta crítica, la que el cambio sacaría de su
 lugar recibe un ancla (`inicio_dias`) en el día que ya tenía.
 
@@ -106,8 +110,8 @@ class Cascada:
     cambios: dict[str, dict[str, Any]]
     """Por actividad, los campos de `ActividadProgramable` que hay que escribir."""
     sucesoras: tuple[SucesoraAfectada, ...] = ()
-    """Las que dependen de la editada y, si cambiaron sus vínculos, antes que ellas la
-    editada misma: también sigue a sus predecesoras."""
+    """Las que dependen de la editada y, si cambiaron sus vínculos o se le quitó el arranque
+    fijo, antes que ellas la editada misma: también sigue a sus predecesoras."""
 
 
 def recorrer_sucesoras(
@@ -133,7 +137,8 @@ def recorrer_sucesoras(
     escribe ninguna y a cada actividad solo la detiene su fecha capturada.
 
     `editada` es la actividad con lo que la misma edición le cambió a su estructura. Si
-    cambió su duración o sus tramos, esos mandan y no se deducen de las fechas.
+    cambió su duración o sus tramos, esos mandan y no se deducen de las fechas. Si ya no
+    trae el ancla que tenía, se le quitó el arranque fijo.
 
     Con `trae_inicio=False` o `trae_termino=False` esa fecha nadie la pidió, es la que ya
     tenía, y sigue a lo que cambió: el inicio a los vínculos, y el término al inicio y a la
@@ -196,11 +201,15 @@ def recorrer_sucesoras(
         duracion_dada or fecha_termino != movida.fecha_termino
     )
     revinculada = editada.dependencias != movida.dependencias
-    sigue_vinculos = revinculada and not trae_inicio
+    suelta = movida.inicio_dias is not None and editada.inicio_dias is None
+    sigue_vinculos = revinculada and not trae_inicio and not suelta
     solo_vinculos = sigue_vinculos and not trae_termino
     # Cambiar lo que dura no cambia cuándo empieza: la sigue colocando el motor.
     solo_dura_distinto = (
-        not toca_fechas and not revinculada and (duracion_dada or bool(refuerzos))
+        not toca_fechas
+        and not revinculada
+        and not suelta
+        and (duracion_dada or bool(refuerzos))
     )
 
     # --- A dónde la mandan sus vínculos nuevos ---------------------------------
@@ -233,10 +242,10 @@ def recorrer_sucesoras(
     termino = fecha_termino or sumar(
         termino_antes, calendario.dias_entre(inicio_antes, inicio)
     )
-    if sigue_vinculos and trae_termino and termino < inicio:
+    if (sigue_vinculos or suelta) and trae_termino and termino < inicio:
         raise ErrorDeProgramacion(
-            f"Con esos vínculos la actividad empieza el {inicio}, después del término que "
-            f"se capturó ({termino})."
+            f"Así la actividad empezaría el {inicio}, después del término que se capturó "
+            f"({termino})."
         )
     # La duración cambia en lo que cambió la ventana, no se iguala a ella: así vale lo
     # mismo si las fechas se capturaron contando el último día o sin contarlo.
@@ -265,6 +274,25 @@ def recorrer_sucesoras(
         # El que sigue a la duración se sabe al colocarla; el viejo no la detiene.
         fecha_termino=None if termino_por_duracion else fecha_termino,
     )
+
+    # --- Sin su arranque fijo: conserva su día y solo la atrasan sus predecesoras ----
+    pegada = no_la_dejan = False
+    if suelta:
+        # Donde la tenía el ancla, también si su fecha capturada es de antes del arranque.
+        sitio = en_la_ruta.inicio_temprano
+        la_mandan = a_donde_la_mandan(aceptada)
+        destino = max(la_mandan, calendario.primer_habil(inicio) if trae_inicio else sitio)
+        if fecha_inicio is None and not fijar_anclas:
+            destino = la_mandan
+        corrida = calendario.dias_entre(inicio, destino)
+        aceptada = recorrer(aceptada, corrida)
+        if fecha_inicio is None and la_mandan < destino:
+            # La detenía el ancla; ahora, la fecha de ese día.
+            aceptada = replace(aceptada, fecha_inicio=destino)
+        fecha_inicio, inicio = aceptada.fecha_inicio, destino
+        pegada = la_mandan == destino
+        # Se pidió un día en que sus predecesoras todavía no terminan.
+        no_la_dejan = trae_inicio and corrida != 0
 
     # --- Quién se queda quieta -------------------------------------------------
     sucesoras = _sucesoras_de(actividad_id, actividades)
@@ -310,10 +338,12 @@ def recorrer_sucesoras(
             nodos_cpm(grafo), arranque, calendario=calendario, ajustar=ajustar
         )
 
-    la_pone_el_motor = solo_dura_distinto or (
-        solo_vinculos and motivo is None and en_la_ruta.inicio_temprano == sitio
+    la_pone_el_motor = (
+        solo_dura_distinto
+        or pegada
+        or (solo_vinculos and motivo is None and en_la_ruta.inicio_temprano == sitio)
     )
-    antes = lugares(movida, None if la_pone_el_motor else inicio_antes, {})
+    antes = lugares(movida, None if la_pone_el_motor else sitio, {})
 
     def corrido(ref: str, empuje: float) -> int:
         """Cuánto se movió el día al que la mandan sus predecesoras."""
@@ -341,6 +371,7 @@ def recorrer_sucesoras(
     # La fecha que alguien pidió se fija si sus predecesoras no la mandan ahí.
     if (
         fijar_anclas
+        and not suelta
         and not solo_vinculos
         and not solo_dura_distinto
         and (
@@ -379,7 +410,7 @@ def recorrer_sucesoras(
     # --- Qué se avisa ------------------------------------------------------------
     afectadas: list[SucesoraAfectada] = []
     siguen = sucesoras
-    if sigue_vinculos:
+    if sigue_vinculos or no_la_dejan or (suelta and not trae_inicio):
         siguen = [actividad_id, *sucesoras]
         empujada[actividad_id] = destino
     for ref in siguen:
@@ -404,7 +435,8 @@ def recorrer_sucesoras(
             continue
 
         nuevo = inicio_de(escritas[ref], ruta)
-        if nuevo != mostrado or (ref in refuerzos and ref != actividad_id):
+        aunque_no_se_mueva = no_la_dejan if ref == actividad_id else ref in refuerzos
+        if nuevo != mostrado or aunque_no_se_mueva:
             afectadas.append(
                 SucesoraAfectada(
                     ref,
@@ -473,7 +505,7 @@ def _motivo_de_quedarse(
 ) -> MotivoDeQuedarse | None:
     if a.id in asignadas:
         return MotivoDeQuedarse.ASIGNADA
-    if a.avance_pct > 0 or a.fecha_real_termino is not None:
+    if a.ya_empezo:
         return MotivoDeQuedarse.INICIADA
     return None if a.inicio_dias is None else MotivoDeQuedarse.ARRANQUE_FIJO
 

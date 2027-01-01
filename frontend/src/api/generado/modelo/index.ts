@@ -81,6 +81,7 @@ export type * from "./actividadEnRutaRespuestaEtapaDescripcion";
 export type * from "./actividadEnRutaRespuestaFechaInicio";
 export type * from "./actividadEnRutaRespuestaFechaTermino";
 export type * from "./actividadEnRutaRespuestaFrenteId";
+export type * from "./actividadEnRutaRespuestaInicioDias";
 export type * from "./actividadEnRutaRespuestaNivelDescripcion";
 export type * from "./actividadNuevaPeticion";
 export type * from "./actividadNuevaPeticionCantidad";

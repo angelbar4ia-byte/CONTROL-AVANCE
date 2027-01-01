@@ -8827,7 +8827,7 @@
           "programacion"
         ],
         "summary": "Ajustar fechas, duración y dependencias de una actividad",
-        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Al mover una fecha o cambiar la duración o los vínculos se recorren\nlas que dependen de ella, salvo las asignadas y las que se refuercen. Cada edición\nqueda en la bitácora del programa. El recálculo de la ruta va en la misma\ntransacción.",
+        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Al mover una fecha, cambiar la duración o los vínculos o quitar el\narranque fijo se recorren las que dependen de ella, salvo las asignadas y las que se\nrefuercen. Cada edición queda en la bitácora del programa. El recálculo de la ruta va\nen la misma transacción.",
         "operationId": "editar_programacion_actividad_api_v1_actividades__actividad_id__programacion_patch",
         "security": [
           {
@@ -8874,7 +8874,7 @@
             "description": "El cronograma tiene dependencias circulares o la programación es inválida; nada se escribió (§6, §7.5)."
           },
           "403": {
-            "description": "El residente solo edita fechas; la estructura del programa (duración, vínculos, tramos, frente) es de Control de obra."
+            "description": "El residente solo edita fechas; la estructura del programa (duración, vínculos, tramos, frente, arranque fijo) es de Control de obra."
           }
         }
       }
@@ -8885,7 +8885,7 @@
           "programacion"
         ],
         "summary": "Qué les pasaría a las que dependen de esta actividad",
-        "description": "El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles\nreforzar antes de guardar. Si cambian los vínculos, incluye a la propia actividad.",
+        "description": "El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles\nreforzar antes de guardar. Si cambian los vínculos o se quita el arranque fijo, incluye\na la propia actividad.",
         "operationId": "previa_de_programacion_actividad_api_v1_actividades__actividad_id__programacion_previa_post",
         "security": [
           {
@@ -43259,6 +43259,19 @@
             "title": "Fecha Termino",
             "description": "La capturada. Vacía = vale `fin_temprano`."
           },
+          "inicio_dias": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inicio Dias",
+            "description": "Su arranque fijo, en días desde el arranque de la obra: empieza aunque sus predecesoras terminen después. Vacío = la mueven ellas."
+          },
           "duracion_dias": {
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -43343,7 +43356,7 @@
             },
             "type": "array",
             "title": "Sucesoras",
-            "description": "Solo al editar: qué les pasó a las que dependen de ella. Si cambiaron sus vínculos y eso la mueve o la movería, ella va primero."
+            "description": "Solo al editar: qué les pasó a las que dependen de ella. Si cambiaron sus vínculos o se le quitó el arranque fijo, y eso la mueve o la movería, ella va primero."
           }
         },
         "type": "object",
@@ -104607,7 +104620,7 @@
               }
             ],
             "title": "Inicio Dias",
-            "description": "Ancla de arranque de esta actividad (§7.6, §6). Vacío = no se toca; para desclavarla se reescribe el programa base, que es donde el ancla se decide (§7.5)."
+            "description": "Arranque fijo de esta actividad, en días desde el arranque de la obra (§6). Mandarlo vacío (`null`) se lo quita: conserva su día y se recorre solo si sus predecesoras terminan después; si la obra no tiene fecha de arranque, va a donde la dejan ellas. A una asignada o que ya empezó no se le quita, porque no se mueven solas."
           },
           "refuerzos": {
             "anyOf": [
@@ -115074,7 +115087,7 @@
           "cuadrillas_sugeridas"
         ],
         "title": "SucesoraDeEdicionRespuesta",
-        "description": "Qué le pasa a una actividad que depende de la editada, o a la editada misma si\ncambiaron sus vínculos."
+        "description": "Qué le pasa a una actividad que depende de la editada, o a la editada misma si\ncambiaron sus vínculos o se le quitó el arranque fijo."
       },
       "SugerenciaDeCaras": {
         "properties": {

@@ -117,8 +117,8 @@ def exigir_permiso_de_edicion(rol: Rol, campos: Sequence[str]) -> str:
         if toca_estructura:
             raise EdicionDeProgramaNoPermitida(
                 "El residente solo puede editar las fechas del programa; la "
-                "duración, los vínculos, los tramos, el frente y las cuadrillas los edita "
-                "Control de obra."
+                "duración, los vínculos, los tramos, el frente, el arranque fijo y las "
+                "cuadrillas los edita Control de obra."
             )
     else:
         raise EdicionDeProgramaNoPermitida(
@@ -195,6 +195,10 @@ class ActividadProgramable:
     """Cuándo terminó de verdad (migración 0214). `fecha_termino` es la planeada."""
     cuadrillas: int = 1
     """Con cuántas cuadrillas se calculó `duracion_dias` (0218)."""
+
+    @property
+    def ya_empezo(self) -> bool:
+        return self.avance_pct > 0 or self.fecha_real_termino is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -541,6 +545,7 @@ def editar_programacion(
     fecha_termino: date | None = None,
     tramos: Sequence[Tramo] | None = None,
     inicio_dias: Decimal | None = None,
+    quitar_arranque_fijo: bool = False,
     refs_de_la_obra: frozenset[str] = frozenset(),
 ) -> ProgramacionDeActividad:
     """Ajuste manual del cronograma de una actividad (§11.2 `PATCH`).
@@ -559,6 +564,9 @@ def editar_programacion(
     el de su etapa (§8.3): es la única forma de deshacer un cambio a mano, porque
     un `frente_id` vacío significa que no se tocó.
 
+    `quitar_arranque_fijo` le borra el ancla para que la muevan sus predecesoras. A la
+    que ya empezó no se le quita: esa no se mueve con ellas.
+
     `refs_de_la_obra` son los ids de actividad del cronograma; una dependencia
     fuera de ese conjunto se rechaza en vez de ignorarse. El motor tolera
     referencias colgantes porque un cronograma parcial debe poder calcularse
@@ -572,8 +580,15 @@ def editar_programacion(
 
     Raises:
         ErrorDeProgramacion: duración no positiva, fechas invertidas,
-            autodependencia o dependencia fuera de la obra.
+            autodependencia, dependencia fuera de la obra o quitarle el arranque
+            fijo a la que ya empezó.
     """
+    if quitar_arranque_fijo and actual.ya_empezo:
+        raise ErrorDeProgramacion(
+            "La actividad ya empezó: no se mueve con sus predecesoras, así que su "
+            "arranque fijo no se quita."
+        )
+
     nuevos_tramos = actual.tramos if tramos is None else normalizar_tramos(tramos)
 
     if duracion_dias is not None:
@@ -649,10 +664,10 @@ def editar_programacion(
         fecha_inicio=nuevo_inicio,
         fecha_termino=nuevo_termino,
         tramos=nuevos_tramos,
-        # Misma convención que `frente_id`: lo que no llega no cambia. Para
-        # desclavar una actividad se reescribe el programa base, que es donde
-        # el ancla se decide (§7.5).
-        inicio_dias=actual.inicio_dias if inicio_dias is None else inicio_dias,
+        # Misma convención que `frente_id`: lo que no llega no cambia.
+        inicio_dias=None
+        if quitar_arranque_fijo
+        else (actual.inicio_dias if inicio_dias is None else inicio_dias),
     )
 
 

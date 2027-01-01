@@ -7,6 +7,6 @@
  */
 
 /**
- * Ancla de arranque de esta actividad (§7.6, §6). Vacío = no se toca; para desclavarla se reescribe el programa base, que es donde el ancla se decide (§7.5).
+ * Arranque fijo de esta actividad, en días desde el arranque de la obra (§6). Mandarlo vacío (`null`) se lo quita: conserva su día y se recorre solo si sus predecesoras terminan después; si la obra no tiene fecha de arranque, va a donde la dejan ellas. A una asignada o que ya empezó no se le quita, porque no se mueven solas.
  */
 export type ProgramacionActividadPeticionInicioDias = number | string | null;

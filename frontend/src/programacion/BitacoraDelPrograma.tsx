@@ -18,7 +18,7 @@ const ROTULO_CAMPO: Readonly<Record<string, string>> = {
   dependencias: 'Dependencias',
   tramos: 'Tramos',
   frente_id: 'Frente',
-  inicio_dias: 'Ancla de inicio (días)',
+  inicio_dias: 'Arranque fijo',
   fecha_inicio: 'Inicio',
   fecha_termino: 'Término',
   reprogramacion_id: 'Por una reprogramación',
@@ -41,6 +41,11 @@ export function valorDeBitacora(
     if (!valor) return 'el de su etapa';
     return frentes.find((frente) => frente.id === valor)?.nombre ?? 'otro frente';
   }
+  // Se guarda como los días que pasan desde el arranque de la obra: 0 es el día 1.
+  if (campo === 'inicio_dias')
+    return valor === null || valor === undefined
+      ? 'no'
+      : `día ${Math.floor(Number(valor)) + 1} de la obra`;
   if (valor === null || valor === undefined || valor === '') return '—';
   if (campo === 'fecha_inicio' || campo === 'fecha_termino') return fmtFecha(String(valor));
   if (Array.isArray(valor)) return valor.length === 0 ? 'ninguna' : `${valor.length}`;

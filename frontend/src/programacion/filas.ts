@@ -63,6 +63,8 @@ export interface FilaGantt {
   /** `null` cuando la fila vino solo de la ruta crítica, que no trae estatus. */
   readonly estatus: string | null;
   readonly dependencias: readonly DependenciaDTO[];
+  /** Empieza en su fecha aunque sus predecesoras terminen después (§6). */
+  readonly arranqueFijo?: boolean;
   /** Fechas límite del motor; solo existen si la ruta crítica alimentó la fila. */
   readonly inicioTardio: string | null;
   readonly finTardio: string | null;
@@ -118,6 +120,7 @@ function filaDePrograma(actividad: ActividadProgramadaRespuesta): FilaGantt {
     avancePct: aNumero(actividad.avance_pct) ?? 0,
     estatus: actividad.estatus,
     dependencias: actividad.dependencias,
+    arranqueFijo: aNumero(actividad.inicio_dias) !== null,
     inicioTardio: null,
     finTardio: null,
     tramos: aTramos(actividad.tramos),
@@ -147,6 +150,7 @@ function filaDeRuta(actividad: ActividadEnRutaRespuesta): FilaGantt {
     avancePct: aNumero(actividad.avance_pct) ?? 0,
     estatus: null,
     dependencias: actividad.dependencias,
+    arranqueFijo: aNumero(actividad.inicio_dias) !== null,
     inicioTardio: actividad.inicio_tardio,
     finTardio: actividad.fin_tardio,
     tramos: aTramos(actividad.tramos),

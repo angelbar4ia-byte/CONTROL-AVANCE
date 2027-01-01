@@ -16,7 +16,8 @@ partida. Y «cada edición se agrega a una bitácora que no se borra»
     reescribió solo), la ve quien ve la obra y otra organización no ve nada;
  6. mover una fecha recorre a las que dependen, salvo las que se refuerzan (0218), y
     cambiar los vínculos, también a la propia actividad;
- 7. el ancla `inicio_dias` que el PATCH aceptaba ahora sí se escribe.
+ 7. el ancla `inicio_dias` que el PATCH aceptaba ahora sí se escribe, y mandarla vacía la
+    quita: la actividad vuelve a moverse con sus predecesoras.
 """
 
 from __future__ import annotations
@@ -146,6 +147,7 @@ async def test_el_residente_no_toca_la_estructura(
         {"dependencias": []},
         {"tramos": []},
         {"inicio_dias": "3"},
+        {"inicio_dias": None},
     ):
         respuesta = await _editar(residente, escenario, cuerpo)
         assert respuesta.status_code == 403, (cuerpo, respuesta.text)
@@ -362,10 +364,61 @@ async def test_cambiar_los_vinculos_recorre_a_la_actividad_y_a_las_que_dependen(
     assert set(edicion["despues"]) == {"dependencias", "fecha_inicio", "fecha_termino"}
 
 
-async def test_la_asignada_no_se_mueve_por_sus_vinculos_y_se_avisa(
+async def test_sin_arranque_fijo_vuelve_a_moverse_con_sus_predecesoras(
+    escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    segunda, tercera = await _con_sucesoras(escenario)
+    ruta = f"/api/v1/actividades/{segunda}/programacion"
+    # Empieza antes de que termine la primera: para eso queda con arranque fijo.
+    fechas = {"fecha_inicio": "2026-03-04", "fecha_termino": "2026-03-10"}
+    assert Decimal((await control.patch(ruta, json=fechas)).json()["inicio_dias"]) == 2
+    ya_estaban = len(await _bitacora(control, escenario))
+
+    cuerpo = {"inicio_dias": None}
+    previa = (await control.post(f"{ruta}/previa", json=cuerpo)).json()
+    assert [(s["actividad_id"], s["inicio_anterior"], s["inicio_nuevo"]) for s in previa] == [
+        (segunda, "2026-03-04", "2026-03-07"),
+        (tercera, "2026-03-10", "2026-03-13"),
+    ]
+    assert len(await _bitacora(control, escenario)) == ya_estaban
+
+    respuesta = await control.patch(ruta, json=cuerpo)
+    assert respuesta.status_code == 200, respuesta.text
+    guardada = respuesta.json()
+    assert guardada["sucesoras"] == previa
+    assert guardada["inicio_dias"] is None
+    assert guardada["fecha_inicio"] == guardada["inicio_temprano"] == "2026-03-07"
+    assert guardada["fecha_termino"] == guardada["fin_temprano"] == "2026-03-13"
+    [edicion] = (await _bitacora(control, escenario))[:-ya_estaban]
+    assert edicion["tipo"] == "estructura"
+    assert set(edicion["despues"]) == {"inicio_dias", "fecha_inicio", "fecha_termino"}
+    assert edicion["antes"]["inicio_dias"] is not None
+    assert edicion["despues"]["inicio_dias"] is None
+
+    # Ahora la primera dura tres días más y la empuja, con la que le sigue.
+    assert (await _editar(control, escenario, {"duracion_dias": "8"})).status_code == 200
+    inicios = await _inicios(control, escenario)
+    assert (inicios[segunda], inicios[tercera]) == ("2026-03-10", "2026-03-16")
+
+
+async def test_al_soltarla_se_guarda_el_dia_en_que_la_dejan_y_no_el_que_se_pidio(
     escenario: Escenario, control: httpx.AsyncClient
 ) -> None:
     segunda, _ = await _con_sucesoras(escenario)
+    ruta = f"/api/v1/actividades/{segunda}/programacion"
+    fechas = {"fecha_inicio": "2026-03-07", "fecha_termino": "2026-03-13"}
+    assert (await control.patch(ruta, json={**fechas, "inicio_dias": "5"})).status_code == 200
+
+    antes = {"fecha_inicio": "2026-03-05", "fecha_termino": "2026-03-11", "inicio_dias": None}
+    respuesta = await control.patch(ruta, json=antes)
+    assert respuesta.status_code == 200, respuesta.text
+    guardada = respuesta.json()
+    assert {campo: guardada[campo] for campo in fechas} == fechas
+    assert guardada["inicio_temprano"] == "2026-03-07"
+    assert [s["actividad_id"] for s in guardada["sucesoras"]] == [segunda]
+
+
+async def _asignar(escenario: Escenario, actividad_id: str) -> None:
     contratista = str(uuid.uuid4())
     engine = create_async_engine(DATABASE_URL_ADMIN)
     async with engine.begin() as conn:
@@ -378,9 +431,51 @@ async def test_la_asignada_no_se_mueve_por_sus_vinculos_y_se_avisa(
         )
         await conn.execute(
             text("update actividad set contratista_id = :c where id = :id"),
-            {"c": contratista, "id": segunda},
+            {"c": contratista, "id": actividad_id},
         )
     await engine.dispose()
+
+
+async def test_a_la_asignada_y_a_la_que_ya_empezo_no_se_les_quita(
+    escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    segunda, tercera = await _con_sucesoras(escenario)
+    await _asignar(escenario, segunda)
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("update actividad set avance_pct = 40 where id = :id"), {"id": tercera}
+        )
+    await engine.dispose()
+    ruta = "/api/v1/actividades/{}/programacion".format
+
+    # Donde no hay arranque fijo no hay nada que quitar, y lo demás sí se guarda. Primero la
+    # tercera: al cambiar la segunda, como ya empezó, queda fija donde está.
+    for actividad in (tercera, segunda):
+        cuerpo = {"inicio_dias": None, "duracion_dias": "4"}
+        respuesta = await control.patch(ruta(actividad), json=cuerpo)
+        assert respuesta.status_code == 200, respuesta.text
+        assert respuesta.json()["inicio_dias"] is None
+
+    for actividad, status, motivo in (
+        (segunda, 409, "asignada a un contratista"),
+        (tercera, 422, "ya empezó"),
+    ):
+        fija = await control.patch(ruta(actividad), json={"inicio_dias": "20"})
+        assert fija.status_code == 200, fija.text
+        respuesta = await control.patch(ruta(actividad), json={"inicio_dias": None})
+        assert respuesta.status_code == status, respuesta.text
+        assert motivo in respuesta.json()["detail"]
+    programa = (await control.get(f"/api/v1/obras/{escenario.obra_id}/programa")).json()
+    fijos = {a["id"]: a["inicio_dias"] for a in programa["actividades"]}
+    assert Decimal(fijos[segunda]) == Decimal(fijos[tercera]) == 20
+
+
+async def test_la_asignada_no_se_mueve_por_sus_vinculos_y_se_avisa(
+    escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    segunda, _ = await _con_sucesoras(escenario)
+    await _asignar(escenario, segunda)
     antes = await _inicios(control, escenario)
 
     # Sin predecesoras podría empezar con la obra, pero su fecha no se mueve sola (P-4).

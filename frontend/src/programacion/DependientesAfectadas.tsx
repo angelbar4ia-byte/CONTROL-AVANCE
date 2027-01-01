@@ -1,6 +1,6 @@
 /**
- * Lo que se mueve al guardar una fecha, una duración o unos vínculos: las actividades que
- * dependen de ella (0218) y, si cambiaron sus vínculos, también ella.
+ * Lo que se mueve al guardar una fecha, una duración, unos vínculos o sin su arranque fijo:
+ * las actividades que dependen de ella (0218) y, en los dos últimos casos, también ella.
  *
  * Se enseña **antes** de guardar porque ahí se decide: cada una se recorre, o se refuerza
  * con más cuadrillas para que termine cuando ya estaba programada. Las fechas las calcula
@@ -15,7 +15,7 @@ import { porqueNoSeMovio } from '@/reprogramaciones/reglas';
 
 interface Props {
   readonly afectadas: readonly SucesoraDeEdicionRespuesta[];
-  /** La que se está editando: sale en la lista si sus vínculos la mueven o la moverían. */
+  /** La que se está editando: sale en la lista si sus predecesoras la mueven o la moverían. */
   readonly editadaId: string;
   readonly nombreDe: (actividadId: string) => string;
   /** Reforzar cambia la duración: es de Control de obra y Supervisor. */
@@ -43,6 +43,9 @@ export function DependientesAfectadas({
   const esEsta = (s: SucesoraDeEdicionRespuesta) => s.actividad_id === editadaId;
   const comoSeLlama = (s: SucesoraDeEdicionRespuesta) =>
     esEsta(s) ? 'Esta actividad' : nombreDe(s.actividad_id);
+  // Sin arranque fijo, sus predecesoras solo la atrasan: no sirve de nada para adelantarla.
+  const laDetieneSuArranque = (s: SucesoraDeEdicionRespuesta) =>
+    s.motivo === 'arranque_fijo' && s.inicio_nuevo > s.inicio_anterior;
   return (
     <section className="card" aria-label="Lo que mueve este cambio">
       <div className="card__header">
@@ -68,7 +71,10 @@ export function DependientesAfectadas({
                   ? 'ahora podría empezar el'
                   : 'el cambio la empujaría al'}{' '}
                 {fmtFecha(s.inicio_nuevo)}.
-                {esEsta(s) && ' Si debe moverse, vuelve y captura su fecha.'}
+                {esEsta(s) &&
+                  ` Si debe moverse, vuelve y ${
+                    laDetieneSuArranque(s) ? 'quítale el arranque fijo' : 'captura su fecha'
+                  }.`}
               </span>
             ) : (
               <>
@@ -94,6 +100,11 @@ export function DependientesAfectadas({
             )}
           </div>
         ))}
+        {puedeReforzar && afectadas.some((s) => !esEsta(s) && laDetieneSuArranque(s)) && (
+          <span className="field__hint">
+            Las de arranque fijo se mueven con sus predecesoras si se lo quitas desde su panel.
+          </span>
+        )}
         <div className="row gap-8">
           <button
             type="button"

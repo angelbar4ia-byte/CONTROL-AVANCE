@@ -496,7 +496,7 @@ class InstanciarProgramaPeticion(BaseModel):
 
 class SucesoraDeEdicionRespuesta(BaseModel):
     """Qué le pasa a una actividad que depende de la editada, o a la editada misma si
-    cambiaron sus vínculos."""
+    cambiaron sus vínculos o se le quitó el arranque fijo."""
 
     actividad_id: UUID
     inicio_anterior: date
@@ -549,6 +549,13 @@ class ActividadEnRutaRespuesta(BaseModel):
     fecha_termino: date | None = Field(
         default=None, description="La capturada. Vacía = vale `fin_temprano`."
     )
+    inicio_dias: Decimal | None = Field(
+        default=None,
+        description=(
+            "Su arranque fijo, en días desde el arranque de la obra: empieza aunque sus "
+            "predecesoras terminen después. Vacío = la mueven ellas."
+        ),
+    )
     duracion_dias: Decimal
     dependencias: list[DependenciaDTO]
     tramos: list[TramoDTO]
@@ -575,7 +582,8 @@ class ActividadEnRutaRespuesta(BaseModel):
         default_factory=list,
         description=(
             "Solo al editar: qué les pasó a las que dependen de ella. Si cambiaron sus "
-            "vínculos y eso la mueve o la movería, ella va primero."
+            "vínculos o se le quitó el arranque fijo, y eso la mueve o la movería, ella va "
+            "primero."
         ),
     )
 
@@ -589,6 +597,7 @@ class ActividadEnRutaRespuesta(BaseModel):
             etapa_descripcion=actividad.etapa_descripcion,
             fecha_inicio=actividad.fecha_inicio,
             fecha_termino=actividad.fecha_termino,
+            inicio_dias=actividad.inicio_dias,
             duracion_dias=actividad.duracion_dias,
             dependencias=[
                 DependenciaDTO.desde_dominio(dep) for dep in actividad.dependencias
@@ -1117,9 +1126,11 @@ class ProgramacionActividadPeticion(BaseModel):
         default=None,
         ge=0,
         description=(
-            "Ancla de arranque de esta actividad (§7.6, §6). Vacío = no se "
-            "toca; para desclavarla se reescribe el programa base, que es "
-            "donde el ancla se decide (§7.5)."
+            "Arranque fijo de esta actividad, en días desde el arranque de la obra (§6). "
+            "Mandarlo vacío (`null`) se lo quita: conserva su día y se recorre solo si sus "
+            "predecesoras terminan después; si la obra no tiene fecha de arranque, va a donde "
+            "la dejan ellas. A una asignada o que ya empezó no se le quita, porque no se "
+            "mueven solas."
         ),
     )
     refuerzos: list[RefuerzoPeticion] | None = Field(
@@ -1496,6 +1507,11 @@ async def recalcular_ruta_critica(
     )
 
 
+def _lo_quita(peticion: ProgramacionActividadPeticion, campo: str) -> bool:
+    """¿Mandó el campo vacío a propósito? No es lo mismo que no mandarlo."""
+    return campo in peticion.model_fields_set and getattr(peticion, campo) is None
+
+
 def _comando_de_edicion(
     actividad_id: UUID, peticion: ProgramacionActividadPeticion, ctx: ContextoActual
 ) -> ComandoEditarProgramacion:
@@ -1515,10 +1531,11 @@ def _comando_de_edicion(
             else None
         ),
         frente_id=peticion.frente_id,
-        quitar_frente="frente_id" in peticion.model_fields_set and peticion.frente_id is None,
+        quitar_frente=_lo_quita(peticion, "frente_id"),
         fecha_inicio=peticion.fecha_inicio,
         fecha_termino=peticion.fecha_termino,
         inicio_dias=peticion.inicio_dias,
+        quitar_arranque_fijo=_lo_quita(peticion, "inicio_dias"),
         refuerzos=(
             {r.actividad_id: r.cuadrillas for r in peticion.refuerzos}
             if peticion.refuerzos
@@ -1538,7 +1555,7 @@ def _comando_de_edicion(
         403: {
             "description": (
                 "El residente solo edita fechas; la estructura del programa "
-                "(duración, vínculos, tramos, frente) es de Control de obra."
+                "(duración, vínculos, tramos, frente, arranque fijo) es de Control de obra."
             )
         },
     },
@@ -1550,10 +1567,10 @@ async def editar_programacion_actividad(
     ctx: ContextoActual,
 ) -> ActividadEnRutaRespuesta:
     """Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,
-    solo las fechas. Al mover una fecha o cambiar la duración o los vínculos se recorren
-    las que dependen de ella, salvo las asignadas y las que se refuercen. Cada edición
-    queda en la bitácora del programa. El recálculo de la ruta va en la misma
-    transacción."""
+    solo las fechas. Al mover una fecha, cambiar la duración o los vínculos o quitar el
+    arranque fijo se recorren las que dependen de ella, salvo las asignadas y las que se
+    refuercen. Cada edición queda en la bitácora del programa. El recálculo de la ruta va
+    en la misma transacción."""
     return ActividadEnRutaRespuesta.desde_dominio(
         await caso_uso.ejecutar(
             _comando_de_edicion(actividad_id, peticion, ctx)
@@ -1575,7 +1592,8 @@ async def previa_de_programacion_actividad(
     ctx: ContextoActual,
 ) -> list[SucesoraDeEdicionRespuesta]:
     """El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles
-    reforzar antes de guardar. Si cambian los vínculos, incluye a la propia actividad."""
+    reforzar antes de guardar. Si cambian los vínculos o se quita el arranque fijo, incluye
+    a la propia actividad."""
     return [
         SucesoraDeEdicionRespuesta.desde_dominio(s)
         for s in await caso_uso.simular(_comando_de_edicion(actividad_id, peticion, ctx))

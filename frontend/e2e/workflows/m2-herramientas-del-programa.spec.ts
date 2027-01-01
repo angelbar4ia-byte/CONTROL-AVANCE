@@ -12,7 +12,7 @@ import {
  *
  *  1. Control de obra acerca, ajusta, filtra y exporta sin cambiar el programa.
  *     Al mover una fecha o cambiar una duración, lo que depende se recorre o se refuerza;
- *     con otros vínculos, también la misma actividad.
+ *     con otros vínculos o sin su arranque fijo, también la misma actividad.
  *  2. Aplaza y parte una actividad desde el panel: llena el formulario y al guardar queda.
  *  3. Al realizarse una reprogramación, la sucesora libre se recorre sola.
  *
@@ -124,6 +124,25 @@ test('las herramientas del programa de obra y las sucesoras que se recorren', as
   await expect(ella).toContainText('07 mar 31 → 10 mar 31');
   await caja.getByRole('button', { name: 'Confirmar y guardar' }).click();
   await expect(caja.getByLabel('Inicio')).toHaveValue('2031-03-10');
+  await caja.getByRole('button', { name: 'Cerrar' }).first().click();
+  await reponer();
+
+  // --- 1e. Movida a mano queda con arranque fijo; sin él, vuelve con su predecesora ----
+  await control.getByRole('button', { name: /Plantilla/ }).first().click();
+  const fijo = caja.getByRole('checkbox', { name: 'Arranque fijo' });
+  await expect(fijo).toHaveCount(0);
+  await caja.getByLabel('Días de trabajo a mover').fill('3');
+  await caja.getByRole('button', { name: 'Adelantar' }).click();
+  await caja.getByRole('button', { name: 'Guardar y recalcular' }).click();
+  await expect(caja.getByText('Programación ajustada')).toBeVisible();
+  await expect(caja.getByLabel('Inicio')).toHaveValue('2031-03-04');
+  await expect(fijo).toBeChecked();
+  await fijo.uncheck();
+  await caja.getByRole('button', { name: 'Guardar y recalcular' }).click();
+  await expect(ella).toContainText('04 mar 31 → 07 mar 31');
+  await caja.getByRole('button', { name: 'Confirmar y guardar' }).click();
+  await expect(caja.getByLabel('Inicio')).toHaveValue('2031-03-07');
+  await expect(fijo).toHaveCount(0);
   await caja.getByRole('button', { name: 'Cerrar' }).first().click();
   await reponer();
 
