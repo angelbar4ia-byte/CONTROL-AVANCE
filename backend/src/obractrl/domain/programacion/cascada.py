@@ -23,6 +23,10 @@ La que se queda sin **arranque fijo** conserva su día —como fecha capturada, 
 detiene ahí— y se recorre solo si sus predecesoras terminan después. En una obra sin fecha de
 arranque el ancla no era un día: va a donde la dejan ellas.
 
+A varias se les quita de una vez (`quitar_arranques_fijos`) con la misma regla, pero nunca
+adelanta a ninguna: en una obra sin fecha de arranque conserva su ancla la que sin ella se iría
+antes. Son las que aún no tienen vínculos, y quitárselas amontonaría el programa en el día 1.
+
 Para que «quedarse quieta» sea cierto en la ruta crítica, la que el cambio sacaría de su
 lugar recibe un ancla (`inicio_dias`) en el día que ya tenía.
 
@@ -37,7 +41,7 @@ Módulo puro: sin BD ni FastAPI (§12.11).
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import ROUND_CEILING, Decimal
@@ -64,9 +68,11 @@ from obractrl.domain.programacion.reglas import (
 
 __all__ = [
     "MAX_CUADRILLAS",
+    "ArranquesQuitados",
     "Cascada",
     "MotivoDeQuedarse",
     "SucesoraAfectada",
+    "quitar_arranques_fijos",
     "recorrer_sucesoras",
     "reforzar",
 ]
@@ -82,6 +88,8 @@ class MotivoDeQuedarse(StrEnum):
     ASIGNADA = "asignada"
     INICIADA = "iniciada"
     ARRANQUE_FIJO = "arranque_fijo"
+    SIN_FECHA_DE_ARRANQUE = "sin_fecha_de_arranque"
+    """La obra no la tiene, y sin su ancla la actividad se iría antes de su día."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +120,76 @@ class Cascada:
     sucesoras: tuple[SucesoraAfectada, ...] = ()
     """Las que dependen de la editada y, si cambiaron sus vínculos o se le quitó el arranque
     fijo, antes que ellas la editada misma: también sigue a sus predecesoras."""
+
+
+@dataclass(frozen=True, slots=True)
+class ArranquesQuitados:
+    sueltas: tuple[str, ...]
+    """Las que se quedan sin arranque fijo."""
+    conservan: dict[str, MotivoDeQuedarse]
+    """Las que se pidieron y lo conservan, con el porqué."""
+    cascada: Cascada
+    """Lo que hay que escribir, en ellas y en las demás, y a cuáles mueve o empuja."""
+
+
+class _Programa:
+    """La obra como está hoy y las cuentas de días con las que se recorre."""
+
+    def __init__(
+        self,
+        vigente: Mapping[str, ResultadoCPM],
+        arranque: date,
+        calendario: CalendarioLaboral,
+    ) -> None:
+        self._vigente = vigente
+        self._arranque = arranque
+        self._calendario = calendario
+
+    # Lo que se ve en pantalla: lo capturado y, donde no hay, lo que calcula el motor.
+    def inicio_de(self, a: ActividadProgramable, ruta: Mapping[str, ResultadoCPM]) -> date:
+        return a.fecha_inicio or ruta[a.id].inicio_temprano
+
+    def termino_de(self, a: ActividadProgramable, ruta: Mapping[str, ResultadoCPM]) -> date:
+        return a.fecha_termino or ruta[a.id].fin_temprano
+
+    def sumar(self, dia: date, dias: float) -> date:
+        return self._calendario.conversor(dia)(dias)
+
+    def recorrer(self, a: ActividadProgramable, dias: float) -> ActividadProgramable:
+        """Con sus fechas capturadas `dias` más tarde; las que no tiene se quedan así."""
+        if not dias:
+            return a
+        return replace(
+            a,
+            fecha_inicio=a.fecha_inicio and self.sumar(a.fecha_inicio, dias),
+            fecha_termino=a.fecha_termino and self.sumar(a.fecha_termino, dias),
+        )
+
+    def ancla(self, dia: date) -> Decimal:
+        cero = self._calendario.primer_habil(self._arranque)
+        return Decimal(max(0, self._calendario.dias_entre(cero, dia)))
+
+    def soltar(
+        self, a: ActividadProgramable, *, de: date, a_dia: date, la_mandan: date
+    ) -> ActividadProgramable:
+        """Sin su ancla y con sus fechas recorridas de un día a otro.
+
+        Si sus predecesoras la dejarían antes de `a_dia`, lo que la detenía era el ancla;
+        ahora, la fecha de ese día."""
+        a = self.recorrer(replace(a, inicio_dias=None), self._calendario.dias_entre(de, a_dia))
+        if a.fecha_inicio is None and la_mandan < a_dia:
+            a = replace(a, fecha_inicio=a_dia)
+        return a
+
+    def detener(self, a: ActividadProgramable, la_mandan: date) -> Decimal | None:
+        """El ancla que fija en su sitio a la quieta que el programa sacaría de él."""
+        donde = self._calendario.primer_habil(self.inicio_de(a, self._vigente))
+        iria = la_mandan if a.fecha_inicio is None else max(la_mandan, donde)
+        # A la que ya estaba encimada de sus predecesoras no la movió este cambio si la ruta
+        # la deja en el mismo día que antes.
+        if iria in (donde, self._vigente[a.id].inicio_temprano):
+            return None
+        return self.ancla(donde)
 
 
 def recorrer_sucesoras(
@@ -161,29 +239,9 @@ def recorrer_sucesoras(
         vigente = calcular_cpm(nodos_cpm(actividades), arranque, calendario=calendario)
     movida = por_id[actividad_id]
     fecha_de = calendario.conversor(arranque)
-
-    # Lo que se ve en pantalla: lo capturado y, donde no hay, lo que calcula el motor.
-    def inicio_de(a: ActividadProgramable, ruta: dict[str, ResultadoCPM]) -> date:
-        return a.fecha_inicio or ruta[a.id].inicio_temprano
-
-    def termino_de(a: ActividadProgramable, ruta: dict[str, ResultadoCPM]) -> date:
-        return a.fecha_termino or ruta[a.id].fin_temprano
-
-    def sumar(dia: date, dias: float) -> date:
-        return calendario.conversor(dia)(dias)
-
-    def recorrer(a: ActividadProgramable, dias: float) -> ActividadProgramable:
-        """Con sus fechas capturadas `dias` más tarde; las que no tiene se quedan así."""
-        if not dias:
-            return a
-        return replace(
-            a,
-            fecha_inicio=a.fecha_inicio and sumar(a.fecha_inicio, dias),
-            fecha_termino=a.fecha_termino and sumar(a.fecha_termino, dias),
-        )
-
-    def ancla(dia: date) -> Decimal:
-        return Decimal(max(0, calendario.dias_entre(calendario.primer_habil(arranque), dia)))
+    programa = _Programa(vigente, arranque, calendario)
+    inicio_de, termino_de = programa.inicio_de, programa.termino_de
+    sumar, recorrer, ancla = programa.sumar, programa.recorrer, programa.ancla
 
     def a_donde_la_mandan(a: ActividadProgramable) -> date:
         """El día al que sus predecesoras mandan a la editada si queda como `a`."""
@@ -284,15 +342,11 @@ def recorrer_sucesoras(
         destino = max(la_mandan, calendario.primer_habil(inicio) if trae_inicio else sitio)
         if fecha_inicio is None and not fijar_anclas:
             destino = la_mandan
-        corrida = calendario.dias_entre(inicio, destino)
-        aceptada = recorrer(aceptada, corrida)
-        if fecha_inicio is None and la_mandan < destino:
-            # La detenía el ancla; ahora, la fecha de ese día.
-            aceptada = replace(aceptada, fecha_inicio=destino)
-        fecha_inicio, inicio = aceptada.fecha_inicio, destino
+        aceptada = programa.soltar(aceptada, de=inicio, a_dia=destino, la_mandan=la_mandan)
         pegada = la_mandan == destino
         # Se pidió un día en que sus predecesoras todavía no terminan.
-        no_la_dejan = trae_inicio and corrida != 0
+        no_la_dejan = trae_inicio and calendario.dias_entre(inicio, destino) != 0
+        fecha_inicio, inicio = aceptada.fecha_inicio, destino
 
     # --- Quién se queda quieta -------------------------------------------------
     sucesoras = _sucesoras_de(actividad_id, actividades)
@@ -386,20 +440,13 @@ def recorrer_sucesoras(
             escritas[ref] = recorrer(final[ref], corrido(ref, despues[ref].empuje))
 
     def detener(nodo: NodoCPM, empuje: float) -> NodoCPM:
-        """Fija en su sitio a la quieta que el programa, como queda, sacaría de él."""
         if nodo.ref not in quietas or nodo.inicio_dias is not None:
             return nodo
-        a = por_id[nodo.ref]
-        donde = calendario.primer_habil(inicio_de(a, vigente))
-        iria = fecha_de(empuje)
-        if a.fecha_inicio is not None:
-            iria = max(iria, donde)
-        # A la que ya estaba encimada de sus predecesoras no la movió este cambio si la ruta
-        # la deja en el mismo día que antes.
-        if iria in (donde, vigente[a.id].inicio_temprano):
+        fija = programa.detener(por_id[nodo.ref], fecha_de(empuje))
+        if fija is None:
             return nodo
-        escritas[a.id] = replace(escritas[a.id], inicio_dias=ancla(donde))
-        return replace(nodo, inicio_dias=float(ancla(donde)))
+        escritas[nodo.ref] = replace(escritas[nodo.ref], inicio_dias=fija)
+        return replace(nodo, inicio_dias=float(fija))
 
     if fijar_anclas:
         pasada_adelante(
@@ -459,6 +506,106 @@ def recorrer_sucesoras(
             if (cambio := _diferencias(a, escritas[a.id]))
         },
         sucesoras=tuple(afectadas),
+    )
+
+
+def quitar_arranques_fijos(
+    actividades: Sequence[ActividadProgramable],
+    *,
+    de: Collection[str],
+    arranque: date,
+    calendario: CalendarioLaboral,
+    asignadas: frozenset[str] = frozenset(),
+    fijar_anclas: bool = True,
+) -> ArranquesQuitados:
+    """Les quita el arranque fijo a las de `de` que lo tienen, todas a la vez.
+
+    Cada una conserva su día y solo se recorre si una predecesora termina después, con lo que
+    le sigue: lo mismo que quitárselo una por una, de la primera a la última. Las asignadas y
+    las que ya empezaron lo conservan, porque no se mueven solas.
+
+    `fijar_anclas=False` es una obra sin fecha de arranque (`recorrer_sucesoras`).
+    """
+    nodos = nodos_cpm(actividades)
+    vigente = calcular_cpm(nodos, arranque, calendario=calendario)
+    antes = pasada_adelante(nodos, arranque, calendario=calendario)
+    fecha_de = calendario.conversor(arranque)
+    programa = _Programa(vigente, arranque, calendario)
+
+    quietas = {
+        a.id: motivo
+        for a in actividades
+        if (motivo := _motivo_de_quedarse(a, asignadas)) is not None
+    }
+    pedidas = [a.id for a in actividades if a.id in de and a.inicio_dias is not None]
+    por_soltar = {ref for ref in pedidas if quietas[ref] is MotivoDeQuedarse.ARRANQUE_FIJO}
+    conservan = {ref: quietas[ref] for ref in pedidas if ref not in por_soltar}
+    for ref in por_soltar:
+        del quietas[ref]
+    escritas = {a.id: a for a in actividades}
+
+    def acomodar(nodo: NodoCPM, empuje: float) -> NodoCPM:
+        a = escritas[nodo.ref]
+        la_mandan = fecha_de(empuje)
+        if a.id in por_soltar:
+            sitio = vigente[a.id].inicio_temprano
+            if a.fecha_inicio is None and not fijar_anclas and la_mandan < sitio:
+                conservan[a.id] = MotivoDeQuedarse.SIN_FECHA_DE_ARRANQUE
+                return nodo
+            a = programa.soltar(
+                a,
+                de=programa.inicio_de(a, vigente),
+                a_dia=max(la_mandan, sitio),
+                la_mandan=la_mandan,
+            )
+        elif a.id not in quietas:
+            corrido = calendario.dias_entre(fecha_de(antes[a.id].empuje), la_mandan)
+            a = programa.recorrer(a, max(0, corrido))
+        elif fijar_anclas and a.inicio_dias is None:
+            a = replace(a, inicio_dias=programa.detener(a, la_mandan))
+        escritas[a.id] = a
+        return nodos_cpm([a])[0]
+
+    despues = pasada_adelante(nodos, arranque, calendario=calendario, ajustar=acomodar)
+    ruta = calcular_cpm(nodos_cpm(list(escritas.values())), arranque, calendario=calendario)
+
+    afectadas: list[SucesoraAfectada] = []
+    for a in actividades:
+        mostrado = programa.inicio_de(a, vigente)
+        nuevo = programa.inicio_de(escritas[a.id], ruta)
+        termino = programa.termino_de(escritas[a.id], ruta)
+        motivo = None
+        if nuevo == mostrado:
+            motivo = quietas.get(a.id)
+            la_mandaban, nuevo = fecha_de(antes[a.id].empuje), fecha_de(despues[a.id].empuje)
+            if motivo is None or not _la_mueve(
+                la_mandaban, nuevo, calendario.primer_habil(mostrado)
+            ):
+                continue
+            termino = programa.sumar(nuevo, _span(a))
+        afectadas.append(
+            SucesoraAfectada(
+                a.id,
+                mostrado,
+                nuevo,
+                motivo,
+                termino_anterior=programa.termino_de(a, vigente),
+                termino_nuevo=termino,
+                cuadrillas=a.cuadrillas,
+            )
+        )
+
+    return ArranquesQuitados(
+        sueltas=tuple(ref for ref in pedidas if ref not in conservan),
+        conservan={ref: conservan[ref] for ref in pedidas if ref in conservan},
+        cascada=Cascada(
+            cambios={
+                a.id: cambio
+                for a in actividades
+                if (cambio := _diferencias(a, escritas[a.id]))
+            },
+            sucesoras=tuple(afectadas),
+        ),
     )
 
 

@@ -28,6 +28,7 @@ import type {
 import type {
   ActividadEnRutaRespuesta,
   ArbolDeProgramaRespuesta,
+  ArranquesQuitadosRespuesta,
   CrearProgramaBasePeticion,
   EdicionDeProgramaRespuesta,
   HTTPValidationError,
@@ -47,6 +48,7 @@ import type {
   ProgramacionActividadPeticion,
   ProgramarNodoPeticion,
   ProponerReprogramacionPeticion,
+  QuitarArranquesFijosPeticion,
   RecalcularRutaCriticaApiV1ObrasObraIdRutaCriticaRecalcularPostParams,
   RechazarReprogramacionPeticion,
   ReplicaDeProgramaRespuesta,
@@ -2859,6 +2861,260 @@ export const useProgramarNodoDelArbolApiV1ObrasObraIdProgramaNodosPrototipoNodoI
   > => {
     const mutationOptions =
       getProgramarNodoDelArbolApiV1ObrasObraIdProgramaNodosPrototipoNodoIdPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * Cada actividad conserva su día y se recorre solo si una predecesora termina después,
+con las que le siguen. Las asignadas y las que ya empezaron lo conservan. Cada cambio
+queda en la bitácora del programa.
+ * @summary Quitar el arranque fijo de toda la obra o de un frente
+ */
+export const quitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost =
+  (
+    obraId: string,
+    quitarArranquesFijosPeticion: QuitarArranquesFijosPeticion,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ArranquesQuitadosRespuesta>(
+      {
+        url: `/api/v1/obras/${obraId}/programa/arranques-fijos/quitar`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        data: quitarArranquesFijosPeticion,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getQuitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof quitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost
+        >
+      >,
+      TError,
+      { obraId: string; data: QuitarArranquesFijosPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof quitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost
+      >
+    >,
+    TError,
+    { obraId: string; data: QuitarArranquesFijosPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "quitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof quitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost
+        >
+      >,
+      { obraId: string; data: QuitarArranquesFijosPeticion }
+    > = (props) => {
+      const { obraId, data } = props ?? {};
+
+      return quitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost(
+        obraId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type QuitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof quitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost
+      >
+    >
+  >;
+export type QuitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPostMutationBody =
+  QuitarArranquesFijosPeticion;
+export type QuitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPostMutationError =
+  void;
+
+/**
+ * @summary Quitar el arranque fijo de toda la obra o de un frente
+ */
+export const useQuitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof quitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost
+          >
+        >,
+        TError,
+        { obraId: string; data: QuitarArranquesFijosPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof quitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPost
+      >
+    >,
+    TError,
+    { obraId: string; data: QuitarArranquesFijosPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getQuitarArranquesFijosDelProgramaApiV1ObrasObraIdProgramaArranquesFijosQuitarPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * El mismo cálculo que `quitar`, sin escribir nada.
+ * @summary Qué pasaría al quitar el arranque fijo de toda la obra o de un frente
+ */
+export const previaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost =
+  (
+    obraId: string,
+    quitarArranquesFijosPeticion: QuitarArranquesFijosPeticion,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ArranquesQuitadosRespuesta>(
+      {
+        url: `/api/v1/obras/${obraId}/programa/arranques-fijos/previa`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        data: quitarArranquesFijosPeticion,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getPreviaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof previaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost
+        >
+      >,
+      TError,
+      { obraId: string; data: QuitarArranquesFijosPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof previaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost
+      >
+    >,
+    TError,
+    { obraId: string; data: QuitarArranquesFijosPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "previaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof previaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost
+        >
+      >,
+      { obraId: string; data: QuitarArranquesFijosPeticion }
+    > = (props) => {
+      const { obraId, data } = props ?? {};
+
+      return previaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost(
+        obraId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type PreviaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof previaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost
+      >
+    >
+  >;
+export type PreviaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPostMutationBody =
+  QuitarArranquesFijosPeticion;
+export type PreviaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPostMutationError =
+  void;
+
+/**
+ * @summary Qué pasaría al quitar el arranque fijo de toda la obra o de un frente
+ */
+export const usePreviaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof previaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost
+          >
+        >,
+        TError,
+        { obraId: string; data: QuitarArranquesFijosPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof previaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPost
+      >
+    >,
+    TError,
+    { obraId: string; data: QuitarArranquesFijosPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getPreviaDeQuitarArranquesFijosApiV1ObrasObraIdProgramaArranquesFijosPreviaPostMutationOptions(
         options,
       );
 

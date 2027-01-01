@@ -17,8 +17,9 @@ Roles (§11.2):
   repetida sobre varias obras, no una facultad nueva (§7.5).
 * `GET /obras/{id}/ruta-critica` — todos: el Residente ve la de su obra y RLS
   se encarga de que sea solo esa (§4, §12.4).
-* `POST /obras/{id}/ruta-critica/recalcular` y
-  `PATCH /actividades/{id}/programacion` — Supervisor y Control de obra.
+* `POST /obras/{id}/ruta-critica/recalcular`,
+  `PATCH /actividades/{id}/programacion` y
+  `POST /obras/{id}/programa/arranques-fijos/quitar` — Supervisor y Control de obra.
 
 Las lecturas simples consultan el repositorio directo, como `GET /obras`
 (`adapters/api/v1/obras.py`): no hay orquestación de dominio que hacer y RLS
@@ -33,7 +34,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from obractrl.adapters.api.casos_uso import (
     ConsultarArbolProgramaDep,
@@ -43,6 +44,7 @@ from obractrl.adapters.api.casos_uso import (
     EditarProgramacionActividadDep,
     InstanciarProgramaObraDep,
     ProgramarNodoDelArbolDep,
+    QuitarArranquesFijosDep,
     RecalcularRutaCriticaDep,
     ReplicarProgramaEnObrasDep,
 )
@@ -57,6 +59,7 @@ from obractrl.application.casos_uso.gestionar_programacion import (
     ComandoEditarProgramacion,
     ComandoInstanciarPrograma,
     ComandoProgramarNodo,
+    ComandoQuitarArranquesFijos,
     ComandoRecalcularRutaCritica,
     ComandoReplicarPrograma,
     NodoProgramado,
@@ -73,7 +76,7 @@ from obractrl.domain.programacion.calendario import (
     CalendarioInvalidoError,
     CalendarioLaboral,
 )
-from obractrl.domain.programacion.cascada import SucesoraAfectada
+from obractrl.domain.programacion.cascada import ArranquesQuitados, SucesoraAfectada
 from obractrl.domain.programacion.cpm import Dependencia, TipoDependencia, Tramo
 from obractrl.domain.programacion.jerarquia import ResumenFrente
 from obractrl.domain.programacion.reglas import ItemProgramaBase
@@ -495,7 +498,7 @@ class InstanciarProgramaPeticion(BaseModel):
 
 
 class SucesoraDeEdicionRespuesta(BaseModel):
-    """Qué le pasa a una actividad que depende de la editada, o a la editada misma si
+    """Qué le pasa a una actividad que depende de lo que se edita, o a la editada misma si
     cambiaron sus vínculos o se le quitó el arranque fijo."""
 
     actividad_id: UUID
@@ -1079,6 +1082,65 @@ class NodoProgramadoRespuesta(BaseModel):
         )
 
 
+class QuitarArranquesFijosPeticion(BaseModel):
+    """§11.2 `POST /obras/{id}/programa/arranques-fijos/quitar`. Vacía, toda la obra."""
+
+    frente_id: UUID | None = Field(
+        default=None,
+        description="Solo las actividades de este frente, el suyo o el de su etapa (§8.3).",
+    )
+    sin_frente: bool = Field(
+        default=False, description="Solo las actividades que no tienen frente."
+    )
+
+    @model_validator(mode="after")
+    def _un_solo_alcance(self) -> QuitarArranquesFijosPeticion:
+        if self.sin_frente and self.frente_id is not None:
+            raise ValueError("Manda `frente_id` o `sin_frente`, no los dos.")
+        return self
+
+
+class ConservaArranqueFijoRespuesta(BaseModel):
+    actividad_id: UUID
+    motivo: str = Field(
+        description=(
+            "`asignada` · `iniciada` · `sin_fecha_de_arranque`: la obra no la tiene, y sin "
+            "arranque fijo la actividad se iría antes de su día."
+        )
+    )
+
+
+class ArranquesQuitadosRespuesta(BaseModel):
+    """A cuáles se les quita el arranque fijo y qué le pasa al resto del programa."""
+
+    sueltas: list[UUID] = Field(
+        description=(
+            "Las que se quedan sin él: conservan su día y se recorren solo si una "
+            "predecesora termina después."
+        )
+    )
+    conservan: list[ConservaArranqueFijoRespuesta]
+    afectadas: list[SucesoraDeEdicionRespuesta] = Field(
+        description=(
+            "Las que cambian de fecha, sean de este alcance o no, y las que no se mueven "
+            "aunque el cambio las empuja."
+        )
+    )
+
+    @classmethod
+    def desde_dominio(cls, r: ArranquesQuitados) -> ArranquesQuitadosRespuesta:
+        return cls(
+            sueltas=[UUID(ref) for ref in r.sueltas],
+            conservan=[
+                ConservaArranqueFijoRespuesta(actividad_id=UUID(ref), motivo=motivo.value)
+                for ref, motivo in r.conservan.items()
+            ],
+            afectadas=[
+                SucesoraDeEdicionRespuesta.desde_dominio(s) for s in r.cascada.sucesoras
+            ],
+        )
+
+
 class ProgramacionActividadPeticion(BaseModel):
     """§11.2 `PATCH /actividades/{id}/programacion`.
 
@@ -1441,6 +1503,58 @@ async def programar_nodo_del_arbol(
                 forzar=peticion.forzar,
             )
         )
+    )
+
+
+def _comando_de_arranques(
+    obra_id: UUID, peticion: QuitarArranquesFijosPeticion, ctx: ContextoActual
+) -> ComandoQuitarArranquesFijos:
+    return ComandoQuitarArranquesFijos(
+        obra_id=obra_id,
+        rol=Rol(ctx.rol),
+        usuario_id=ctx.usuario_id,
+        frente_id=peticion.frente_id,
+        sin_frente=peticion.sin_frente,
+    )
+
+
+@router.post(
+    "/obras/{obra_id}/programa/arranques-fijos/quitar",
+    response_model=ArranquesQuitadosRespuesta,
+    summary="Quitar el arranque fijo de toda la obra o de un frente",
+    dependencies=[PROGRAMA_DE_OBRA],
+    responses={**_NO_ENCONTRADA, **_CICLO},
+)
+async def quitar_arranques_fijos_del_programa(
+    obra_id: UUID,
+    peticion: QuitarArranquesFijosPeticion,
+    caso_uso: QuitarArranquesFijosDep,
+    ctx: ContextoActual,
+) -> ArranquesQuitadosRespuesta:
+    """Cada actividad conserva su día y se recorre solo si una predecesora termina después,
+    con las que le siguen. Las asignadas y las que ya empezaron lo conservan. Cada cambio
+    queda en la bitácora del programa."""
+    return ArranquesQuitadosRespuesta.desde_dominio(
+        await caso_uso.ejecutar(_comando_de_arranques(obra_id, peticion, ctx))
+    )
+
+
+@router.post(
+    "/obras/{obra_id}/programa/arranques-fijos/previa",
+    response_model=ArranquesQuitadosRespuesta,
+    summary="Qué pasaría al quitar el arranque fijo de toda la obra o de un frente",
+    dependencies=[PROGRAMA_DE_OBRA],
+    responses={**_NO_ENCONTRADA, **_CICLO},
+)
+async def previa_de_quitar_arranques_fijos(
+    obra_id: UUID,
+    peticion: QuitarArranquesFijosPeticion,
+    caso_uso: QuitarArranquesFijosDep,
+    ctx: ContextoActual,
+) -> ArranquesQuitadosRespuesta:
+    """El mismo cálculo que `quitar`, sin escribir nada."""
+    return ArranquesQuitadosRespuesta.desde_dominio(
+        await caso_uso.simular(_comando_de_arranques(obra_id, peticion, ctx))
     )
 
 

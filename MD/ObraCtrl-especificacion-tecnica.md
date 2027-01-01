@@ -204,6 +204,7 @@ Se implementan **una sola vez** y cambian comportamiento por **rol** y **alcance
 - Las **fechas capturadas** son un piso: la actividad no empieza antes de su `fecha_inicio` ni termina antes de su `fecha_termino`, y una predecesora que termina después la empuja.
 - El **arranque fijo** (`inicio_dias`) impide que la empujen. Si la actividad también tiene fecha de inicio capturada, esa dice el día.
 - Control de obra o el supervisor **quitan el arranque fijo** desde el panel de la actividad. Conserva su día y desde ahí solo la atrasan sus predecesoras; si ya terminan después, se recorre al quitárselo. Para adelantarla se captura su fecha. Si la obra no tiene fecha de arranque y la actividad no la tiene capturada, no hay día que conservar y queda donde la dejan sus predecesoras. A una asignada o iniciada no se le quita: no se mueven solas.
+- También se lo quitan **a toda la obra o a un frente de una sola vez**, con las mismas reglas: queda como si se hiciera una por una, de la primera a la última. En una obra sin fecha de arranque, lo conservan las que sin él se irían antes de su día.
 - Al **mover una fecha, cambiar la duración o los vínculos o quitar el arranque fijo**, las que dependen de la actividad la siguen: las libres se recorren los días hábiles que las empuja el cambio; las asignadas a un contratista, las iniciadas y las de arranque fijo se quedan y solo se avisan. Antes de guardar se dice cuáles son.
 - Con otros **vínculos**, la propia actividad sigue a sus predecesoras nuevas, con las mismas excepciones: se atrasa si la empujan más allá de donde está y se adelanta si empezaba justo cuando la dejaban las anteriores. Si le sobra lugar o se queda sin predecesoras, conserva el inicio capturado. El inicio que se capture en la misma edición manda.
 - Con otra duración (o con otras interrupciones), el término capturado pasa a ser el inicio más lo que ocupa la actividad, salvo que se capture otro. El de una actividad asignada no cambia: espera su reprogramación.
@@ -612,6 +613,7 @@ El backend es un **monolito modular**: cada módulo es un **bounded context** co
 - `GET /obras/{id}/programa` · `POST /obras/{id}/programa` (instanciar/versionar) — (C, S)
 - `GET /obras/{id}/ruta-critica`, con el resumen de cada frente (§8.3) — (R su obra, S, C, SI) · `POST /obras/{id}/ruta-critica/recalcular` — (S, C)
 - `PATCH /actividades/{id}/programacion` — fechas/duración/dependencias (S, C)
+- `POST /obras/{id}/programa/arranques-fijos/quitar`, y `/previa` para ver antes qué cambia — toda la obra o un frente (S, C)
 
 **Ejecución · Avance**
 - `GET /obras/{id}/actividades` · `GET /actividades/{id}` — todos

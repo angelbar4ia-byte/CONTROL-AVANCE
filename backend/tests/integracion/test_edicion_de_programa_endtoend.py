@@ -17,13 +17,16 @@ partida. Y «cada edición se agrega a una bitácora que no se borra»
  6. mover una fecha recorre a las que dependen, salvo las que se refuerzan (0218), y
     cambiar los vínculos, también a la propia actividad;
  7. el ancla `inicio_dias` que el PATCH aceptaba ahora sí se escribe, y mandarla vacía la
-    quita: la actividad vuelve a moverse con sus predecesoras.
+    quita: la actividad vuelve a moverse con sus predecesoras;
+ 8. se le quita de una vez a toda la obra o a un frente, menos a las asignadas y a las que
+    ya empezaron.
 """
 
 from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from decimal import Decimal
 
 import httpx
@@ -469,6 +472,155 @@ async def test_a_la_asignada_y_a_la_que_ya_empezo_no_se_les_quita(
     programa = (await control.get(f"/api/v1/obras/{escenario.obra_id}/programa")).json()
     fijos = {a["id"]: a["inicio_dias"] for a in programa["actividades"]}
     assert Decimal(fijos[segunda]) == Decimal(fijos[tercera]) == 20
+
+
+async def _en_la_base(sql: str, **params: object) -> None:
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        await conn.execute(text(sql), params)
+    await engine.dispose()
+
+
+async def _todas_fijas(escenario: Escenario) -> tuple[str, str, str]:
+    """Como nace con las semanas del presupuesto, y ya vinculadas: 5 días desde el 2, 6 desde
+    el 4 y 2 desde el 20."""
+    primera, (segunda, tercera) = str(escenario.actividad_id), await _con_sucesoras(escenario)
+    for actividad, dias in ((primera, 0), (segunda, 2), (tercera, 18)):
+        await _en_la_base(
+            "update actividad set inicio_dias = :dias where id = :id", dias=dias, id=actividad
+        )
+    return primera, segunda, tercera
+
+
+async def _quitar(
+    cliente: httpx.AsyncClient, escenario: Escenario, cuerpo: dict, que: str = "quitar"
+) -> httpx.Response:
+    return await cliente.post(
+        f"/api/v1/obras/{escenario.obra_id}/programa/arranques-fijos/{que}", json=cuerpo
+    )
+
+
+async def _fijos(cliente: httpx.AsyncClient, escenario: Escenario) -> set[str]:
+    programa = (await cliente.get(f"/api/v1/obras/{escenario.obra_id}/programa")).json()
+    return {a["id"] for a in programa["actividades"] if a["inicio_dias"] is not None}
+
+
+async def test_se_le_quita_a_toda_la_obra_de_una_vez(
+    escenario: Escenario, supervisor: httpx.AsyncClient
+) -> None:
+    primera, segunda, tercera = await _todas_fijas(escenario)
+
+    previa = await _quitar(supervisor, escenario, {}, "previa")
+    assert previa.status_code == 200, previa.text
+    assert await _fijos(supervisor, escenario) == {primera, segunda, tercera}
+    assert await _bitacora(supervisor, escenario) == []
+
+    respuesta = await _quitar(supervisor, escenario, {})
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json() == previa.json()
+    assert set(respuesta.json()["sueltas"]) == {primera, segunda, tercera}
+    assert respuesta.json()["conservan"] == []
+    # Solo se recorre la que empezaba antes de que terminara la primera.
+    [movida] = respuesta.json()["afectadas"]
+    assert (movida["actividad_id"], movida["inicio_anterior"], movida["inicio_nuevo"]) == (
+        segunda,
+        "2026-03-04",
+        "2026-03-07",
+    )
+    assert await _fijos(supervisor, escenario) == set()
+    assert await _inicios(supervisor, escenario) == {
+        primera: "2026-03-02",
+        segunda: "2026-03-07",
+        tercera: "2026-03-20",
+    }
+    bitacora = {e["actividad_id"]: e for e in await _bitacora(supervisor, escenario)}
+    assert {ref: (e["tipo"], set(e["despues"])) for ref, e in bitacora.items()} == {
+        primera: ("estructura", {"inicio_dias"}),
+        segunda: ("estructura", {"inicio_dias"}),
+        # Le sobra lugar: la detiene su día, ahora como fecha capturada.
+        tercera: ("estructura", {"inicio_dias", "fecha_inicio"}),
+    }
+    assert Decimal(bitacora[tercera]["antes"]["inicio_dias"]) == 18
+
+    # Ya no hay qué quitar: no escribe nada.
+    otra = (await _quitar(supervisor, escenario, {})).json()
+    assert otra == {"sueltas": [], "conservan": [], "afectadas": []}
+    assert len(await _bitacora(supervisor, escenario)) == 3
+
+
+async def test_se_le_quita_solo_a_un_frente(
+    escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    primera, segunda, tercera = await _todas_fijas(escenario)
+    frente = str(uuid.uuid4())
+    await _en_la_base(
+        "insert into frente (id, org_id, clave, nombre) values (:id, :org, 'F-1', 'F-1')",
+        id=frente,
+        org=escenario.org_id,
+    )
+    await _en_la_base("update actividad set frente_id = null where obra_id = :o", o=escenario.obra_id)
+    await _en_la_base("update actividad set frente_id = :f where id = :a", f=frente, a=segunda)
+
+    respuesta = await _quitar(control, escenario, {"frente_id": frente})
+    assert respuesta.json()["sueltas"] == [segunda]
+    assert await _fijos(control, escenario) == {primera, tercera}
+
+    respuesta = await _quitar(control, escenario, {"sin_frente": True})
+    assert set(respuesta.json()["sueltas"]) == {primera, tercera}
+    assert await _fijos(control, escenario) == set()
+
+    ambos = await _quitar(control, escenario, {"frente_id": frente, "sin_frente": True})
+    assert ambos.status_code == 422
+
+
+async def test_la_asignada_y_la_que_ya_empezo_conservan_su_arranque_fijo(
+    escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    primera, segunda, tercera = await _todas_fijas(escenario)
+    await _asignar(escenario, segunda)
+    await _en_la_base("update actividad set avance_pct = 40 where id = :id", id=tercera)
+
+    respuesta = (await _quitar(control, escenario, {})).json()
+    assert respuesta["sueltas"] == [primera]
+    assert {c["actividad_id"]: c["motivo"] for c in respuesta["conservan"]} == {
+        segunda: "asignada",
+        tercera: "iniciada",
+    }
+    assert await _fijos(control, escenario) == {segunda, tercera}
+
+
+async def test_en_una_obra_sin_fecha_de_arranque_no_se_amontonan_en_el_primer_dia(
+    escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    primera, segunda, tercera = await _todas_fijas(escenario)
+    await _en_la_base("update obra set fecha_inicio = null where id = :o", o=escenario.obra_id)
+
+    respuesta = (await _quitar(control, escenario, {})).json()
+    assert set(respuesta["sueltas"]) == {primera, segunda}
+    assert respuesta["conservan"] == [
+        {"actividad_id": tercera, "motivo": "sin_fecha_de_arranque"}
+    ]
+    assert await _fijos(control, escenario) == {tercera}
+
+
+async def test_quien_no_edita_la_estructura_no_quita_arranques_fijos(
+    escenario: Escenario,
+    residente: httpx.AsyncClient,
+    super_intendente: httpx.AsyncClient,
+    control: httpx.AsyncClient,
+    contexto_ajeno: ContextoSesion,
+) -> None:
+    fijas = set(await _todas_fijas(escenario))
+    async with _cliente(replace(contexto_ajeno, rol="control_obra")) as de_otra_organizacion:
+        for que in ("previa", "quitar"):
+            for cliente, status in (
+                (residente, 403),
+                (super_intendente, 403),
+                (de_otra_organizacion, 404),
+            ):
+                respuesta = await _quitar(cliente, escenario, {}, que)
+                assert respuesta.status_code == status, respuesta.text
+    assert await _fijos(control, escenario) == fijas
 
 
 async def test_la_asignada_no_se_mueve_por_sus_vinculos_y_se_avisa(

@@ -73,6 +73,8 @@ interface Props {
    * barra resumen sigue siendo de lectura para todo lo demás.
    */
   readonly onProgramarNodo?: (nodo: FilaJerarquia) => void;
+  /** Quitarle el arranque fijo a un frente entero. Sin él, no se ofrece. */
+  readonly onQuitarArranques?: (grupo: GrupoGantt) => void;
 }
 
 export function Gantt({
@@ -85,6 +87,7 @@ export function Gantt({
   colapsados,
   onAlternar,
   onProgramarNodo,
+  onQuitarArranques,
 }: Props) {
   const renglones = useMemo<readonly Renglon[]>(() => {
     if (jerarquia !== undefined) {
@@ -194,6 +197,7 @@ export function Gantt({
                   colapsados={colapsados}
                   onAlternar={onAlternar}
                   onProgramarNodo={onProgramarNodo}
+                  onQuitarArranques={onQuitarArranques}
                 />
               </div>
             );
@@ -212,6 +216,7 @@ export function Gantt({
               colapsados={colapsados}
               onAlternar={onAlternar}
               onProgramarNodo={onProgramarNodo}
+              onQuitarArranques={onQuitarArranques}
             />
           ))}
         </div>
@@ -236,6 +241,7 @@ function PintarRenglon({
   colapsados,
   onAlternar,
   onProgramarNodo,
+  onQuitarArranques,
 }: {
   readonly renglon: Renglon;
   readonly escala: Escala;
@@ -245,9 +251,17 @@ function PintarRenglon({
   readonly colapsados?: ReadonlySet<string>;
   readonly onAlternar?: (nodoId: string) => void;
   readonly onProgramarNodo?: (nodo: FilaJerarquia) => void;
+  readonly onQuitarArranques?: (grupo: GrupoGantt) => void;
 }) {
   if (renglon.tipo === 'grupo') {
-    return <EncabezadoDeFrente grupo={renglon.grupo} escala={escala} corte={corte} />;
+    return (
+      <EncabezadoDeFrente
+        grupo={renglon.grupo}
+        escala={escala}
+        corte={corte}
+        onQuitarArranques={onQuitarArranques}
+      />
+    );
   }
   if (renglon.tipo === 'lugar') {
     return (
@@ -488,12 +502,14 @@ function EncabezadoDeFrente({
   grupo,
   escala,
   corte,
+  onQuitarArranques,
 }: {
   readonly grupo: GrupoGantt;
   readonly escala: Escala;
   readonly corte: number | null;
+  readonly onQuitarArranques?: (grupo: GrupoGantt) => void;
 }) {
-  const { resumen } = grupo;
+  const { resumen, nPorSoltar = 0 } = grupo;
   const visibles = grupo.filas.length;
   const total = resumen?.nActividades ?? visibles;
 
@@ -512,6 +528,18 @@ function EncabezadoDeFrente({
           {visibles < total ? `${visibles} de ${total}` : visibles} act.
           {grupo.nCriticas > 0 && ` · ${grupo.nCriticas} en ruta crítica`}
         </small>
+        {onQuitarArranques !== undefined && nPorSoltar > 0 && (
+          <small>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              style={{ padding: 0, minWidth: 0, font: 'inherit' }}
+              onClick={() => onQuitarArranques(grupo)}
+            >
+              Quitar arranque fijo ({nPorSoltar})
+            </button>
+          </small>
+        )}
       </div>
       {resumen ? (
         <PistaResumen

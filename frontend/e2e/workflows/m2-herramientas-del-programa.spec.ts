@@ -12,7 +12,8 @@ import {
  *
  *  1. Control de obra acerca, ajusta, filtra y exporta sin cambiar el programa.
  *     Al mover una fecha o cambiar una duración, lo que depende se recorre o se refuerza;
- *     con otros vínculos o sin su arranque fijo, también la misma actividad.
+ *     con otros vínculos o sin su arranque fijo, también la misma actividad. El arranque fijo
+ *     se quita a una, a un frente o a toda la obra.
  *  2. Aplaza y parte una actividad desde el panel: llena el formulario y al guardar queda.
  *  3. Al realizarse una reprogramación, la sucesora libre se recorre sola.
  *
@@ -144,6 +145,25 @@ test('las herramientas del programa de obra y las sucesoras que se recorren', as
   await expect(caja.getByLabel('Inicio')).toHaveValue('2031-03-07');
   await expect(fijo).toHaveCount(0);
   await caja.getByRole('button', { name: 'Cerrar' }).first().click();
+  await reponer();
+
+  // --- 1f. A un frente de una sola vez, y luego a toda la obra -------------------------
+  await programar(plantilla, { fecha_inicio: '2031-03-04', fecha_termino: '2031-03-11' });
+  await control.reload();
+  await control.getByLabel('Obra', { exact: true }).selectOption({ label: clave });
+  // La excavación, que está en otro frente, también se movió a mano.
+  const deLaObra = control.getByRole('button', { name: 'Quitar arranque fijo (2)' });
+  await expect(deLaObra).toBeVisible();
+  const quitarFijos = control.getByRole('button', { name: /^Quitar arranque fijo/ });
+  await control.getByRole('heading', { name: /^Sin frente/ }).locator(quitarFijos).click();
+  await expect(caja.getByLabel('Cambian de fecha')).toContainText('04 mar 31 → 07 mar 31');
+  await caja.getByRole('button', { name: 'Quitar a 1 actividad' }).click();
+  await expect(control.getByText('cambió de fecha 1 actividad')).toBeVisible();
+  await quitarFijos.first().click();
+  await expect(caja.getByText('Ninguna cambia de fecha.')).toBeVisible();
+  await caja.getByRole('button', { name: 'Quitar a 1 actividad' }).click();
+  await expect(control.getByText('ninguna cambió de fecha')).toBeVisible();
+  await expect(quitarFijos).toHaveCount(0);
   await reponer();
 
   // --- 2. Aplazar y partir --------------------------------------------------

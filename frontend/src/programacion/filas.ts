@@ -31,6 +31,7 @@ import type {
   FrenteDelProgramaRespuesta,
   FrenteRespuesta,
   ProgramaObraRespuesta,
+  QuitarArranquesFijosPeticion,
   RutaCriticaRespuesta,
   TramoDTO,
 } from '@/api/generado/modelo';
@@ -239,9 +240,24 @@ export interface GrupoGantt {
   readonly nCriticas: number;
   /** Del frente completo, aunque un filtro esconda filas. Falta si no se pudo leer la ruta. */
   readonly resumen?: ResumenDeFrente | null;
+  /** A cuántas se les puede quitar el arranque fijo. También del frente completo. */
+  readonly nPorSoltar?: number;
 }
 
 const SIN_FRENTE = '__sin_frente__';
+
+/**
+ * A cuántas se les puede quitar el arranque fijo de una vez. Las asignadas y las que ya
+ * empezaron lo conservan, porque no se mueven solas (§6).
+ */
+export function cuantasPorSoltar(filas: readonly FilaGantt[]): number {
+  return filas.filter((f) => f.arranqueFijo && f.contratista === null && f.avancePct === 0).length;
+}
+
+/** El grupo como lo pide el servidor. */
+export function alcanceDeGrupo(grupo: GrupoGantt): QuitarArranquesFijosPeticion {
+  return grupo.clave === SIN_FRENTE ? { sin_frente: true } : { frente_id: grupo.clave };
+}
 
 /**
  * Agrupa por **frente**, y dentro del título se antepone la **etapa** que el
@@ -253,31 +269,28 @@ const SIN_FRENTE = '__sin_frente__';
  * El orden de los grupos es el del catálogo —`orden` y, si se repite, la clave,
  * como en «Frentes de obra»—; las filas dentro de cada grupo conservan el orden
  * en que llegaron del servidor, que es el del árbol de la obra (§7.4).
+ *
+ * `todas` son las de la obra cuando `filas` llega filtrada.
  */
 export function agruparPorFrente(
   filas: readonly FilaGantt[],
   frentes: readonly FrenteRespuesta[],
   resumenes: readonly FrenteDelProgramaRespuesta[] = [],
+  todas: readonly FilaGantt[] = filas,
 ): readonly GrupoGantt[] {
   const porId = new Map(frentes.map((frente) => [frente.id, frente]));
   const resumenDe = new Map(resumenes.map((r) => [r.frente_id ?? SIN_FRENTE, r]));
-  const agrupadas = new Map<string, FilaGantt[]>();
-
-  for (const fila of filas) {
-    const clave = fila.frenteId ?? SIN_FRENTE;
-    const lista = agrupadas.get(clave);
-    if (lista) lista.push(fila);
-    else agrupadas.set(clave, [fila]);
-  }
+  const completos = porFrente(todas);
 
   const grupos: GrupoGantt[] = [];
-  for (const [clave, delGrupo] of agrupadas) {
+  for (const [clave, delGrupo] of porFrente(filas)) {
     grupos.push({
       clave,
       titulo: tituloDeGrupo(clave, porId.get(clave)),
       filas: delGrupo,
       nCriticas: delGrupo.filter((fila) => fila.esCritica).length,
       resumen: aResumen(resumenDe.get(clave)),
+      nPorSoltar: cuantasPorSoltar(completos.get(clave) ?? []),
     });
   }
 
@@ -287,6 +300,17 @@ export function agruparPorFrente(
       (porId.get(a.clave)?.clave ?? '').localeCompare(porId.get(b.clave)?.clave ?? ''),
   );
   return grupos;
+}
+
+function porFrente(filas: readonly FilaGantt[]): ReadonlyMap<string, FilaGantt[]> {
+  const agrupadas = new Map<string, FilaGantt[]>();
+  for (const fila of filas) {
+    const clave = fila.frenteId ?? SIN_FRENTE;
+    const lista = agrupadas.get(clave);
+    if (lista) lista.push(fila);
+    else agrupadas.set(clave, [fila]);
+  }
+  return agrupadas;
 }
 
 function aResumen(frente: FrenteDelProgramaRespuesta | undefined): ResumenDeFrente | null {
