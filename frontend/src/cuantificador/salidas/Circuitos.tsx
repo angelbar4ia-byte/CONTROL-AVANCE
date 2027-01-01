@@ -157,7 +157,7 @@ function DetalleDelCircuito({ c, circuitos, puedeEditar, cambios }: DetalleProps
       </div>
       {c.mangueras.map((m) => (
         <div key={`${m.tipo}-${m.diametro}`} className="text-mute">
-          Manguera {m.tipo} {m.diametro}: {metros(m.metros)}
+          Manguera {m.tipo} {m.diametro}″: {metros(m.metros)}
           {m.de_mas > 0 ? ` · ${metros(m.de_mas)} de más` : ''}
         </div>
       ))}
