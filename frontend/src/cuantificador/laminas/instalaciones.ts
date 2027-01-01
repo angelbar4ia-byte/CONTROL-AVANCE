@@ -248,6 +248,7 @@ function laminaDeInstalacion(e: EntradaDeLamina, servicio: Servicio): ResultadoD
       ...(e.cantidades ? ['Metros y piezas'] : []),
     ],
     capa: (l) => capaDeInstalacion(e, inst, servicio, l),
+    puntos: [...inst.origenes.map((o): Punto => [o.x, o.y]), ...inst.tramos.flatMap((x): Punto[] => [[x.x1, x.y1], [x.x2, x.y2]])],
     tablas: tablasDeInstalacion(inst, servicio, e.cantidades),
     notas: inst.notas.filter((nota) => e.cantidades || !nota.startsWith('Metros:')),
   });

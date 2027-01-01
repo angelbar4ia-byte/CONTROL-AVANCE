@@ -173,12 +173,23 @@ export interface LaminaConFondo {
   readonly capa: (l: Lienzo) => Nodo[];
   readonly tablas: readonly Tabla[];
   readonly notas: readonly string[];
+  /** Puntos del plano que la capa dibuja y pueden salirse de los muros (una entrada de agua en la banqueta): la planta les deja lugar. */
+  readonly puntos?: readonly Punto[];
 }
 
 /** La hoja (o las hojas) de una lámina con fondo tenue: la planta a la escala que quepa y la columna de tablas y notas. */
 export function componerConFondo(e: EntradaDeLamina, d: LaminaConFondo): ResultadoDeLamina {
   const planta = plantaDe(e);
-  const medida = medirPlanta(planta);
+  const deMuros = medirPlanta(planta);
+  const fuera = (d.puntos ?? []).map(deMuros.ver);
+  const aire = 0.12; // el radio del círculo de un origen, en metros
+  const medida = {
+    ...deMuros,
+    caja: {
+      x1: Math.min(deMuros.caja.x1, ...fuera.map((p) => p[0] - aire)), y1: Math.min(deMuros.caja.y1, ...fuera.map((p) => p[1] - aire)),
+      x2: Math.max(deMuros.caja.x2, ...fuera.map((p) => p[0] + aire)), y2: Math.max(deMuros.caja.y2, ...fuera.map((p) => p[1] + aire)),
+    },
+  };
   const { dibujo: area } = medidasDeLaHoja(e.papel);
   const columna = e.papel === 'doble_carta' ? 1470 : 2000;
   const zona: Caja = { x: area.x, y: area.y, ancho: area.ancho - columna, alto: area.alto };

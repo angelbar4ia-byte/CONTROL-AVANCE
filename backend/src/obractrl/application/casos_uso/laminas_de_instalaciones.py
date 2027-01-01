@@ -5,6 +5,7 @@ sus tramos. Aquí no se vuelve a medir: se agrupa y se dice por dónde dibujar. 
 from __future__ import annotations
 
 import itertools
+import math
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
@@ -26,6 +27,7 @@ from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = ["instalaciones_de_la_hoja"]
 
+_AL_MUEBLE_M = 0.3
 _TOLERANCIA_M = 0.02
 _SERVICIOS = ("electrica", "hidraulica", "sanitaria")
 _MOTIVO = {
@@ -199,6 +201,10 @@ def _clase(servicio: str, caliente: bool) -> str:
     return "ac" if caliente else "af"
 
 
+def _llega_hasta(puntos: list[Any], pieza: dict[str, Any], tolerancia: float) -> bool:
+    return any(math.hypot(x - pieza["x"], y - pieza["y"]) <= tolerancia for x, y, *_ in (puntos[0], puntos[-1]))
+
+
 def _lamina(
     servicio: str, *, piezas: list[dict[str, Any]], recorridos: list[dict[str, Any]], lineas: list[dict[str, Any]], puntos_de: dict[str, Any], m: float,
     origenes: list[dict[str, Any]], gestor: Any, sin_medir: int, pendiente: set[str],
@@ -268,6 +274,9 @@ def _lamina(
     def de_los_recorridos(p: dict[str, Any], caliente: bool) -> str | None:
         """El diámetro de lo que tiene trazado; sin trazar, el del tubo que trae su salida (el mismo con que el sistema la trazaría)."""
         trazados = sorted({r["diametro"] for r in suyos_de[p["id"]] if r["caliente"] == caliente}, key=_diametro)
+        if caliente and not trazados:
+            # Una salida alimenta a un solo recorrido, que suele ser el de agua fría: el ramal caliente dibujado hasta el mueble también cuenta.
+            trazados = sorted({r["diametro"] for r in recorridos if r["caliente"] and _llega_hasta(puntos_de[r["trazo"]], p, _AL_MUEBLE_M / m)}, key=_diametro)
         if trazados:
             return " y ".join(f'{d}"' for d in trazados)
         if caliente:
@@ -307,7 +316,7 @@ def _lamina(
         elif "ac" in clases:
             notas.append("La línea cortada es agua caliente.")
         if any(f["caliente"] is None for f in filas.values()):
-            notas.append("«–» en agua caliente: ese mueble no tiene conectado un ramal de agua caliente.")
+            notas.append("«–» en agua caliente: ningún ramal de agua caliente llega hasta ese mueble.")
     if any(t["carril"] != 0 for t in tramos):
         notas.append("Dos tubos distintos por el mismo lugar se dibujan lado a lado.")
     if recorridos or lineas:
