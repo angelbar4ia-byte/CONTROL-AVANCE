@@ -7,11 +7,13 @@ salida o el origen; si la persona lo ajusta a mano nadie lo toca hasta «volver 
 # ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import httpx
 import pytest
 
+from obractrl.domain.cuantificacion.circuitos_electricos import largo_del_arco
 from tests.integracion.conftest import Escenario
 from tests.integracion.red_de_prueba import tramo
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
@@ -39,6 +41,10 @@ SERVICIOS = {
     "gas": ("instalaciones-de-gas", "instalaciones-de-gas-de-zona", "SAL-GAS", {"aparato": "estufa"}, ["REC-GAS"]),
     "electrica": ("instalaciones-electricas", "instalaciones-electricas-de-zona", "SAL-ELE", {"aparato": "contacto"}, ["REC-DUC", "REC-CAB"]),
 }
+
+
+_POR_CODO_O_MUROS = [s for s in SERVICIOS if s != "electrica"]
+"""La eléctrica va por circuitos y en arco (0243): sus mismos pasos se prueban aparte, al final."""
 
 
 def _zona_url(servicio: str, zona: str) -> str:
@@ -88,7 +94,7 @@ async def _largo(c: httpx.AsyncClient, servicio: str, zona: str, recorrido: str)
     return i["longitud_m"]
 
 
-@pytest.mark.parametrize("servicio", list(SERVICIOS))
+@pytest.mark.parametrize("servicio", _POR_CODO_O_MUROS)
 async def test_la_salida_trae_su_recorrido_hacia_el_origen_y_se_rehace_al_mover_la_salida_o_el_origen(control: httpx.AsyncClient, escenario: Escenario, servicio: str) -> None:
     plano, z = await _zona(control, escenario)
     await _calibrar(control, plano)  # 4 unidades = 4 m: 1 m por unidad
@@ -152,7 +158,7 @@ async def test_sin_origen_en_la_hoja_la_salida_no_trae_recorrido_y_avisa(control
     assert r.status_code == 201 and r.json().get("autotrazo") is None, r.text
 
 
-@pytest.mark.parametrize("servicio", ["hidraulica", "electrica"])
+@pytest.mark.parametrize("servicio", ["hidraulica"])
 async def test_ajustar_a_mano_lo_deja_manual_y_volver_a_trazar_lo_rehace(control: httpx.AsyncClient, escenario: Escenario, servicio: str) -> None:
     plano, z = await _zona(control, escenario)
     await _calibrar(control, plano)
@@ -242,7 +248,7 @@ async def _cuarto(c: httpx.AsyncClient, plano: str, tramos: list[tuple[tuple[int
     return [await tramo(c, plano, a, b) for a, b in tramos]
 
 
-@pytest.mark.parametrize("servicio", list(SERVICIOS))
+@pytest.mark.parametrize("servicio", _POR_CODO_O_MUROS)
 async def test_el_recorrido_sigue_los_muros_por_el_camino_mas_corto_y_se_rehace_al_mover_la_salida(control: httpx.AsyncClient, escenario: Escenario, servicio: str) -> None:
     plano, z = await _zona(control, escenario)
     await _calibrar(control, plano)
@@ -306,3 +312,87 @@ async def test_el_recorrido_a_mano_no_se_sobrescribe_por_el_ruteo_y_volver_a_tra
     r = await control.post(f"{API}/recorridos-de-instalacion/{rec['id']}/volver-a-trazar", json={})
     assert r.status_code == 200 and r.json()["trazado"] == "auto", r.text
     assert await _geometria(control, plano, rec["trazo_id"]) == [[1.2, 1.5], [0.0, 1.5], [0.0, 0.0], [8.0, 0.0], [8.0, 1.0]]
+
+
+# ── La eléctrica: los mismos pasos, en arco (0243) ───────────────────────────────────────────────────────
+
+
+async def _arcos(c: httpx.AsyncClient, plano: str, zona: str, a: tuple[float, float], b: tuple[float, float]) -> list[list[float]]:
+    """El ducto y el cable de la salida son el mismo arco de `a` a `b`, con la flecha del 10 % de la cuerda. Devuelve esa línea."""
+    recs = await _recorridos(c, "electrica", zona)
+    assert sorted(r["elemento_clave"] for r in recs) == ["REC-CAB", "REC-DUC"] and all(r["trazado"] == "auto" for r in recs)
+    lineas = [await _geometria(c, plano, r["trazo_id"]) for r in recs]
+    linea = lineas[0]
+    assert lineas[1] == linea and len(linea) == 13
+    assert linea[0] == pytest.approx(list(a)) and linea[-1] == pytest.approx(list(b))
+    medio = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    assert math.dist(linea[6], medio) == pytest.approx(0.10 * math.dist(a, b), abs=1e-6)
+    assert await _largo(c, "electrica", zona, recs[0]["id"]) == pytest.approx(largo_del_arco(a, b, 1.0), abs=0.01)
+    return linea
+
+
+async def test_en_la_electrica_la_salida_trae_su_arco_hasta_el_origen_y_se_rehace_al_mover_la_salida_o_el_origen(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    origen = await _origen(control, plano, "electrica", "POINT(10 0)", "Origen")
+    salida = await _salida(control, "electrica", z["id"], plano, "POINT(2 3)")
+    # No hay muros y no hace falta: el poliducto va por la losa, así que no se avisa nada.
+    assert salida["autotrazo"]["aviso"] is None and len(salida["autotrazo"]["recorridos"]) == 2
+    assert salida["trazado"] == "manual"
+    assert all(r["salidas_conectadas"] == [salida["id"]] for r in await _recorridos(control, "electrica", z["id"]))
+    await _arcos(control, plano, z["id"], (2, 3), (10, 0))
+    r = await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salida["trazo_id"]], "dx": "0", "dy": "-3"})
+    assert r.status_code == 200, r.text
+    assert sorted(x["id"] for x in await _recorridos(control, "electrica", z["id"])) == sorted(salida["autotrazo"]["recorridos"])
+    await _arcos(control, plano, z["id"], (2, 0), (10, 0))
+    cercano = await _origen(control, plano, "electrica", "POINT(4 0)", "Más cerca")
+    await _arcos(control, plano, z["id"], (2, 0), (4, 0))
+    assert (await control.delete(f"{API}/origenes-de-instalacion/{cercano['id']}")).status_code == 204
+    await _arcos(control, plano, z["id"], (2, 0), (10, 0))
+    assert (await control.delete(f"{API}/origenes-de-instalacion/{origen['id']}")).status_code == 204
+    assert await _recorridos(control, "electrica", z["id"]) == []
+    await _origen(control, plano, "electrica", "POINT(10 0)")
+    assert len(await _recorridos(control, "electrica", z["id"])) == 2
+    cocina = await _espacio(control, escenario.obra_id, "Cocina")
+    r = await control.put(_una("electrica", salida["id"]), json={"elemento_clave": "SAL-ELE", "trazo_id": salida["trazo_id"], "aparato": "contacto", "espacio_id": cocina["id"]})
+    assert r.status_code == 200, r.text
+    assert {x["espacio_id"] for x in await _recorridos(control, "electrica", z["id"])} == {cocina["id"]}
+    assert (await control.delete(_una("electrica", salida["id"]))).status_code == 204
+    assert await _recorridos(control, "electrica", z["id"]) == []
+
+
+async def test_en_la_electrica_ajustar_a_mano_lo_deja_manual_y_volver_a_trazar_pasa_el_arco_al_otro_lado(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    await _origen(control, plano, "electrica", "POINT(10 0)")
+    salida = await _salida(control, "electrica", z["id"], plano, "POINT(2 3)")
+    [rec] = [r for r in await _recorridos(control, "electrica", z["id"]) if r["elemento_clave"] == "REC-DUC"]
+    r = await control.put(f"{API}/recorridos-de-instalacion/{rec['id']}/vertices", json={"vertices": [[2, 3], [2, 8], [10, 8], [10, 0]]})
+    assert r.status_code == 200 and r.json()["trazado"] == "manual", r.text
+    assert await _largo(control, "electrica", z["id"], rec["id"]) == pytest.approx(5 + 8 + 8)
+    assert (await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salida["trazo_id"]], "dx": "1", "dy": "0"})).status_code == 200
+    assert await _geometria(control, plano, rec["trazo_id"]) == [[2.0, 3.0], [2.0, 8.0], [10.0, 8.0], [10.0, 0.0]]
+    # Volver a trazar: automático otra vez, y el ducto y el cable van juntos.
+    r = await control.post(f"{API}/recorridos-de-instalacion/{rec['id']}/volver-a-trazar", json={"horizontal_primero": False})
+    assert r.status_code == 200 and r.json()["trazado"] == "auto", r.text
+    volteado = await _arcos(control, plano, z["id"], (3, 3), (10, 0))
+    assert (await control.post(f"{API}/recorridos-de-instalacion/{rec['id']}/volver-a-trazar", json={})).status_code == 200
+    assert await _arcos(control, plano, z["id"], (3, 3), (10, 0)) == volteado  # sin pedir el otro lado conserva el que tenía
+    assert (await control.post(f"{API}/recorridos-de-instalacion/{rec['id']}/volver-a-trazar", json={"horizontal_primero": True})).status_code == 200
+    assert await _arcos(control, plano, z["id"], (3, 3), (10, 0)) != volteado
+    assert (await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [rec["trazo_id"]], "dx": "0", "dy": "2"})).status_code == 200
+    [rec2] = [x for x in await _recorridos(control, "electrica", z["id"]) if x["id"] == rec["id"]]
+    assert rec2["trazado"] == "manual"
+
+
+async def test_en_la_electrica_los_muros_no_cambian_el_arco_y_mover_la_salida_lo_rehace(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    await _cuarto(control, plano)
+    await _origen(control, plano, "electrica", "POINT(9.5 1)", "Origen")
+    salida = await _salida(control, "electrica", z["id"], plano, "POINT(1 0.5)")
+    assert salida["autotrazo"]["aviso"] is None and len(salida["autotrazo"]["recorridos"]) == 2
+    await _arcos(control, plano, z["id"], (1, 0.5), (9.5, 1))
+    r = await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salida["trazo_id"]], "dx": "-0.5", "dy": "4"})
+    assert r.status_code == 200, r.text
+    await _arcos(control, plano, z["id"], (0.5, 4.5), (9.5, 1))

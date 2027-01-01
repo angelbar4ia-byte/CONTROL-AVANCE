@@ -17,6 +17,7 @@ import httpx
 import pytest
 from sqlalchemy import Engine, event
 
+from obractrl.domain.cuantificacion.circuitos_electricos import largo_del_arco
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from tests.integracion.casa_de_capas import API, ok
 from tests.integracion.casa_de_partidas import CasaDePartidas
@@ -269,7 +270,9 @@ async def test_sin_origen_no_hay_recorrido_y_se_avisa_con_palabras_de_obra_y_al_
     assert (await control.delete(f"{API}/instalaciones-electricas-de-zona/{salida['id']}")).status_code in (200, 204)
     await obra.origen("electrica", "POINT(10 0)")
     r = await obra.recorridos()
-    assert {k: [x["largo"] for x in v] for k, v in r.items()} == {"REC-DUC": [11.0], "REC-CAB": [11.0]}
+    # La eléctrica ya no va con un codo: el ducto y el cable son el mismo arco por la losa hasta el centro de carga (0243).
+    arco = pytest.approx(largo_del_arco((2, 3), (10, 0), 1.0), abs=0.01)
+    assert {k: [x["largo"] for x in v] for k, v in r.items()} == {"REC-DUC": [arco], "REC-CAB": [arco]}
 
 
 async def test_mover_ajustar_a_mano_volver_a_trazar_y_rehacer_la_hoja_tambien_alcanzan_al_mueble(
@@ -362,7 +365,7 @@ async def test_un_residente_pone_mueve_y_borra_un_mueble_con_sus_recorridos_como
     assert len(con["recorridos"]) == 2 and (await obra.medido(), _sin_ids(await obra.recorridos())) == esperado
     r = await residente.post(f"{API}/trazos/transformar", json={"trazo_ids": [con["trazo_id"]], "dx": "3", "dy": "0"})
     assert r.status_code == 200, r.text
-    assert [x["largo"] for x in (await obra.recorridos())["REC-DUC"]] == [8.0]
+    assert [x["largo"] for x in (await obra.recorridos())["REC-DUC"]] == [pytest.approx(largo_del_arco((5, 3), (10, 0), 1.0), abs=0.01)]
     # Ajustar una línea a mano sigue siendo de Control de obra, también moviéndola.
     rec = (await obra.recorridos())["REC-DUC"][0]
     r = await residente.post(f"{API}/trazos/transformar", json={"trazo_ids": [rec["trazo"]], "dx": "1", "dy": "0"})
