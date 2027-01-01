@@ -13,34 +13,14 @@ import { anchoDe, partir } from './letra';
 import { cajaDeSegmento, ocupacion, seTocan, type CajaDeRotulo } from './lugares';
 import { escalaQueCabe, unidadesPorMetroEn } from './papel';
 import { medirPlanta } from './planta';
+import { rotuloEnRenglon } from './rotulo';
 
 /** Lo que piden los globos de los ejes alrededor de la planta. */
 const MARGEN = { antes: 150, despues: 70 } as const;
 const A_GLOBO = 100;
 const RADIO_DE_GLOBO = 30;
-/** El rótulo de la planta va debajo de ella, en un renglón: nombre, escala, barra y, si toca, «Ejes propuestos». */
-const ROTULO = { alto: 40, barra: 240, aire: 30, bajo: 125 } as const;
-
-function rotuloEnRenglon(x: number, base: number, e: EntradaDeLamina, escala: number): { nodos: Nodo[]; caja: CajaDeRotulo } {
-  const k = unidadesPorMetroEn(escala);
-  const largo = [2, 1, 0.5, 0.2].find((m) => m * k <= ROTULO.barra) ?? 0.2;
-  const nivel = e.datos.cajetin.nivel?.split(' · ')[0] ?? '';
-  const nombre = (/^planta\b/i.test(nivel) ? nivel : `Planta ${nivel}`).trim().toUpperCase();
-  const s: Nodo[] = [t(x, base, nombre, 30, { peso: 600 })];
-  let cx = x + anchoDe(nombre, 30, 600) + ROTULO.aire;
-  const escrito = `Escala 1:${escala}`;
-  s.push(t(cx, base, escrito, 22), t((cx += anchoDe(escrito, 22) + ROTULO.aire), base, '0', 20));
-  cx += anchoDe('0', 20) + 8;
-  s.push(rect(cx, base - 12, (largo * k) / 2, 10, 'lleno'), rect(cx, base - 12, largo * k, 10, 'p18'));
-  const metros = `${largo} m`;
-  s.push(t((cx += largo * k + 8), base, metros, 20));
-  cx += anchoDe(metros, 20);
-  if (e.datos.ejes_propuestos) {
-    s.push(t(cx + ROTULO.aire, base, 'Ejes propuestos', 22, { peso: 600 }));
-    cx += ROTULO.aire + anchoDe('Ejes propuestos', 22, 600);
-  }
-  return { nodos: s, caja: { x1: x, y1: base - ROTULO.alto + 10, x2: cx, y2: base + 10 } };
-}
+/** Lo que baja el rótulo respecto de la planta: libra lo que la rodea. */
+const BAJO_LA_PLANTA = 125;
 
 export interface Lienzo {
   /** Unidades de dibujo por metro. */
@@ -207,7 +187,7 @@ export function componerConFondo(e: EntradaDeLamina, d: LaminaConFondo): Resulta
   const origen: Punto = [zona.x + MARGEN.antes + Math.max(0, (libre.ancho - ancho * k) / 2), zona.y + MARGEN.antes + Math.max(0, (libre.alto - alto * k) / 2)];
   const l = lienzoDe(e, planta, medida, escala, origen);
   // El rótulo aparta su lugar antes que la capa; si sobra hoja baja un poco, para no estorbar a lo que rodea la planta.
-  const titulo = rotuloEnRenglon(origen[0], Math.min(origen[1] + alto * k + ROTULO.bajo, zona.y + zona.alto - 12), e, escala);
+  const titulo = rotuloEnRenglon(origen[0], Math.min(origen[1] + alto * k + BAJO_LA_PLANTA, zona.y + zona.alto - 12), e, escala);
   l.sitio.ocupar(titulo.caja);
   const fondoYCapa = [...fondoDe(l, medida), ...d.capa(l)];
   const primera: Nodo[] = [g({ className: 'planta' }, fondoYCapa), ...titulo.nodos];
