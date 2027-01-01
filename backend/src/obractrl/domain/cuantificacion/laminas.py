@@ -195,6 +195,11 @@ class CastilloDeLamina:
     angulo: float = 0.0
 
 
+def _natural(texto: str) -> list[tuple[int, int, str]]:
+    """«PU-5» antes que «PU-12», sin distinguir mayúsculas."""
+    return [(0, int(t), "") if t.isdigit() else (1, 0, t.casefold()) for t in re.findall(r"\d+|\D+", texto)]
+
+
 def _en_orden(donde: str) -> list[tuple[int, int, str]]:
     """«A-2» antes de «A-10»: los números se comparan como números."""
     return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.findall(r"\d+|\D+", donde)]
@@ -230,7 +235,7 @@ def filas_de_piezas(piezas: Sequence[PiezaDeLamina], elementos: Mapping[str, Ele
     for p in piezas:
         grupos.setdefault((p.clase != "castillo", p.clave, p.z_m if p.clase == "cadena" else None, p.posicion, p.estimado), []).append(p)
     salida = []
-    for llave in sorted(grupos, key=lambda k: (k[0], k[1], k[2] or Decimal(0), k[3] or "", k[4])):
+    for llave in sorted(grupos, key=lambda k: (k[0], _natural(k[1]), k[1], k[2] or Decimal(0), k[3] or "", k[4])):
         grupo = grupos[llave]
         primero = grupo[0]
         donde = tuple(sorted({p.donde for p in grupo if p.donde}, key=_en_orden))
@@ -287,7 +292,7 @@ def filas_de_vanos(vanos: Sequence[VanoDeLamina]) -> list[FilaDeVano]:
     for v in vanos:
         grupos.setdefault((v.tipo, v.clave, v.ancho_m, v.alto_m, v.antepecho_m, v.como_abre or ""), []).append(v)
     salida = []
-    for llave in sorted(grupos, key=lambda k: (_ORDEN_DEL_VANO.get(k[0], 9), k[0], k[1], k[2], k[3], k[4], k[5])):
+    for llave in sorted(grupos, key=lambda k: (_ORDEN_DEL_VANO.get(k[0], 9), k[0], _natural(k[1]), k[1], k[2], k[3], k[4], k[5])):
         grupo = grupos[llave]
         v = grupo[0]
         # De frente va una de fachada, si la hay: se fabrica vista desde afuera.

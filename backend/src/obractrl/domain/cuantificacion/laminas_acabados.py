@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import itertools
 import math
-import re
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, TypeVar
+
+from obractrl.domain.cuantificacion.laminas import _natural
 
 __all__ = [
     "AZULEJO",
@@ -106,10 +107,6 @@ def numerar(usos: Mapping[_Llave, tuple[int, str]]) -> dict[_Llave, int]:
     depende del orden en que lleguen las filas."""
     en_orden = sorted(usos, key=lambda k: (-usos[k][0], _natural(usos[k][1]), repr(k)))
     return {k: i for i, k in enumerate(en_orden, start=1)}
-
-
-def _natural(texto: str) -> list[tuple[int, int, str]]:
-    return [(0, int(t), "") if t.isdigit() else (1, 0, t.casefold()) for t in re.findall(r"\d+|\D+", texto)]
 
 
 # ── Por dónde va cada cara en planta ─────────────────────────────────────────────────────────────────
