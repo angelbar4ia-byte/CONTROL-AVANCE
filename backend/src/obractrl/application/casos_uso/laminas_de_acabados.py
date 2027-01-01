@@ -51,7 +51,7 @@ async def acabados_de_la_hoja(
     subzonas = [s for s in await laminas.subzonas_de_la_hoja(plano_id) if str(s["espacio_id"]) in por_id]
     lineas = [ln for ln in await medidor.lineas(obra_id) if str(ln["espacio_id"]) in por_id] if cuartos else []
     muros_de_la_hoja = {str(t["trazo_id"]): t for t in trazos_de_la_hoja if t["es_muro"]}
-    medidos = {str(x.trazo_id): x for x in await capas.muros(obra_id, de_trazos=set(muros_de_la_hoja))} if muros_de_la_hoja else {}
+    medidos = {str(x.trazo_id): x for x in await capas.muros(obra_id, de_trazos=set(muros_de_la_hoja), por_cuarto=True)} if muros_de_la_hoja else {}
 
     ids_de_conceptos = {str(e["tipo_efectivo"][a]["id"]) for e in cuartos for a in ("piso", "plafon", "muro", "azulejo") if e["tipo_efectivo"][a]}
     ids_de_conceptos |= {str(s["concepto_id"]) for s in subzonas if s["concepto_id"]}

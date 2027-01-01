@@ -133,7 +133,8 @@ class MuroMedido:
     """``lado → cara → capas``, en orden: las que se midieron en cada cara. Las leen las láminas."""
     cubierto: dict[tuple[str, str, str, UUID | None], Decimal] = field(default_factory=dict)
     """``(lado, capa, cara, espacio) → m²`` de pared que cubre cada capa, una sola vez aunque traiga varios conceptos en la misma altura. Por dentro,
-    cada tramo es del cuarto que le queda enfrente (un muro largo puede pasar por varios). Lo leen las láminas."""
+    cada tramo es del cuarto que le queda enfrente (un muro largo puede pasar por varios). Lo leen las láminas de acabados: solo se calcula si se pide con
+    ``muros(..., por_cuarto=True)``; sin pedirlo queda vacío."""
 
 
 @dataclass
@@ -188,8 +189,9 @@ class MedidorDeCapas:
 
     # ── Para quien pregunta ──────────────────────────────────────────────────────────────────────
 
-    async def muros(self, obra_id: UUID, trazo_id: UUID | None = None, *, de_trazos: Set[str] | None = None) -> list[MuroMedido]:
-        """Los muros medidos de la obra (o solo ``trazo_id``, aunque su artefacto no traiga capas). Un muro en una hoja sin escala no se mide."""
+    async def muros(self, obra_id: UUID, trazo_id: UUID | None = None, *, de_trazos: Set[str] | None = None, por_cuarto: bool = False) -> list[MuroMedido]:
+        """Los muros medidos de la obra (o solo ``trazo_id``, aunque su artefacto no traiga capas). Un muro en una hoja sin escala no se mide.
+        ``por_cuarto`` reparte además cada capa entre los cuartos que le quedan enfrente (``MuroMedido.cubierto``)."""
         filas = await self._repo.muros_con_capas(obra_id, trazo_id)
         if de_trazos is not None:
             filas = [f for f in filas if str(f["trazo_id"]) in de_trazos]
@@ -202,7 +204,7 @@ class MedidorDeCapas:
                 salida.append(self._sin_medir(f, "La hoja no tiene escala calibrada: los acabados de este muro no se pueden medir."))
                 continue
             try:
-                salida.append(await self._medir(f, obra))
+                salida.append(await self._medir(f, obra, por_cuarto))
             except ErrorDeCuantificacion as e:
                 salida.append(self._sin_medir(f, f"Los acabados de este muro no se pueden medir: {e}"))
         return salida
@@ -534,7 +536,7 @@ class MedidorDeCapas:
             sin_mano = pedazos_del_muro(tramos, intervalos, niveles, planta_hoja=planta_hoja, por_ubicacion=por_ubicacion)
         return _DelMuro(linea, largo, tramos, con_losas, niveles, por_ubicacion, pedazos, sin_mano)
 
-    async def _medir(self, f: Mapping[str, Any], obra: _Obra) -> MuroMedido:
+    async def _medir(self, f: Mapping[str, Any], obra: _Obra, por_cuarto: bool) -> MuroMedido:
         trazo = str(f["trazo_id"])
         escala = float(f["escala"])
         muro = await self._del_muro(f, obra)
@@ -571,7 +573,7 @@ class MedidorDeCapas:
         huecos = self._vanos(obra.vanos.get(trazo, []), tramos, largo)
         huecos += self._azulejo(f, linea, tramos, obra, niveles)
         huecos += self._revestimientos(obra.revestimientos.get(trazo, []), linea, escala, tramos, cara_base, aplican)
-        self._renglones(medido, f, obra, pedazos, huecos, aplican, espacio_de, planta_hoja, self._frente_a_cada_cuarto(f, linea, obra))
+        self._renglones(medido, f, obra, pedazos, huecos, aplican, espacio_de, planta_hoja, self._frente_a_cada_cuarto(f, linea, obra) if por_cuarto else None)
         return medido
 
     def _renglones(
@@ -584,7 +586,7 @@ class MedidorDeCapas:
         aplican: Mapping[str, Mapping[str, list[dict[str, Any]]]],
         espacio_de: Mapping[str, Any],
         planta_hoja: str | None,
-        frente: Mapping[str, Sequence[tuple[float, float, str]]],
+        frente: Mapping[str, Sequence[tuple[float, float, str]]] | None,
     ) -> None:
         sumas: dict[tuple[Any, ...], float] = {}
         capa_de: dict[tuple[str, str], dict[str, Any]] = {}
@@ -612,7 +614,7 @@ class MedidorDeCapas:
                         unidas.append((d, h))
                 entera = area_de_la_banda(p, huecos, sigue_debajo=sigue)
                 con_concepto = sum(area_de_la_banda(p, huecos, desde_m=d, hasta_m=None if h == math.inf else h, sigue_debajo=sigue) for d, h in unidas)
-                for trozo, cuarto in self._por_cuarto(p, frente.get(p.lado, ()) if espacio_de_la_cara else (), espacio):
+                for trozo, cuarto in () if frente is None else self._por_cuarto(p, frente.get(p.lado, ()) if espacio_de_la_cara else (), espacio):
                     suya = area_de_la_banda(trozo, huecos, sigue_debajo=sigue) if not unidas else sum(
                         area_de_la_banda(trozo, huecos, desde_m=d, hasta_m=None if h == math.inf else h, sigue_debajo=sigue) for d, h in unidas
                     )

@@ -6,12 +6,15 @@ from __future__ import annotations
 
 from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from obractrl.adapters.api.casos_uso import _medidor_de_capas
 from tests.integracion.casa_de_capas import API, Casa, ok
-from tests.integracion.conftest import Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
 from tests.integracion.test_capas_de_muro_endtoend import _casa
 from tests.integracion.test_lineas_principales_endtoend import AFR, obra_con_lineas
 from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
@@ -179,3 +182,16 @@ async def test_un_muro_que_pasa_por_tres_cuartos_le_da_a_cada_uno_lo_suyo(
         ficha = await ok(await control.get(f"{API}/trazos/{muro['trazo_id']}/muro/capas"))
         de_los_muros += sum((_d(r["m2"]) for lado in ficha["lados"] for r in lado["renglones"] if r["nombre"] == "Repello"), Decimal(0))
     assert abs(_d(aca["total"]["capas"][columna]) - de_los_muros) <= CENTIESIMA * 8
+
+    # Repartir por cuarto es solo para la lámina: sin pedirlo no se calcula, y los renglones son los mismos.
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with AsyncSession(motor) as sesion:
+            obra_id = UUID(str(escenario.obra_id))
+            sin = await _medidor_de_capas(sesion).muros(obra_id)
+            con = await _medidor_de_capas(sesion).muros(obra_id, por_cuarto=True)
+    finally:
+        await motor.dispose()
+    assert sin and all(m.cubierto == {} for m in sin)
+    assert any(m.cubierto for m in con)
+    assert {m.trazo_id: m.renglones for m in sin} == {m.trazo_id: m.renglones for m in con}
