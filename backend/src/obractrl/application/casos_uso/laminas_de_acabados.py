@@ -148,9 +148,8 @@ async def acabados_de_la_hoja(
             if float(v["antepecho_m"] or 0) <= 0 and largo > 0:
                 centro = ((float(v["x"]) - cara.x1) * dx + (float(v["y"]) - cara.y1) * dy) / largo
                 medio = float(v["ancho_m"]) / m / 2
-                puertas.append(
-                    Cara(*(k for s in (centro - medio, centro + medio) for k in (cara.x1 + dx / largo * s, cara.y1 + dy / largo * s)), cara.nx, cara.ny)
-                )
+                (x1, y1), (x2, y2) = ((cara.x1 + dx / largo * s, cara.y1 + dy / largo * s) for s in (centro - medio, centro + medio))
+                puertas.append(Cara(x1, y1, x2, y2, cara.nx, cara.ny))
         return sin_lo_tapado(cara, puertas, _HOLGURA_M / m, _CANTO_M / m)
 
     caras = [
