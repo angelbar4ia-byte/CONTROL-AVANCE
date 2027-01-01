@@ -32,7 +32,7 @@ export interface ProgramacionActividadPeticion {
   frente_id?: ProgramacionActividadPeticionFrenteId;
   fecha_inicio?: ProgramacionActividadPeticionFechaInicio;
   fecha_termino?: ProgramacionActividadPeticionFechaTermino;
-  /** Ancla de arranque de esta actividad (§7.6, §6). Vacío = no se toca; para desclavarla se reescribe el programa base, que es donde el ancla se decide (§7.5). */
+  /** Arranque fijo de esta actividad, en días desde el arranque de la obra (§6). Mandarlo vacío (`null`) se lo quita: conserva su día y se recorre solo si sus predecesoras terminan después; si la obra no tiene fecha de arranque, va a donde la dejan ellas. A una asignada o que ya empezó no se le quita, porque no se mueven solas. */
   inicio_dias?: ProgramacionActividadPeticionInicioDias;
   /** Cuadrillas nuevas de esta actividad o de las que dependen de ella. La reforzada dura menos, y si con eso termina en su fecha, lo que sigue no se recorre. No es para el residente. */
   refuerzos?: ProgramacionActividadPeticionRefuerzos;

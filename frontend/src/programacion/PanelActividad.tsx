@@ -5,8 +5,8 @@
  * Muestra lo que el motor CPM dejó en la actividad —fechas tempranas y
  * tardías, holgura, desfase y si está en la ruta crítica (§6)— y, para los
  * roles que el contrato autoriza (S, C), deja ajustar fechas, duración,
- * frente y dependencias. El recálculo de la ruta va en la misma transacción
- * del backend: aquí no se recalcula nada.
+ * frente y dependencias, y quitar el arranque fijo. El recálculo de la ruta
+ * va en la misma transacción del backend: aquí no se recalcula nada.
  *
  * Se espera que el padre lo remonte con `key={fila.actividadId}`.
  */
@@ -31,6 +31,7 @@ import { DependientesAfectadas } from './DependientesAfectadas';
 import { filaGuardada, lugarDe, type FilaGantt } from './filas';
 import {
   avisoDelTermino,
+  ayudaDelArranqueFijo,
   cambiosDeProgramacion,
   conRefuerzos,
   dependeDeSiMisma,
@@ -144,6 +145,7 @@ export function PanelActividad({
     ? soloFechas(cambiosDeProgramacion(base, formulario))
     : cambiosDeProgramacion(base, formulario);
   const avisoTermino = avisoDelTermino(base, cambios);
+  const ayudaArranque = ayudaDelArranqueFijo(base, formulario);
   const conocidas = new Set(actividades.map((otra) => otra.actividadId));
   const sueltas = refsDesconocidas(formulario.dependencias, conocidas);
   const autoreferencia = dependeDeSiMisma(fila.actividadId, formulario.dependencias);
@@ -267,6 +269,7 @@ export function PanelActividad({
               <Dato etiqueta="Holgura (días)" valor={fmtNum(fila.holguraDias)} />
               <Dato etiqueta="Desfase (días)" valor={fmtNum(fila.desfaseDias)} />
               <Dato etiqueta="En ruta crítica" valor={fila.esCritica ? 'Sí' : 'No'} />
+              <Dato etiqueta="Arranque fijo" valor={fila.arranqueFijo ? 'Sí' : 'No'} />
             </dl>
           </div>
         </div>
@@ -509,6 +512,26 @@ export function PanelActividad({
                 )}
               </div>
               {avisoTermino !== null && <div className="field__hint">{avisoTermino}</div>}
+
+              {!soloLasFechas && base.arranqueFijo && (
+                <div className="field">
+                  <label className="row gap-4" style={{ alignItems: 'center' }}>
+                    <input
+                      type="checkbox"
+                      checked={formulario.arranqueFijo ?? false}
+                      disabled={!ayudaArranque.seQuita}
+                      aria-describedby="prog-arranque-ayuda"
+                      onChange={(e) =>
+                        setFormulario((f) => ({ ...f, arranqueFijo: e.target.checked }))
+                      }
+                    />
+                    <span className="text-sm">Arranque fijo</span>
+                  </label>
+                  <span id="prog-arranque-ayuda" className="field__hint">
+                    {ayudaArranque.texto}
+                  </span>
+                </div>
+              )}
 
               {!soloLasFechas && (
               <div className="field">

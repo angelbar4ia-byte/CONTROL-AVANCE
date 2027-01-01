@@ -12,7 +12,7 @@ import type { SucesoraDeEdicionRespuestaCuadrillasSugeridas } from "./sucesoraDe
 
 /**
  * Qué le pasa a una actividad que depende de la editada, o a la editada misma si
-cambiaron sus vínculos.
+cambiaron sus vínculos o se le quitó el arranque fijo.
  */
 export interface SucesoraDeEdicionRespuesta {
   actividad_id: string;

@@ -11,6 +11,7 @@ import type { ActividadEnRutaRespuestaNivelDescripcion } from "./actividadEnRuta
 import type { ActividadEnRutaRespuestaEtapaDescripcion } from "./actividadEnRutaRespuestaEtapaDescripcion";
 import type { ActividadEnRutaRespuestaFechaInicio } from "./actividadEnRutaRespuestaFechaInicio";
 import type { ActividadEnRutaRespuestaFechaTermino } from "./actividadEnRutaRespuestaFechaTermino";
+import type { ActividadEnRutaRespuestaInicioDias } from "./actividadEnRutaRespuestaInicioDias";
 import type { DependenciaDTO } from "./dependenciaDTO";
 import type { TramoDTO } from "./tramoDTO";
 import type { ActividadEnRutaRespuestaContratista } from "./actividadEnRutaRespuestaContratista";
@@ -30,6 +31,8 @@ export interface ActividadEnRutaRespuesta {
   fecha_inicio?: ActividadEnRutaRespuestaFechaInicio;
   /** La capturada. Vacía = vale `fin_temprano`. */
   fecha_termino?: ActividadEnRutaRespuestaFechaTermino;
+  /** Su arranque fijo, en días desde el arranque de la obra: empieza aunque sus predecesoras terminen después. Vacío = la mueven ellas. */
+  inicio_dias?: ActividadEnRutaRespuestaInicioDias;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   duracion_dias: string;
   dependencias: DependenciaDTO[];
@@ -48,6 +51,6 @@ export interface ActividadEnRutaRespuesta {
   cuadrillas?: number;
   /** Quién la tiene asignada en esta obra: sus fechas cambian con una reprogramación. Vacío = nadie. */
   contratista?: ActividadEnRutaRespuestaContratista;
-  /** Solo al editar: qué les pasó a las que dependen de ella. Si cambiaron sus vínculos y eso la mueve o la movería, ella va primero. */
+  /** Solo al editar: qué les pasó a las que dependen de ella. Si cambiaron sus vínculos o se le quitó el arranque fijo, y eso la mueve o la movería, ella va primero. */
   sucesoras?: SucesoraDeEdicionRespuesta[];
 }

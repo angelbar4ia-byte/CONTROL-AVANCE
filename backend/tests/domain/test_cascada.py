@@ -672,3 +672,139 @@ def test_los_vinculos_que_deshacen_un_ciclo_se_pueden_guardar() -> None:
     obra = [act("p", 10), act("a", 5), act("b", 5, "a")]
     with pytest.raises(CicloEnGrafoError):
         vincular(obra, "b")
+
+
+# --- Quitar el arranque fijo ---------------------------------------------------
+
+
+def soltar(actividades, **kw) -> Cascada:  # type: ignore[no-untyped-def]
+    """Le quita el arranque fijo a `a`; lo que no se dice queda como estaba."""
+    a = next(x for x in actividades if x.id == "a")
+    pedido = {"trae_inicio": "inicio" in kw, "trae_termino": "termino" in kw}
+    actual = {"inicio": a.fecha_inicio, "termino": a.fecha_termino}
+    return mover(actividades, **{"editada": replace(a, inicio_dias=None), **actual, **pedido, **kw})
+
+
+def test_sin_arranque_fijo_conserva_su_dia_y_desde_ahi_sigue_a_su_predecesora() -> None:
+    obra = [act("p", 5), act("a", 5, "p", inicio_dias=Decimal(10)), act("b", 5, "a")]
+    r = soltar(obra)
+    # p la deja el 7 y ella empieza el 12: se queda ahí, ya sin nada que la fije.
+    assert r == Cascada(cambios={"a": {"fecha_inicio": dia(12), "inicio_dias": None}})
+    p, a, b = [replace(x, **r.cambios.get(x.id, {})) for x in obra]
+    r = recorrer_sucesoras(
+        [p, a, b],
+        actividad_id="p",
+        fecha_inicio=None,
+        fecha_termino=None,
+        arranque=ARRANQUE,
+        calendario=SEMANA_NATURAL,
+        editada=replace(p, duracion_dias=Decimal(8)),
+        trae_inicio=False,
+        trae_termino=False,
+    )
+    assert r.sucesoras == (
+        SucesoraAfectada("a", dia(12), dia(15)),
+        SucesoraAfectada("b", dia(17), dia(20)),
+    )
+
+
+def test_si_sus_predecesoras_terminan_despues_se_recorre_con_lo_que_le_sigue() -> None:
+    obra = [
+        act("p", 10),
+        act("a", 5, "p", fecha_inicio=dia(2), fecha_termino=dia(7), inicio_dias=Decimal(0)),
+        act("b", 5, "a", fecha_inicio=dia(7), fecha_termino=dia(12)),
+        act("d", 3, "a", fecha_inicio=dia(7), fecha_termino=dia(10)),
+    ]
+    r = soltar(obra, asignadas=frozenset({"d"}))
+    assert r.cambios["a"] == {
+        "fecha_inicio": dia(12),
+        "fecha_termino": dia(17),
+        "inicio_dias": None,
+    }
+    assert r.cambios["b"] == {"fecha_inicio": dia(17), "fecha_termino": dia(22)}
+    assert r.sucesoras == (
+        SucesoraAfectada("a", dia(2), dia(12)),
+        SucesoraAfectada("b", dia(7), dia(17)),
+        SucesoraAfectada("d", dia(7), dia(17), MotivoDeQuedarse.ASIGNADA),
+    )
+    # Sin fechas capturadas no se le inventan: la coloca el motor.
+    obra[1] = act("a", 5, "p", inicio_dias=Decimal(0))
+    r = soltar(obra)
+    assert r.cambios["a"] == {"inicio_dias": None}
+    assert inicios(obra, r)["a"] == dia(12)
+
+
+def test_sin_fecha_de_arranque_no_hay_dia_que_conservar() -> None:
+    obra = [act("p", 5), act("a", 5, "p", inicio_dias=Decimal(10))]
+    r = soltar(obra, fijar_anclas=False)
+    assert r.cambios == {"a": {"inicio_dias": None}}
+    assert r.sucesoras == (SucesoraAfectada("a", dia(12), dia(7)),)
+
+
+def test_una_fecha_de_antes_del_arranque_cede_su_lugar_al_dia_del_ancla() -> None:
+    febrero = {"fecha_inicio": date(2026, 2, 2), "fecha_termino": date(2026, 2, 7)}
+    obra = [
+        act("a", 5, inicio_dias=Decimal(10), **febrero),
+        act("b", 5, "a", fecha_inicio=dia(17), fecha_termino=dia(22)),
+    ]
+    r = soltar(obra)
+    assert r == Cascada(
+        cambios={
+            "a": {"fecha_inicio": dia(12), "fecha_termino": dia(17), "inicio_dias": None}
+        },
+        sucesoras=(SucesoraAfectada("a", date(2026, 2, 2), dia(12)),),
+    )
+
+
+def test_la_fecha_que_se_pide_al_soltarla_vale_si_sus_predecesoras_la_dejan() -> None:
+    obra = [
+        act("p", 10),
+        act("a", 5, "p", fecha_inicio=dia(20), fecha_termino=dia(25), inicio_dias=Decimal(18)),
+    ]
+    r = soltar(obra, inicio=dia(15), termino=dia(20))
+    assert r == Cascada(
+        cambios={"a": {"fecha_inicio": dia(15), "fecha_termino": dia(20), "inicio_dias": None}}
+    )
+    # Antes de que p termine no puede: se avisa a dónde queda, con lo mismo de largo.
+    r = soltar(obra, inicio=dia(5), termino=dia(12))
+    assert r.cambios["a"] == {
+        "fecha_inicio": dia(12),
+        "fecha_termino": dia(19),
+        "duracion_dias": Decimal(7),
+        "inicio_dias": None,
+    }
+    assert r.sucesoras == (SucesoraAfectada("a", dia(20), dia(12)),)
+    # También si al final queda donde estaba: no es el día que se pidió.
+    obra[1] = replace(obra[1], fecha_inicio=dia(12), fecha_termino=dia(17))
+    r = soltar(obra, inicio=dia(10), termino=dia(15))
+    assert r.cambios == {"a": {"inicio_dias": None}}
+    assert r.sucesoras == (SucesoraAfectada("a", dia(12), dia(12)),)
+    with pytest.raises(ErrorDeProgramacion, match="después del término"):
+        soltar(obra, termino=dia(10))
+
+
+def test_soltarla_junto_con_otros_vinculos_u_otra_duracion() -> None:
+    obra = [act("p", 10), act("q", 4), act("a", 5, "q", inicio_dias=Decimal(4)), act("b", 5, "a")]
+    libre = replace(obra[2], inicio_dias=None)
+    r = soltar(obra, editada=replace(libre, dependencias=(Dependencia("p"),)))
+    assert r.cambios == {"a": {"inicio_dias": None}}
+    assert r.sucesoras == (
+        SucesoraAfectada("a", dia(6), dia(12)),
+        SucesoraAfectada("b", dia(11), dia(17)),
+    )
+    r = soltar(obra, editada=replace(libre, duracion_dias=Decimal(8)))
+    assert r.cambios == {"a": {"duracion_dias": Decimal(8), "inicio_dias": None}}
+    assert r.sucesoras == (SucesoraAfectada("b", dia(11), dia(14)),)
+
+
+def test_si_termina_con_otra_cuanto_dura_dice_hasta_donde_la_mandan() -> None:
+    con_p = replace(act("a", 5, inicio_dias=Decimal(0)), dependencias=(Dependencia("p", "FF"),))
+    obra = [act("p", 10), con_p]
+    # Con 8 días, para terminar con p empieza el 4.
+    r = soltar(obra, inicio=dia(2), termino=dia(10))
+    assert r.cambios["a"] == {
+        "fecha_inicio": dia(4),
+        "fecha_termino": dia(12),
+        "duracion_dias": Decimal(8),
+        "inicio_dias": None,
+    }

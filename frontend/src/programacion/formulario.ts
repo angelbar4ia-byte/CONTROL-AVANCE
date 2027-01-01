@@ -38,6 +38,8 @@ export interface FormularioProgramacion {
   /** Interrupciones; vacío = continua (§7.6). */
   readonly tramos: readonly Tramo[];
   readonly cuadrillas?: string;
+  /** Solo se puede quitar: lo pone el servidor cuando alguien mueve una fecha (§6). */
+  readonly arranqueFijo?: boolean;
 }
 
 /** Vuelca la fila del Gantt a los campos del formulario. */
@@ -54,6 +56,7 @@ export function formularioDeFila(fila: FilaGantt): FormularioProgramacion {
     })),
     tramos: fila.tramos,
     cuadrillas: String(fila.cuadrillas ?? 1),
+    arranqueFijo: fila.arranqueFijo,
   };
 }
 
@@ -193,6 +196,8 @@ export function cambiosDeProgramacion(
     ];
   }
 
+  if (fila.arranqueFijo && formulario.arranqueFijo === false) cambios.inicio_dias = null;
+
   return cambios;
 }
 
@@ -219,17 +224,20 @@ export function conRefuerzos(
 }
 
 /**
- * ¿Este cambio puede mover a las que dependen, o a ella misma si cambian sus vínculos?
- * Entonces se pregunta antes de guardar.
+ * ¿Este cambio puede mover a las que dependen, o a ella misma si cambian sus vínculos o se
+ * le quita el arranque fijo? Entonces se pregunta antes de guardar.
  */
 export function mueveDependientes(cambios: ProgramacionActividadPeticion): boolean {
-  return Boolean(
-    cambios.fecha_inicio ??
-      cambios.fecha_termino ??
-      cambios.duracion_dias ??
-      cambios.dependencias ??
-      cambios.tramos ??
-      cambios.refuerzos,
+  return (
+    cambios.inicio_dias === null ||
+    Boolean(
+      cambios.fecha_inicio ??
+        cambios.fecha_termino ??
+        cambios.duracion_dias ??
+        cambios.dependencias ??
+        cambios.tramos ??
+        cambios.refuerzos,
+    )
   );
 }
 
@@ -247,6 +255,26 @@ export function avisoDelTermino(
   return fila.contratista !== undefined && fila.origenFechas === 'programa'
     ? `Asignada a ${fila.contratista}: su término no cambia con la duración; para moverlo hace falta una reprogramación.`
     : null;
+}
+
+/** Qué hace su arranque fijo, qué pasa si se le quita o por qué no se puede (§6). */
+export function ayudaDelArranqueFijo(
+  fila: FilaGantt,
+  formulario: FormularioProgramacion,
+): { readonly texto: string; readonly seQuita: boolean } {
+  if (fila.contratista)
+    return {
+      texto: `Asignada a ${fila.contratista}: no se mueve sola; para moverla hace falta una reprogramación.`,
+      seQuita: false,
+    };
+  if (fila.avancePct > 0)
+    return { texto: 'Ya empezó: no se mueve con sus predecesoras.', seQuita: false };
+  return {
+    texto: formulario.arranqueFijo
+      ? 'Empieza en su fecha aunque sus predecesoras terminen después.'
+      : 'Al guardar vuelve a moverse con sus predecesoras. Si eso cambia alguna fecha, se enseña antes.',
+    seQuita: true,
+  };
 }
 
 /**

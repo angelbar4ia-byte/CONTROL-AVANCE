@@ -45,6 +45,7 @@ import {
 } from '@/programacion/herramientasObra';
 import { filtrarJerarquiaPorFila, type FilaJerarquia } from '@/programacion/jerarquia';
 import { PanelActividad } from '@/programacion/PanelActividad';
+import type { AlcanceDeEdicion } from '@/programacion/reglas';
 
 const L_A_S = [1, 2, 3, 4, 5, 6];
 const NATURAL = [1, 2, 3, 4, 5, 6, 7];
@@ -340,7 +341,22 @@ describe('cuadrillas y las que dependen (0218)', () => {
     rerender(dependientes([{ ...esta, motivo: 'arranque_fijo' }], true));
     expect(container.textContent).toContain('Este cambio no mueve ninguna actividad');
     expect(container.textContent).toContain('tiene arranque fijo; el cambio la empujaría al 10 mar');
+    expect(container.textContent).toContain('Si debe moverse, vuelve y quítale el arranque fijo.');
+    // Quitárselo no la adelanta: para eso se captura la fecha.
+    const podria = { ...esta, motivo: 'arranque_fijo', inicio_nuevo: '2026-03-05' };
+    rerender(dependientes([podria], true));
+    expect(container.textContent).toContain('ahora podría empezar el 05 mar 26');
     expect(container.textContent).toContain('Si debe moverse, vuelve y captura su fecha.');
+  });
+
+  it('dice dónde quitar el arranque fijo de las que siguen, a quien puede', () => {
+    const detenida = { ...plantilla, motivo: 'arranque_fijo' };
+    const { container, rerender } = render(dependientes([detenida], true));
+    expect(container.textContent).toContain('si se lo quitas desde su panel');
+    rerender(dependientes([detenida], false));
+    expect(container.textContent).not.toContain('si se lo quitas');
+    rerender(dependientes([{ ...detenida, motivo: 'asignada' }], true));
+    expect(container.textContent).not.toContain('si se lo quitas');
   });
 });
 
@@ -356,13 +372,13 @@ describe('cambiar lo que dura o de quién depende', () => {
     tramos: [],
     contratista: null,
   } as unknown as ActividadEnRutaRespuesta;
-  const panel = (f: FilaGantt) => (
+  const panel = (f: FilaGantt, alcance: AlcanceDeEdicion = 'completo') => (
     <QueryClientProvider client={new QueryClient()}>
       <PanelActividad
         fila={f}
         actividades={[f, fila({ actividadId: 'b', descripcion: 'Losa' })]}
         frentes={[]}
-        alcance="completo"
+        alcance={alcance}
         onCerrar={vi.fn()}
         onAjustada={vi.fn()}
       />
@@ -459,5 +475,66 @@ describe('cambiar lo que dura o de quién depende', () => {
     expect(enviado('PATCH')).toEqual({ duracion_dias: 8 });
     fireEvent.click(screen.getByRole('button', { name: 'Restablecer' }));
     expect(campo('Término').value).toBe('2026-03-12');
+  });
+
+  describe('quitar el arranque fijo', () => {
+    const fija = fila({ contratista: null, arranqueFijo: true });
+    const casilla = () => screen.queryByRole<HTMLInputElement>('checkbox', { name: 'Arranque fijo' });
+
+    it('lo traen el programa y la ruta', () => {
+      const actividad = (inicio_dias: string | null) => ({ ...guardada, id: 'a', inicio_dias });
+      const delPrograma = (inicio_dias: string | null) =>
+        construirFilas(
+          { actividades: [actividad(inicio_dias)] } as unknown as ProgramaObraRespuesta,
+          null,
+        )[0]?.arranqueFijo;
+      const deLaRuta = (inicio_dias: string | null) =>
+        construirFilas(null, {
+          actividades: [actividad(inicio_dias)],
+        } as unknown as RutaCriticaRespuesta)[0]?.arranqueFijo;
+      // El día 1 de la obra también es un arranque fijo.
+      expect(['0.0', '4.0', null].map(delPrograma)).toEqual([true, true, false]);
+      expect(['0.0', '4.0', null].map(deLaRuta)).toEqual([true, true, false]);
+    });
+
+    it('pregunta antes de guardar y, ya quitado, la casilla se va', async () => {
+      dependientes = [
+        { actividad_id: 'a', inicio_anterior: '2026-03-02', inicio_nuevo: '2026-03-05', cuadrillas: 1 },
+      ];
+      render(panel(fija));
+      expect(screen.getByText(/aunque sus predecesoras terminen después/)).toBeTruthy();
+      expect(guardar().disabled).toBe(true);
+      fireEvent.click(casilla()!);
+      expect(screen.getByText(/vuelve a moverse con sus predecesoras/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Restablecer' }));
+      expect(casilla()!.checked).toBe(true);
+      fireEvent.click(casilla()!);
+      fireEvent.click(guardar());
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirmar y guardar' }));
+      await screen.findByText(/Programación ajustada/);
+      expect(enviado('POST')).toEqual({ inicio_dias: null });
+      expect(enviado('PATCH')).toEqual({ inicio_dias: null });
+      expect(casilla()).toBeNull();
+    });
+
+    it('no se ofrece a la que no lo tiene ni a quien solo edita fechas', () => {
+      const { container, rerender } = render(panel(fila()));
+      expect(casilla()).toBeNull();
+      expect(container.textContent).toContain('Arranque fijoNo');
+      for (const alcance of ['fechas', 'lectura'] as const) {
+        rerender(panel(fija, alcance));
+        expect(casilla()).toBeNull();
+        expect(container.textContent).toContain('Arranque fijoSí');
+      }
+    });
+
+    it.each([
+      [{ contratista: 'Muros del Norte' }, /Asignada a Muros del Norte: no se mueve sola/],
+      [{ avancePct: 40 }, /Ya empezó: no se mueve con sus predecesoras/],
+    ])('no se le quita, y dice por qué: %o', (cambios, porQue) => {
+      render(panel({ ...fija, ...cambios }));
+      expect(casilla()!.disabled).toBe(true);
+      expect(screen.getByText(porQue)).toBeTruthy();
+    });
   });
 });

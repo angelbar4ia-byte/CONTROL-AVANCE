@@ -319,6 +319,8 @@ class ComandoEditarProgramacion:
     fecha_termino: date | None = None
     tramos: tuple[Tramo, ...] | None = None
     inicio_dias: Decimal | None = None
+    quitar_arranque_fijo: bool = False
+    """Le quita el ancla (`inicio_dias`): vuelve a moverse con sus predecesoras."""
     refuerzos: dict[UUID, int] | None = None
     """Cuadrillas nuevas de esta actividad o de las que dependen de ella (0218)."""
     reprogramacion_id: UUID | None = None
@@ -368,6 +370,8 @@ class ActividadEnRuta:
     fecha_termino: date | None = None
     """Las capturadas: son las que se dibujan. El motor no calcula antes de ellas, pero
     una predecesora que termina más tarde sí lo empuja."""
+    inicio_dias: Decimal | None = None
+    """Su arranque fijo. `None` = la mueven sus predecesoras."""
     contratista: str | None = None
     """Quién la tiene asignada: su término no sigue a la duración (P-4)."""
 
@@ -640,6 +644,7 @@ def _ensamblar_ruta(
             etapa_descripcion=fila["etapa_descripcion"],
             fecha_inicio=fila["fecha_inicio"],
             fecha_termino=fila["fecha_termino"],
+            inicio_dias=_a_decimal(fila.get("inicio_dias")),
             contratista=fila["contratista_nombre"],
         )
         for fila in filas
@@ -1243,7 +1248,8 @@ class EditarProgramacionActividad:
     actualizar haría que la Torre reportara una ruta que ya no existe (§6).
 
     Al mover una fecha o cambiar la duración, las sucesoras siguen a la actividad; al
-    cambiar los vínculos, ella sigue a sus predecesoras (`domain.programacion.cascada`).
+    cambiar los vínculos o quitarle el arranque fijo, ella sigue a sus predecesoras
+    (`domain.programacion.cascada`).
 
     Lee `RepositorioProgramas` sólo para el calendario del cronograma (0040):
     los días que se ajustan aquí son días hábiles o corridos según lo que diga
@@ -1281,8 +1287,8 @@ class EditarProgramacionActividad:
         return await self._editar(cmd, en_la_transaccion=en_la_transaccion)
 
     async def simular(self, cmd: ComandoEditarProgramacion) -> tuple[SucesoraAfectada, ...]:
-        """Qué les pasaría a las que dependen de ella, y a ella si cambian sus vínculos,
-        sin escribir nada."""
+        """Qué les pasaría a las que dependen de ella, y a ella si cambian sus vínculos o
+        pierde el arranque fijo, sin escribir nada."""
         return (await self._planear(cmd)).cascada.sucesoras
 
     async def _planear(self, cmd: ComandoEditarProgramacion) -> _PlanDeEdicion:
@@ -1296,6 +1302,8 @@ class EditarProgramacionActividad:
                 f"Actividad {cmd.actividad_id} no encontrada en tu alcance."
             )
 
+        suelta = cmd.quitar_arranque_fijo and fila.get("inicio_dias") is not None
+
         # Las fechas de lo asignado no se mueven solas (P-4): se cambian por la
         # cadena de reprogramación, que es la única que llega aquí con su id.
         if cmd.reprogramacion_id is None:
@@ -1303,6 +1311,7 @@ class EditarProgramacionActividad:
                 asignada=esta_asignada(contratista_id=fila.get("contratista_id")),
                 toca_fechas=cmd.fecha_inicio is not None
                 or cmd.fecha_termino is not None
+                or suelta
                 or cmd.actividad_id in (cmd.refuerzos or {}),
             )
 
@@ -1323,6 +1332,7 @@ class EditarProgramacionActividad:
             fecha_termino=cmd.fecha_termino,
             tramos=cmd.tramos,
             inicio_dias=cmd.inicio_dias,
+            quitar_arranque_fijo=suelta,
             refs_de_la_obra=frozenset(a.id for a in actividades),
         )
 
@@ -1343,12 +1353,14 @@ class EditarProgramacionActividad:
             or cmd.refuerzos
             or dura_distinto
             or programacion.dependencias != actual.dependencias
+            or suelta
         ):
             editada = replace(
                 actual,
                 duracion_dias=programacion.duracion_dias,
                 dependencias=programacion.dependencias,
                 tramos=programacion.tramos,
+                inicio_dias=None if suelta else actual.inicio_dias,
             )
             cascada = recorrer_sucesoras(
                 actividades,
@@ -1372,12 +1384,13 @@ class EditarProgramacionActividad:
             if cmd.inicio_dias is not None:
                 # El ancla que se capturó le gana a la que se deduce de la fecha.
                 propios["inicio_dias"] = programacion.inicio_dias
+            queda = replace(editada, **propios)
             cambios |= _a_columnas(propios)
+            # Sin arranque fijo, sus predecesoras pueden mandarla a otro día que el pedido.
+            cambios |= {c: getattr(queda, c) for c in CAMPOS_DE_FECHAS if c in cambios}
             nodos = nodos_cpm(
                 [
-                    replace(editada, **propios)
-                    if a.id == actual.id
-                    else replace(a, **cascada.cambios.get(a.id, {}))
+                    queda if a.id == actual.id else replace(a, **cascada.cambios.get(a.id, {}))
                     for a in actividades
                 ]
             )
@@ -1498,12 +1511,13 @@ def _a_columnas(campos: dict) -> dict:
 
 
 def _campos_pedidos(cmd: ComandoEditarProgramacion) -> tuple[str, ...]:
-    """Los campos que el cliente mandó (lo que no es `None`, y el frente si lo quita)."""
+    """Los campos que el cliente mandó: lo que no es `None` y lo que pidió quitar."""
     return tuple(
         campo
         for campo in (*CAMPOS_DE_ESTRUCTURA, *CAMPOS_DE_FECHAS)
         if getattr(cmd, campo) is not None
         or (campo == "frente_id" and cmd.quitar_frente)
+        or (campo == "inicio_dias" and cmd.quitar_arranque_fijo)
     )
 
 

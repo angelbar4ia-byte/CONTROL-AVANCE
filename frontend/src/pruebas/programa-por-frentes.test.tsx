@@ -388,5 +388,11 @@ describe('cambiar el frente de una actividad', () => {
       'el de su etapa',
       'otro frente',
     ]);
+    // El arranque fijo se guarda contado desde 0.
+    expect(['0.0', '10.0', null].map((v) => valorDeBitacora('inicio_dias', v))).toEqual([
+      'día 1 de la obra',
+      'día 11 de la obra',
+      'no',
+    ]);
   });
 });
