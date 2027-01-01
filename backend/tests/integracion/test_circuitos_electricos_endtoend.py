@@ -393,3 +393,16 @@ async def test_el_cable_ajustado_a_mano_toma_el_calibre_y_la_tierra_del_circuito
     await ok(await control.put(f"{API}/circuitos-electricos/{destino['id']}", json={"calibre": "10"}))
     await ok(await control.put(f"{API}/circuitos-electricos/{destino['id']}/salidas", json={"salidas": [a]}))
     assert await calibre() == "10"
+
+
+async def test_el_contacto_de_fuerza_acompanado_a_mano_se_avisa(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, zona = await _hoja(control, escenario)
+    a = (await _poner(control, plano, zona, "POINT(2 3)"))["id"]
+    trazo = await _trazo(control, plano, "POINT(4 3)")
+    r = await control.post(f"{API}/zonas-de-losa/{zona}/instalaciones-electricas", json={"elemento_clave": "SAL-ELE", "trazo_id": trazo, "aparato": "contacto", "tipo": "fuerza"})
+    assert r.status_code == 201, r.text
+    cuadro = await _cuadro(control, plano)
+    assert cuadro["avisos"] == []
+    destino = next(c for c in cuadro["circuitos"] if a in _salidas(c))
+    cuadro = await ok(await control.put(f"{API}/circuitos-electricos/{destino['id']}/salidas", json={"salidas": [r.json()["id"]]}))
+    assert cuadro["avisos"] == [f"C{destino['numero']} lleva un contacto de fuerza con otras salidas: la regla general es que vaya solo."]
