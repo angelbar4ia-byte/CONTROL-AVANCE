@@ -16,6 +16,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from obractrl.domain.cuantificacion.circuitos_electricos import largo_del_arco
 from tests.integracion.conftest import (
     DATABASE_URL_ADMIN,
     Escenario,
@@ -111,7 +112,7 @@ def _punto_wkt(p: tuple[float, float]) -> str:
     return f"POINT({p[0]} {p[1]})"
 
 
-@pytest.mark.parametrize("servicio", list(SERVICIOS))
+@pytest.mark.parametrize("servicio", [s for s in SERVICIOS if s != "electrica"])  # la eléctrica va por la losa (0243): su prueba, abajo
 async def test_con_la_alineacion_confirmada_el_recorrido_va_por_los_muros_de_la_hoja_base_y_sin_ella_se_comporta_como_antes(
     control: httpx.AsyncClient, escenario: Escenario, servicio: str
 ) -> None:
@@ -167,6 +168,39 @@ async def test_con_la_alineacion_confirmada_el_recorrido_va_por_los_muros_de_la_
     assert (await control.delete(f"{API}/planos/{plano}/alineacion")).status_code == 404
     assert len(await _geometria(control, plano, recs2[0]["trazo_id"])) == 3  # el codo otra vez
     assert [x["trazado"] for x in await _recorridos(control, servicio, z["id"])] == ["auto"] * len(claves)
+
+
+async def test_en_la_electrica_la_alineacion_no_cambia_el_arco_que_va_por_la_losa(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    base = await _hoja_base(control, escenario, plano)
+    claves = SERVICIOS["electrica"][4]
+    origen, punto = _a_la_hoja(ORIGEN_BASE), _a_la_hoja(SALIDA_BASE)
+    await _origen(control, plano, "electrica", _punto_wkt(origen), "Origen")
+
+    async def arco_hasta_el_origen(de: tuple[float, float], recorridos: list[str]) -> None:
+        recs = await _recorridos(control, "electrica", z["id"])
+        assert sorted(x["id"] for x in recs) == sorted(recorridos) and all(x["trazado"] == "auto" for x in recs)
+        for rec in recs:
+            linea = await _geometria(control, plano, rec["trazo_id"])
+            assert len(linea) == 13
+            _cerca([linea[0], linea[-1]], [de, origen])
+            assert await _largo(control, "electrica", z["id"], rec["id"]) == pytest.approx(largo_del_arco(de, origen, 1.0), abs=0.01)
+
+    # Sin alineación y sin muros en la hoja: no importa, la manguera va por la losa y no se avisa nada.
+    salida = await _salida(control, "electrica", z["id"], plano, _punto_wkt(punto))
+    assert salida["autotrazo"]["ruteo"] is None and salida["autotrazo"]["aviso"] is None and len(salida["autotrazo"]["recorridos"]) == len(claves)
+    await arco_hasta_el_origen(punto, salida["autotrazo"]["recorridos"])
+
+    # Con la alineación confirmada la línea es la misma: no baja a los muros de la hoja de arquitectura.
+    assert (await _confirmar(control, plano, base))["confirmada"]
+    await arco_hasta_el_origen(punto, salida["autotrazo"]["recorridos"])
+    # Mover la salida rehace el arco (los mismos recorridos); quitar la alineación no lo toca.
+    assert (await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salida["trazo_id"]], "dx": "0", "dy": "0.2"})).status_code == 200
+    movido = (punto[0], punto[1] + 0.2)
+    await arco_hasta_el_origen(movido, salida["autotrazo"]["recorridos"])
+    assert (await control.delete(f"{API}/planos/{plano}/alineacion")).status_code == 204
+    await arco_hasta_el_origen(movido, salida["autotrazo"]["recorridos"])
 
 
 async def test_un_recorrido_a_mano_nunca_se_sobrescribe_y_volver_a_trazar_lo_rehace_por_la_alineacion(control: httpx.AsyncClient, escenario: Escenario) -> None:
