@@ -2269,6 +2269,8 @@ class EliminarTrazo:
         self, cmd: ComandoEliminarTrazo, *, detectada_en: datetime
     ) -> TrazoEliminado:
         nodos = await self._exigir_que_puede(cmd)
+        if self._autotrazo is not None and await self._autotrazo.arcos_de_circuito([cmd.trazo_id]):
+            raise GobiernoDeCuantificacionInvalido("Esa línea la traza su circuito y se rehace sola: quita la salida, o ajústala a mano.")
         async with self._uow:
             if self._autotrazo is not None:
                 await self._autotrazo.quitar_recorridos(await self._autotrazo.recorridos_de_salidas([cmd.trazo_id]))
@@ -2287,6 +2289,9 @@ class EliminarTrazo:
         con_su_mueble = await self._muebles.lineas_que_se_van(ids) if self._muebles is not None else set()
         de_salidas = await self._autotrazo.recorridos_de_salidas(ids) if self._autotrazo is not None else []
         con_su_mueble |= {UUID(str(r["trazo_id"])) for _, r in de_salidas}
+        # Los arcos de las salidas que se quedan los lleva su circuito (0243): ni se borran ni se vuelven a crear al deshacer.
+        if self._autotrazo is not None:
+            con_su_mueble |= await self._autotrazo.arcos_de_circuito(ids)
         cmds = [ComandoEliminarTrazo(trazo_id=t, usuario_id=usuario_id, rol=rol) for t in ids if t not in con_su_mueble]
         nodos = {c.trazo_id: await self._exigir_que_puede(c) for c in cmds}
         async with self._uow:

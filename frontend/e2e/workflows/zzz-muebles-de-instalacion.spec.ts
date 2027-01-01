@@ -183,7 +183,7 @@ test.describe('Cuantificador · muebles de instalación', () => {
     await page.mouse.down();
     await page.mouse.move(centro.x - 40, centro.y - 40, { steps: 6 });
     await page.mouse.up();
-    await expect(page.getByTestId('trazos-elegidos')).toContainText('3 trazos elegidos');
+    await expect(page.getByTestId('trazos-elegidos')).toContainText('5 trazos elegidos');
     await capturar(page, '5-mueble-y-sus-lineas', page.getByTestId('trazos-elegidos'));
 
     // Arrastrar la marca de uno de los elegidos los mueve juntos.

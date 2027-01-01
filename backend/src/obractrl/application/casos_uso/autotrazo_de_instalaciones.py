@@ -556,6 +556,10 @@ class AutotrazoDeInstalaciones:
         salidas = await self._origenes.trazos_con_instalacion(trazo_ids)
         return [(g, r) for t in trazo_ids if t in salidas for g in self._gestores for r in await g.recorridos_de_la_salida_del_trazo(t)]
 
+    async def arcos_de_circuito(self, trazo_ids: Sequence[UUID]) -> set[UUID]:
+        """De esos trazos, las líneas que traza un circuito: no se borran por su cuenta ni se arrastran con lo demás (0243)."""
+        return set() if self._armador is None else await self._armador.arcos_de_circuito(trazo_ids)
+
     async def quitar_recorridos(self, recorridos: Sequence[tuple[TrazoAutomaticoDeRecorridos, dict[str, Any]]]) -> None:
         """Quita lo que devolvió ``recorridos_de_salidas`` (dentro de la transacción de quien llama, antes de borrar las salidas)."""
         for gestor, r in recorridos:
@@ -613,7 +617,8 @@ class AutotrazoDeInstalaciones:
     async def se_rehacen_desde_su_punto(self, trazo_ids: list[UUID]) -> set[UUID]:
         """De lo que se va a mover: las líneas de recorridos automáticos cuyo punto (salida o mueble) va en la misma selección. No se transforman ni pasan a mano."""
         elegidos = {str(t) for t in trazo_ids}
-        lineas: set[UUID] = set()
+        # Con una salida o el centro de carga en la selección, la hoja se arma otra vez: los arcos alcanzados se rehacen, no se arrastran (al encerrar un contacto caen los de la caja que cuelga de él).
+        lineas: set[UUID] = set(await self.arcos_de_circuito(trazo_ids)) if self._armador is not None and await self._armador.hay_puntos_electricos(trazo_ids) else set()
         for trazo_id in trazo_ids:
             for g in self._gestores:
                 inst = await g._instalaciones.de_trazo(trazo_id)

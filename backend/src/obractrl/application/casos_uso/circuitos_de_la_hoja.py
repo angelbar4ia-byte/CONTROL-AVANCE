@@ -172,6 +172,12 @@ class CircuitosDeLaHoja:
         return {str(s) for s in (fila or {}).get("conectadas") or []}
 
     # ── leer ──
+    async def arcos_de_circuito(self, trazo_ids: Sequence[UUID]) -> set[UUID]:
+        return await self._circuitos.arcos_de_circuito(trazo_ids)
+
+    async def hay_puntos_electricos(self, trazo_ids: Sequence[UUID]) -> bool:
+        return await self._circuitos.hay_puntos_electricos(trazo_ids)
+
     async def leer(self, plano_id: UUID) -> HojaElectrica | None:
         plano = await self._circuitos.hoja(plano_id)
         if plano is None:

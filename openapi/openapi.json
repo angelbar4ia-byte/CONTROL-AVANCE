@@ -119183,7 +119183,7 @@
             },
             "type": "array",
             "title": "Con Su Mueble",
-            "description": "Las líneas de recorrido automático que se fueron con su mueble o con su salida, se hayan pedido o no: al deshacer no se vuelven a crear y no hay que volver a pedirlas."
+            "description": "Las líneas de recorrido automático que se fueron con su mueble o con su salida, se hayan pedido o no: al deshacer no se vuelven a crear y no hay que volver a pedirlas. Van también los arcos que traza un circuito y se quedan (0243)."
           },
           "recalculos": {
             "items": {

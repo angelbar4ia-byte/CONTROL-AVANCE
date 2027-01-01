@@ -9,7 +9,7 @@ import type { ResultadoRecalculoRespuesta } from "./resultadoRecalculoRespuesta"
 
 export interface TrazosEliminadosRespuesta {
   eliminados: string[];
-  /** Las líneas de recorrido automático que se fueron con su mueble o con su salida, se hayan pedido o no: al deshacer no se vuelven a crear y no hay que volver a pedirlas. */
+  /** Las líneas de recorrido automático que se fueron con su mueble o con su salida, se hayan pedido o no: al deshacer no se vuelven a crear y no hay que volver a pedirlas. Van también los arcos que traza un circuito y se quedan (0243). */
   con_su_mueble: string[];
   recalculos: ResultadoRecalculoRespuesta[];
 }

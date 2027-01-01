@@ -46,6 +46,14 @@ class RepositorioCircuitosElectricos(Protocol):
         """``trazo → (número, clase)`` de los puntos de salida y las líneas de recorrido que van en un circuito."""
         ...
 
+    async def arcos_de_circuito(self, trazo_ids: Sequence[UUID]) -> set[UUID]:
+        """De esos trazos, las líneas de recorrido automático de una salida que va en un circuito."""
+        ...
+
+    async def hay_puntos_electricos(self, trazo_ids: Sequence[UUID]) -> bool:
+        """¿Entre esos trazos va el punto de una salida eléctrica, de un mueble que las trae o de un centro de carga?"""
+        ...
+
     async def hojas_de_trazos(self, trazo_ids: Sequence[UUID]) -> set[UUID]:
         """De esos trazos, las hojas donde alguno es el punto de una salida eléctrica o de un centro de carga."""
         ...

@@ -310,7 +310,7 @@ class EliminarTrazosPeticion(BaseModel):
 
 class TrazosEliminadosRespuesta(BaseModel):
     eliminados: list[UUID]
-    con_su_mueble: list[UUID] = Field(description="Las líneas de recorrido automático que se fueron con su mueble o con su salida, se hayan pedido o no: al deshacer no se vuelven a crear y no hay que volver a pedirlas.")
+    con_su_mueble: list[UUID] = Field(description="Las líneas de recorrido automático que se fueron con su mueble o con su salida, se hayan pedido o no: al deshacer no se vuelven a crear y no hay que volver a pedirlas. Van también los arcos que traza un circuito y se quedan (0243).")
     recalculos: list[ResultadoRecalculoRespuesta]
 
 

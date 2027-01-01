@@ -115,6 +115,31 @@ class RepositorioCircuitosElectricosSQL:
         # Un mueble con salidas en dos circuitos lleva el de número menor.
         return {UUID(str(f["trazo_id"])): (int(f["numero"]), f["clase"]) for f in filas}
 
+    async def arcos_de_circuito(self, trazo_ids: Sequence[UUID]) -> set[UUID]:
+        """De esos trazos, las líneas de recorrido automático de una salida que va en un circuito."""
+        if not trazo_ids:
+            return set()
+        filas = await self._filas(
+            "select i.trazo_id from instalacion_electrica_zona i where i.trazo_id = any(cast(:t as uuid[])) and i.elemento_clave like 'REC-%' and i.trazado = 'auto' and ("
+            "exists (select 1 from instalacion_electrica_conexion k join circuito_salida s on s.salida_id = k.salida_id where k.recorrido_id = i.id) "
+            "or exists (select 1 from recorrido_de_artefacto r join circuito_salida s on s.colocado_id = r.colocado_id and s.elemento_uid = r.elemento_uid where r.electrica_id = i.id))",
+            t=[str(i) for i in trazo_ids],
+        )
+        return {UUID(str(f["trazo_id"])) for f in filas}
+
+    async def hay_puntos_electricos(self, trazo_ids: Sequence[UUID]) -> bool:
+        """¿Entre esos trazos va el punto de una salida eléctrica, de un mueble que las trae o de un centro de carga?"""
+        if not trazo_ids:
+            return False
+        filas = await self._filas(
+            "select 1 as hay from trazo t where t.id = any(cast(:t as uuid[])) and ("
+            "exists (select 1 from instalacion_electrica_zona i where i.trazo_id = t.id and i.elemento_clave = 'SAL-ELE') "
+            "or exists (select 1 from artefacto_colocado ac join circuito_salida s on s.colocado_id = ac.id where ac.trazo_id = t.id) "
+            "or exists (select 1 from origen_de_instalacion o where o.trazo_id = t.id and o.servicio = 'electrica')) limit 1",
+            t=[str(i) for i in trazo_ids],
+        )
+        return bool(filas)
+
     async def hojas_de_trazos(self, trazo_ids: Sequence[UUID]) -> set[UUID]:
         if not trazo_ids:
             return set()

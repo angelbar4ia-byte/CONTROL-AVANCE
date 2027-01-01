@@ -242,3 +242,27 @@ async def test_las_lecturas_al_poner_una_salida_no_crecen_con_las_que_ya_hay(con
     vigesima = await contar("POINT(9 9)")
     print(f"\nlecturas al poner la segunda salida: {segunda}; con 22: {vigesima}")
     assert vigesima <= segunda + 6
+
+
+async def test_los_arcos_de_un_circuito_no_se_borran_solos_ni_se_arrastran_con_la_salida_de_al_lado(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, zona = await _hoja(control, escenario)
+    primera = await _poner(control, plano, zona, "POINT(2 3)")
+    segunda = await _poner(control, plano, zona, "POINT(4 3)")  # cuelga de la primera
+    recorridos = await _recorridos(control, "electrica", zona)
+    ajenos = [r["trazo_id"] for r in recorridos if r["salidas_conectadas"] == [segunda["id"]]]
+    assert len(ajenos) == 2
+    # Una sola línea de circuito no se borra: la traza su circuito.
+    r = await control.delete(f"{API}/trazos/{ajenos[0]}")
+    assert r.status_code in (403, 422) and "circuito" in r.text, r.text
+    # Mover la primera salida con una ventana que alcanzó los arcos de la segunda: se rehacen y siguen automáticos.
+    r = await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [primera["trazo_id"], *ajenos], "dx": "0", "dy": "2"})
+    assert r.status_code == 200, r.text
+    assert {x["trazado"] for x in await _recorridos(control, "electrica", zona)} == {"auto"}
+    assert (await _cuadro(control, plano))["por_armar"] is None
+    # Borrarlas juntas: los arcos de la que se queda no se borran (al deshacer no se duplican).
+    r = await control.post(f"{API}/trazos/eliminar", json={"trazo_ids": [primera["trazo_id"], *ajenos]})
+    assert r.status_code == 200, r.text
+    assert r.json()["eliminados"] == [primera["trazo_id"]] and set(ajenos) <= set(r.json()["con_su_mueble"])
+    quedan = await _recorridos(control, "electrica", zona)
+    assert len(quedan) == 2 and all(x["salidas_conectadas"] == [segunda["id"]] and x["trazado"] == "auto" for x in quedan)
+    assert await _lineas_que_llegan_al_centro(control, plano, zona) == 1
