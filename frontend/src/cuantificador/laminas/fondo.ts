@@ -6,7 +6,7 @@
 import { figuraDeVano } from '../dibujo/escena';
 import { camino, circulo, g, linea, n, rect, trazo, type Nodo, type Punto } from '../dibujo/nodo';
 
-import { plantaDe, rotulo, type EntradaDeLamina, type ResultadoDeLamina } from './alb';
+import { plantaDe, type EntradaDeLamina, type ResultadoDeLamina } from './alb';
 import { altoDeNotas, dibujaNotas, dibujaTabla, medidasDeLaHoja, t, type Caja, type Tabla } from './hoja';
 import { claveDeLamina, type TipoDeLamina } from './lamina';
 import { anchoDe, partir } from './letra';
@@ -18,8 +18,29 @@ import { medirPlanta } from './planta';
 const MARGEN = { antes: 150, despues: 70 } as const;
 const A_GLOBO = 100;
 const RADIO_DE_GLOBO = 30;
-const ANCHO_DEL_ROTULO = 260;
-const ALTO_DEL_ROTULO = 200;
+/** El rótulo de la planta va debajo de ella, en un renglón: nombre, escala, barra y, si toca, «Ejes propuestos». */
+const ROTULO = { alto: 40, barra: 240, aire: 30, bajo: 125 } as const;
+
+function rotuloEnRenglon(x: number, base: number, e: EntradaDeLamina, escala: number): { nodos: Nodo[]; caja: CajaDeRotulo } {
+  const k = unidadesPorMetroEn(escala);
+  const largo = [2, 1, 0.5, 0.2].find((m) => m * k <= ROTULO.barra) ?? 0.2;
+  const nivel = e.datos.cajetin.nivel?.split(' · ')[0] ?? '';
+  const nombre = (/^planta\b/i.test(nivel) ? nivel : `Planta ${nivel}`).trim().toUpperCase();
+  const s: Nodo[] = [t(x, base, nombre, 30, { peso: 600 })];
+  let cx = x + anchoDe(nombre, 30, 600) + ROTULO.aire;
+  const escrito = `Escala 1:${escala}`;
+  s.push(t(cx, base, escrito, 22), t((cx += anchoDe(escrito, 22) + ROTULO.aire), base, '0', 20));
+  cx += anchoDe('0', 20) + 8;
+  s.push(rect(cx, base - 12, (largo * k) / 2, 10, 'lleno'), rect(cx, base - 12, largo * k, 10, 'p18'));
+  const metros = `${largo} m`;
+  s.push(t((cx += largo * k + 8), base, metros, 20));
+  cx += anchoDe(metros, 20);
+  if (e.datos.ejes_propuestos) {
+    s.push(t(cx + ROTULO.aire, base, 'Ejes propuestos', 22, { peso: 600 }));
+    cx += ROTULO.aire + anchoDe('Ejes propuestos', 22, 600);
+  }
+  return { nodos: s, caja: { x1: x, y1: base - ROTULO.alto + 10, x2: cx, y2: base + 10 } };
+}
 
 export interface Lienzo {
   /** Unidades de dibujo por metro. */
@@ -51,10 +72,12 @@ export function cajasDeLinea(a: Punto, b: Punto, medio: number): CajaDeRotulo[] 
   });
 }
 
+/** Un vano del fondo: en gris y sin las flechas de cómo corre. */
 const enGris = (nodo: Nodo): Nodo => {
   const clase = String(nodo.a.className ?? '');
   const fondo = /v-corte|v-cristal/.test(clase) ? 'f-blanco' : clase ? 'f-linea' : '';
-  return { ...nodo, a: { ...nodo.a, ...(fondo ? { className: fondo } : {}) }, ...(nodo.h ? { h: nodo.h.map(enGris) } : {}) };
+  const hijos = nodo.h?.filter((h) => h.a.className !== 'v-flecha').map(enGris);
+  return { ...nodo, a: { ...nodo.a, ...(fondo ? { className: fondo } : {}) }, ...(hijos ? { h: hijos } : {}) };
 };
 
 function lienzoDe(e: EntradaDeLamina, planta: ReturnType<typeof plantaDe>, medida: ReturnType<typeof medirPlanta>, escala: number, origen: Punto): Lienzo {
@@ -160,30 +183,21 @@ export function componerConFondo(e: EntradaDeLamina, d: LaminaConFondo): Resulta
   const columna = e.papel === 'doble_carta' ? 1470 : 2000;
   const zona: Caja = { x: area.x, y: area.y, ancho: area.ancho - columna, alto: area.alto };
   const [ancho, alto] = [medida.caja.x2 - medida.caja.x1, medida.caja.y2 - medida.caja.y1];
-  // El título de la planta va en la esquina: si la planta se le mete por un lado, baja y le deja su lugar.
-  const acomodo = (reserva: number) => {
-    const libre = { ancho: zona.ancho - MARGEN.antes - MARGEN.despues, alto: zona.alto - MARGEN.antes - MARGEN.despues - reserva };
-    const automatica = escalaQueCabe(ancho, alto, libre.ancho, libre.alto);
-    const escala = e.escala === 'auto' ? automatica : e.escala;
-    if (escala === null || automatica === null || escala < automatica) return { escala, cabe: false as const };
-    const k = unidadesPorMetroEn(escala);
-    const origen: Punto = [
-      zona.x + MARGEN.antes + Math.max(0, (libre.ancho - ancho * k) / 2),
-      zona.y + MARGEN.antes + reserva + Math.max(0, (libre.alto - alto * k) / 2),
-    ];
-    return { escala, cabe: true as const, origen };
-  };
-  const sinReserva = acomodo(0);
-  const hecho = sinReserva.cabe && sinReserva.origen[0] - zona.x - MARGEN.antes >= ANCHO_DEL_ROTULO ? sinReserva : acomodo(ALTO_DEL_ROTULO);
-  const { escala } = hecho;
+  const libre = { ancho: zona.ancho - MARGEN.antes - MARGEN.despues, alto: zona.alto - MARGEN.antes - MARGEN.despues };
+  const automatica = escalaQueCabe(ancho, alto, libre.ancho, libre.alto);
+  const escala = e.escala === 'auto' ? automatica : e.escala;
   const nombreDelPapel = e.papel === 'doble_carta' ? 'doble carta' : '90 × 60 cm';
-  if (!hecho.cabe || escala === null) {
-    return { laminas: [], escala: null, motivo: escala === null ? `La planta no cabe en ${nombreDelPapel}` : `A 1:${escala} no cabe en ${nombreDelPapel}` };
+  if (escala === null || automatica === null || escala < automatica) {
+    return { laminas: [], escala: null, motivo: escala === null || automatica === null ? `La planta no cabe en ${nombreDelPapel}` : `A 1:${escala} no cabe en ${nombreDelPapel}` };
   }
-  const origen = hecho.origen;
+  const k = unidadesPorMetroEn(escala);
+  const origen: Punto = [zona.x + MARGEN.antes + Math.max(0, (libre.ancho - ancho * k) / 2), zona.y + MARGEN.antes + Math.max(0, (libre.alto - alto * k) / 2)];
   const l = lienzoDe(e, planta, medida, escala, origen);
+  // El rótulo aparta su lugar antes que la capa; si sobra hoja baja un poco, para no estorbar a lo que rodea la planta.
+  const titulo = rotuloEnRenglon(origen[0], Math.min(origen[1] + alto * k + ROTULO.bajo, zona.y + zona.alto - 12), e, escala);
+  l.sitio.ocupar(titulo.caja);
   const fondoYCapa = [...fondoDe(l, medida), ...d.capa(l)];
-  const primera: Nodo[] = [g({ className: 'planta' }, fondoYCapa), ...rotulo(zona.x + 16, zona.y + 6, e.datos, escala)];
+  const primera: Nodo[] = [g({ className: 'planta' }, fondoYCapa), ...titulo.nodos];
 
   const x = zona.x + zona.ancho + 20;
   const util = columna - 60;

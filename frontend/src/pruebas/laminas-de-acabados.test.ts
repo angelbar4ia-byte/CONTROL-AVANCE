@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { AcabadosDeLamina, CaraDeAcabados } from '@/api/generado/modelo';
 import { corridas, figura, laminaDeAcabados, sena, tablasDeAcabados } from '@/cuantificador/laminas/aca';
-import { anchoDe, LETRA_MINIMA } from '@/cuantificador/laminas/letra';
+import { anchoDe, LETRA_MINIMA, partir } from '@/cuantificador/laminas/letra';
 
-import { cajasDeLaPlanta, casa, encimados, seTocan, textos, VISTAS } from './casa-de-laminas';
+import { cajasDeLaPlanta, casa, encimados, seTocan, textos, todos, VISTAS } from './casa-de-laminas';
 
 const cara = (x1: number, y1: number, x2: number, y2: number, nx: number, ny: number, muro: number, mas: Partial<CaraDeAcabados> = {}): CaraDeAcabados => ({
   x1, y1, x2, y2, nx, ny, muro, fachada: false, azulejo: false, propia: false, ...mas,
@@ -90,6 +90,21 @@ describe('lámina de acabados (ACA)', () => {
     const tablas = tablasDeAcabados({ ...aca, columnas, filas: [fila], total: fila }, true);
     expect(tablas.slice(3).map((t) => t.columnas.map((c) => c.titulo))).toEqual([['Espacio', 'Piso', 'Techo', 'A', 'B', 'C', 'D', 'E', 'F'], ['Espacio', 'G', 'H']]);
     for (const c of tablas[3]!.columnas) expect(anchoDe(c.titulo, 20)).toBeLessThan(200);
+  });
+
+  it('el número de una capa no se separa de su nombre al partir el renglón', () => {
+    const [, muros] = tablasDeAcabados(aca, false);
+    const capas = muros!.filas[1]![1] as string;
+    for (const ancho of [120, 180, 260, 340]) for (const renglon of partir(capas, 22, ancho)) expect(renglon).not.toMatch(/(^|· )\d+$/);
+    expect(partir(capas, 22, 2000)).toEqual(['1 Repello · 2 Azulejo hasta 2.10 m']);
+  });
+
+  it('el rótulo de la planta va debajo de ella, en un renglón, y no le quita escala', () => {
+    const r = laminaDeAcabados(entrada());
+    const nodos = r.laminas[0]!.nodos;
+    const rotulo = nodos.flatMap(todos).filter((x) => x.texto !== undefined && /^PLANTA|^Escala 1:/.test(x.texto));
+    expect(rotulo.map((x) => x.a.y)).toEqual([rotulo[0]!.a.y, rotulo[0]!.a.y]);
+    expect(r.escala).toBe(50);
   });
 
   it('sin acabados dice por qué no sale', () => {

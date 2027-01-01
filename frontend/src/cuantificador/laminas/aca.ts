@@ -26,17 +26,18 @@ export function figura(cual: Figura, numero: number | null | undefined, x: numbe
   return [forma, t(x, y + (cual === 'muro' ? 13 : 8), escrito, 22, { ancla: 'middle', peso: 600 })];
 }
 
-/** Las señas de piso, en orden de número: dos rejillas, rayas cortadas, puntos y rayas. No son el despiece. */
+/** Las señas de piso, en orden de número: rejilla, rayas, cortadas, puntos y más rayas. La rejilla chica va de las últimas: pesa más que los muros. No
+ * son el despiece. */
 const SENAS: readonly { readonly grados: readonly number[]; readonly paso: number; readonly clase: string; readonly puntos?: boolean }[] = [
   { grados: [0, 90], paso: 40, clase: 'sena' },
-  { grados: [0, 90], paso: 22, clase: 'sena' },
+  { grados: [45], paso: 26, clase: 'sena' },
   { grados: [0], paso: 24, clase: 'sena-guion' },
   { grados: [], paso: 28, clase: 'sena-punto', puntos: true },
-  { grados: [45], paso: 22, clase: 'sena' },
-  { grados: [-45], paso: 22, clase: 'sena' },
+  { grados: [-45], paso: 26, clase: 'sena' },
+  { grados: [90], paso: 22, clase: 'sena' },
+  { grados: [0], paso: 18, clase: 'sena' },
   { grados: [45, -45], paso: 40, clase: 'sena' },
-  { grados: [90], paso: 18, clase: 'sena' },
-  { grados: [0], paso: 14, clase: 'sena' },
+  { grados: [0, 90], paso: 22, clase: 'sena' },
   { grados: [45], paso: 46, clase: 'sena-guion' },
 ];
 
@@ -240,7 +241,8 @@ export function tablasDeAcabados(aca: AcabadosDeLamina, cantidades: boolean): Ta
   const figuras = (titulo: string, vacia: string, que: string, cual: Figura, filas: AcabadosDeLamina['pisos']): Tabla => ({
     titulo, vacia,
     columnas: [{ titulo: '', ancho: cual === 'piso' ? 170 : 90 }, { titulo: que, ancho: cual === 'piso' ? 620 : 700 }, { titulo: 'Dónde' }],
-    filas: filas.map((f) => [muestra(cual, f.numero), f.capas.join(' · '), f.donde.join(', ')]),
+    // El número de cada capa no se separa de su nombre al partir el renglón.
+    filas: filas.map((f) => [muestra(cual, f.numero), f.capas.map((c) => c.replace(/^(\d+) /, '$1\u00a0')).join(' · '), f.donde.join(', ')]),
   });
   const tablas = [
     figuras('Pisos', 'No hay acabados de piso en esta hoja.', 'Acabado', 'piso', aca.pisos),
