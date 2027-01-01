@@ -17,6 +17,7 @@ import { cajasDeLinea, componerConFondo, nombresDeCuartos, type Lienzo } from '.
 import { t, type Celda, type Tabla } from './hoja';
 import { anchoDe } from './letra';
 import { seTocan, type CajaDeRotulo } from './lugares';
+import { unidadesPorMetroEn } from './papel';
 
 export type Servicio = 'hidraulica' | 'sanitaria';
 
@@ -127,7 +128,9 @@ function pastilla(l: Lienzo, texto: string, clase: string, a: Punto, b: Punto): 
   const normal: Punto = [-(b[1] - a[1]) / largo, (b[0] - a[0]) / largo];
   // Lo que hay que apartarse del tubo para no tocarlo, según hacia dónde corre.
   const junto = (Math.abs(normal[0]) * w + Math.abs(normal[1]) * PASTILLA) / 2 + 9;
-  const lugares = [0, 22, 50, 80].flatMap((mas) =>
+  // Más grande que 1:50, los muebles ocupan más papel: la pastilla puede tener que apartarse más para librarlos.
+  const masLejos = l.k > unidadesPorMetroEn(50) ? [120, 160, 200] : [];
+  const lugares = [0, 22, 50, 80, ...masLejos].flatMap((mas) =>
     [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92].flatMap((f) =>
       [-1, 1].map((s): Punto => [a[0] + (b[0] - a[0]) * f + normal[0] * s * (junto + mas), a[1] + (b[1] - a[1]) * f + normal[1] * s * (junto + mas)]),
     ),

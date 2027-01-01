@@ -102,6 +102,11 @@ describe('láminas de instalaciones', () => {
     expect(Math.abs(deArriba[0]!.x1 - deArriba[1]!.x1)).toBeCloseTo(12);
   });
 
+  it('en 90 × 60 cm, donde los muebles ocupan más papel, cada ramal sigue diciendo su diámetro', () => {
+    const r = laminaDeAgua(entrada({ papel: 'noventa_por_sesenta' }));
+    expect(planta(r.laminas[0]!.nodos).filter((x) => x.texto?.endsWith('"'))).toHaveLength(4);
+  });
+
   it('la caliente va cortada y cada ramal de drenaje lleva su trazo', () => {
     expect(claseDeTubo('hidraulica', { clase: 'af', principal: false, estilo: 0 })).not.toContain('i-corte');
     expect(claseDeTubo('hidraulica', { clase: 'ac', principal: false, estilo: 1 })).toContain('i-corte');
