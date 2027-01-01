@@ -5,10 +5,10 @@ import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestru
  * solo hacia el origen más cercano de su servicio en la hoja, ajustable a mano.
  *
  *  1. La salida eléctrica se ve como artefacto (salida con ducto, ranura, cableado y placa, cada uno un concepto) y trae su ducto y su cableado «automáticos».
- *  2. Mover el codo, ajustar vértices (pasa a «a mano» y nadie lo rehace) y volver a trazar (vuelve a «automático»).
+ *  2. Ajustar vértices (pasa a «a mano» y nadie lo rehace), volver a trazar (vuelve a «automático») y pasar el arco al otro lado.
  *  3. Mover la salida con la API de trazos rehace el recorrido automático; quitar el origen quita los recorridos automáticos, y volver a marcarlo los trae de nuevo.
  *  4. Costos lee los orígenes y los recorridos sin botones de edición.
- *  5. Con muros en la hoja el recorrido SIGUE LOS MUROS (camino más corto por la red de tramos y nodos); a mano nunca se sobrescribe y «volver a trazar» lo rehace por muros.
+ *  5. La eléctrica va por circuitos (0243): en arco por la losa, así que los muros de la hoja no la cambian; a mano nunca se sobrescribe y «volver a trazar» vuelve al arco.
  *
  * La salida, el punto y el origen se crean por la API (el punto del plano se elige en el visor, que otros specs ya cubren). No crea castillos: no usa rangos de `altoPropio`.
  */
@@ -40,6 +40,14 @@ async function preparar(request: Parameters<typeof llamarApi>[0], prefijo: strin
   return { obra, actividad: actividad!, plano, zona, nombre, url, urlOrigenes, origen, salida, puntoDeLaSalida };
 }
 
+/** Un arco de la salida (`de`) a la caja de la que cuelga (`a`): 13 puntos que empiezan y terminan en ellos y se apartan de la recta. */
+function esArco(linea: number[][], de: number[], a: number[]) {
+  expect(linea).toHaveLength(13);
+  expect([linea[0], linea[12]]).toEqual([de, a]);
+  const medio = linea[6]!;
+  expect(Math.hypot(medio[0]! - (de[0]! + a[0]!) / 2, medio[1]! - (de[1]! + a[1]!) / 2)).toBeGreaterThan(0.1);
+}
+
 type Fila = { id: string; elemento_clave: string; trazado: 'auto' | 'manual'; trazo_id: string; salidas_conectadas: string[] };
 
 test.describe('Cuantificador · recorrido autotrazado de las instalaciones', () => {
@@ -48,8 +56,8 @@ test.describe('Cuantificador · recorrido autotrazado de las instalaciones', () 
   test('la salida eléctrica trae su ducto y su cableado automáticos; se ajustan a mano y se vuelven a trazar', async ({ page, request }) => {
     const { obra, actividad, plano, nombre, url, salida } = await preparar(request, 'AT');
     expect(salida.autotrazo.recorridos).toHaveLength(2);
-    // La hoja no tiene muros: no hay por dónde rutear, el recorrido sale con un codo y se avisa.
-    expect(salida.autotrazo.aviso).toContain('no tiene muros');
+    // La eléctrica va en arco por la losa: que la hoja no tenga muros no es un problema y no se avisa.
+    expect(salida.autotrazo.aviso).toBeNull();
     const lista = async () => llamarApi<Fila[]>(request, 'control', 'GET', url);
     expect((await lista()).filter((x) => x.elemento_clave.startsWith('REC-')).map((x) => x.trazado)).toEqual(['auto', 'auto']);
 
@@ -86,8 +94,8 @@ test.describe('Cuantificador · recorrido autotrazado de las instalaciones', () 
     await ducto.getByRole('button', { name: /^Volver a trazar/ }).click();
     await expect(ducto.getByTestId('recorrido-autotrazado')).toHaveAttribute('data-trazado', 'auto');
     await expect.poll(async () => (await lista()).find((x) => x.id === recorrido.id)?.trazado).toBe('auto');
-    // Mover el codo lo deja automático y de otro lado.
-    await ducto.getByRole('button', { name: /^Mover el codo/ }).click();
+    // El arco del otro lado lo deja automático.
+    await ducto.getByRole('button', { name: /^Arco del otro lado/ }).click();
     await expect(ducto.getByTestId('recorrido-autotrazado')).toHaveAttribute('data-trazado', 'auto');
   });
 
@@ -100,12 +108,12 @@ test.describe('Cuantificador · recorrido autotrazado de las instalaciones', () 
       return r.features.find((f) => f.id === trazoId)!.geometry.coordinates;
     };
     const [primero] = await recorridos();
-    expect(await geometria(primero!.trazo_id)).toEqual([[2, 3], [10, 3], [10, 0]]);
+    esArco(await geometria(primero!.trazo_id), [2, 3], [10, 0]);
 
     // Mover la salida 3 hacia abajo: la línea automática sigue a la salida.
     const movido = await solicitarApi(request, 'control', 'POST', '/trazos/transformar', { trazo_ids: [puntoDeLaSalida], dx: '0', dy: '-3' });
     expect(movido.ok()).toBeTruthy();
-    expect(await geometria(primero!.trazo_id)).toEqual([[2, 0], [10, 0]]);
+    esArco(await geometria(primero!.trazo_id), [2, 0], [10, 0]);
 
     // Costos ve el origen y el recorrido sin botones de edición.
     await page.setViewportSize({ width: 1280, height: 1000 });
@@ -131,19 +139,18 @@ test.describe('Cuantificador · recorrido autotrazado de las instalaciones', () 
     expect((await recorridos()).map((x) => x.trazado)).toEqual(['auto', 'auto']);
   });
 
-  test('con muros en la hoja el recorrido sigue los muros; lo ajustado a mano se respeta hasta volver a trazar', async ({ request }) => {
-    const { plano, url, salida, puntoDeLaSalida } = await preparar(request, 'AR');
-    // Sin muros todavía: codo y aviso.
-    expect(salida.autotrazo.aviso).toContain('no tiene muros');
+  test('los muros de la hoja no cambian el arco; lo ajustado a mano se respeta hasta volver a trazar', async ({ request }) => {
+    const { plano, url, puntoDeLaSalida } = await preparar(request, 'AR');
     const recorridos = async () => (await llamarApi<Fila[]>(request, 'control', 'GET', url)).filter((x) => x.elemento_clave.startsWith('REC-'));
     const geometria = async (trazoId: string) => {
       const r = await llamarApi<{ features: { id: string; geometry: { coordinates: number[][] } }[] }>(request, 'control', 'GET', `/planos/${plano.id}/trazos`);
       return r.features.find((f) => f.id === trazoId)!.geometry.coordinates;
     };
     const [ducto] = (await recorridos()).filter((x) => x.elemento_clave === 'REC-DUC');
-    expect(await geometria(ducto!.trazo_id)).toEqual([[2, 3], [10, 3], [10, 0]]);
+    const arco = await geometria(ducto!.trazo_id);
+    esArco(arco, [2, 3], [10, 0]);
 
-    // Tres muros: sur (0,0)-(12,0), oeste (0,0)-(0,8) y este (12,0)-(12,8). La salida (2,3) queda junto al oeste y el origen (10,0) sobre el sur.
+    // Tres muros: sur (0,0)-(12,0), oeste (0,0)-(0,8) y este (12,0)-(12,8). La línea va por la losa: no baja a ellos.
     for (const [d, h] of [[[0, 0], [12, 0]], [[0, 0], [0, 8]], [[12, 0], [12, 8]]] as const) {
       await llamarApi(request, 'control', 'POST', `/planos/${plano.id}/red-de-muros/tramos`, {
         version_plano: 1,
@@ -153,11 +160,9 @@ test.describe('Cuantificador · recorrido autotrazado de las instalaciones', () 
         enlaces: [],
       });
     }
-    // Un recorrido ajustado a mano no se sobrescribe; «volver a trazar» lo rehace y ahora sigue los muros.
-    const rutaPorMuros = [[2, 3], [0, 3], [0, 0], [10, 0]];
     const volver = await llamarApi<Fila>(request, 'control', 'POST', `/recorridos-de-instalacion/${ducto!.id}/volver-a-trazar`, {});
     expect(volver.trazado).toBe('auto');
-    expect(await geometria(ducto!.trazo_id)).toEqual(rutaPorMuros);
+    expect(await geometria(ducto!.trazo_id)).toEqual(arco);
 
     // Ajustarlo a mano lo deja como se pidió y mover la salida no lo toca.
     await llamarApi(request, 'control', 'PUT', `/recorridos-de-instalacion/${ducto!.id}/vertices`, { vertices: [[2, 3], [2, 5], [10, 5], [10, 0]] });
@@ -165,6 +170,6 @@ test.describe('Cuantificador · recorrido autotrazado de las instalaciones', () 
     expect(movido.ok()).toBeTruthy();
     expect(await geometria(ducto!.trazo_id)).toEqual([[2, 3], [2, 5], [10, 5], [10, 0]]);
     await llamarApi(request, 'control', 'POST', `/recorridos-de-instalacion/${ducto!.id}/volver-a-trazar`, {});
-    expect(await geometria(ducto!.trazo_id)).toEqual([[2, 2.5], [0, 2.5], [0, 0], [10, 0]]);
+    esArco(await geometria(ducto!.trazo_id), [2, 2.5], [10, 0]);
   });
 });
