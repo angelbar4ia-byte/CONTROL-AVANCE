@@ -495,7 +495,8 @@ class InstanciarProgramaPeticion(BaseModel):
 
 
 class SucesoraDeEdicionRespuesta(BaseModel):
-    """Qué le pasa a una actividad que depende de la que se movió."""
+    """Qué le pasa a una actividad que depende de la editada, o a la editada misma si
+    cambiaron sus vínculos."""
 
     actividad_id: UUID
     inicio_anterior: date
@@ -572,7 +573,10 @@ class ActividadEnRutaRespuesta(BaseModel):
     )
     sucesoras: list[SucesoraDeEdicionRespuesta] = Field(
         default_factory=list,
-        description="Solo al editar: qué les pasó a las que dependen de ella.",
+        description=(
+            "Solo al editar: qué les pasó a las que dependen de ella. Si cambiaron sus "
+            "vínculos y eso la mueve o la movería, ella va primero."
+        ),
     )
 
     @classmethod
@@ -1083,7 +1087,15 @@ class ProgramacionActividadPeticion(BaseModel):
             "contratista se queda, porque cambia con una reprogramación."
         ),
     )
-    dependencias: list[DependenciaDTO] | None = None
+    dependencias: list[DependenciaDTO] | None = Field(
+        default=None,
+        description=(
+            "De quién depende. Si no se manda el inicio, la actividad se recorre al día en "
+            "que la dejan sus predecesoras nuevas; si le sobra lugar o se queda sin ellas, "
+            "conserva el que se capturó. La asignada, la que ya empezó y la de arranque fijo "
+            "no se mueven: solo se avisa."
+        ),
+    )
     tramos: list[TramoDTO] | None = Field(
         default=None,
         description=(
@@ -1538,9 +1550,10 @@ async def editar_programacion_actividad(
     ctx: ContextoActual,
 ) -> ActividadEnRutaRespuesta:
     """Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,
-    solo las fechas. Al mover una fecha o cambiar la duración se recorren las que
-    dependen de ella, salvo las asignadas y las que se refuercen. Cada edición queda en
-    la bitácora del programa. El recálculo de la ruta va en la misma transacción."""
+    solo las fechas. Al mover una fecha o cambiar la duración o los vínculos se recorren
+    las que dependen de ella, salvo las asignadas y las que se refuercen. Cada edición
+    queda en la bitácora del programa. El recálculo de la ruta va en la misma
+    transacción."""
     return ActividadEnRutaRespuesta.desde_dominio(
         await caso_uso.ejecutar(
             _comando_de_edicion(actividad_id, peticion, ctx)
@@ -1562,7 +1575,7 @@ async def previa_de_programacion_actividad(
     ctx: ContextoActual,
 ) -> list[SucesoraDeEdicionRespuesta]:
     """El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles
-    reforzar antes de guardar."""
+    reforzar antes de guardar. Si cambian los vínculos, incluye a la propia actividad."""
     return [
         SucesoraDeEdicionRespuesta.desde_dominio(s)
         for s in await caso_uso.simular(_comando_de_edicion(actividad_id, peticion, ctx))

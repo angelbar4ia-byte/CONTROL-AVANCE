@@ -197,7 +197,7 @@ export function cambiosDeProgramacion(
 }
 
 /**
- * Los cambios con el refuerzo de las que dependen, además del de la propia actividad.
+ * Los cambios con lo que se reforzó al confirmar, además de lo que traía el formulario.
  */
 export function conRefuerzos(
   cambios: ProgramacionActividadPeticion,
@@ -209,15 +209,25 @@ export function conRefuerzos(
   }));
   return nuevos.length === 0
     ? cambios
-    : { ...cambios, refuerzos: [...(cambios.refuerzos ?? []), ...nuevos] };
+    : {
+        ...cambios,
+        refuerzos: [
+          ...(cambios.refuerzos ?? []).filter((r) => !(r.actividad_id in reforzadas)),
+          ...nuevos,
+        ],
+      };
 }
 
-/** ¿Este cambio puede mover a las que dependen? Entonces se pregunta antes de guardar. */
+/**
+ * ¿Este cambio puede mover a las que dependen, o a ella misma si cambian sus vínculos?
+ * Entonces se pregunta antes de guardar.
+ */
 export function mueveDependientes(cambios: ProgramacionActividadPeticion): boolean {
   return Boolean(
     cambios.fecha_inicio ??
       cambios.fecha_termino ??
       cambios.duracion_dias ??
+      cambios.dependencias ??
       cambios.tramos ??
       cambios.refuerzos,
   );

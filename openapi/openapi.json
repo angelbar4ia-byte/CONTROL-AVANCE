@@ -8827,7 +8827,7 @@
           "programacion"
         ],
         "summary": "Ajustar fechas, duración y dependencias de una actividad",
-        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Al mover una fecha o cambiar la duración se recorren las que\ndependen de ella, salvo las asignadas y las que se refuercen. Cada edición queda en\nla bitácora del programa. El recálculo de la ruta va en la misma transacción.",
+        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Al mover una fecha o cambiar la duración o los vínculos se recorren\nlas que dependen de ella, salvo las asignadas y las que se refuercen. Cada edición\nqueda en la bitácora del programa. El recálculo de la ruta va en la misma\ntransacción.",
         "operationId": "editar_programacion_actividad_api_v1_actividades__actividad_id__programacion_patch",
         "security": [
           {
@@ -8885,7 +8885,7 @@
           "programacion"
         ],
         "summary": "Qué les pasaría a las que dependen de esta actividad",
-        "description": "El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles\nreforzar antes de guardar.",
+        "description": "El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles\nreforzar antes de guardar. Si cambian los vínculos, incluye a la propia actividad.",
         "operationId": "previa_de_programacion_actividad_api_v1_actividades__actividad_id__programacion_previa_post",
         "security": [
           {
@@ -43247,7 +43247,7 @@
             },
             "type": "array",
             "title": "Sucesoras",
-            "description": "Solo al editar: qué les pasó a las que dependen de ella."
+            "description": "Solo al editar: qué les pasó a las que dependen de ella. Si cambiaron sus vínculos y eso la mueve o la movería, ella va primero."
           }
         },
         "type": "object",
@@ -103982,7 +103982,8 @@
                 "type": "null"
               }
             ],
-            "title": "Dependencias"
+            "title": "Dependencias",
+            "description": "De quién depende. Si no se manda el inicio, la actividad se recorre al día en que la dejan sus predecesoras nuevas; si le sobra lugar o se queda sin ellas, conserva el que se capturó. La asignada, la que ya empezó y la de arranque fijo no se mueven: solo se avisa."
           },
           "tramos": {
             "anyOf": [
@@ -114410,7 +114411,7 @@
           "cuadrillas_sugeridas"
         ],
         "title": "SucesoraDeEdicionRespuesta",
-        "description": "Qué le pasa a una actividad que depende de la que se movió."
+        "description": "Qué le pasa a una actividad que depende de la editada, o a la editada misma si\ncambiaron sus vínculos."
       },
       "SugerenciaDeCaras": {
         "properties": {

@@ -48,6 +48,6 @@ export interface ActividadEnRutaRespuesta {
   cuadrillas?: number;
   /** Quién la tiene asignada en esta obra: sus fechas cambian con una reprogramación. Vacío = nadie. */
   contratista?: ActividadEnRutaRespuestaContratista;
-  /** Solo al editar: qué les pasó a las que dependen de ella. */
+  /** Solo al editar: qué les pasó a las que dependen de ella. Si cambiaron sus vínculos y eso la mueve o la movería, ella va primero. */
   sucesoras?: SucesoraDeEdicionRespuesta[];
 }

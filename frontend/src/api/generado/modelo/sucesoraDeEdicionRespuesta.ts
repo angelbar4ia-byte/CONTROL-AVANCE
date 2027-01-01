@@ -11,7 +11,8 @@ import type { SucesoraDeEdicionRespuestaMotivo } from "./sucesoraDeEdicionRespue
 import type { SucesoraDeEdicionRespuestaCuadrillasSugeridas } from "./sucesoraDeEdicionRespuestaCuadrillasSugeridas";
 
 /**
- * Qué le pasa a una actividad que depende de la que se movió.
+ * Qué le pasa a una actividad que depende de la editada, o a la editada misma si
+cambiaron sus vínculos.
  */
 export interface SucesoraDeEdicionRespuesta {
   actividad_id: string;
