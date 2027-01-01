@@ -139,20 +139,20 @@ select :org_id, :'proto_esp_id', n.id, 'concepto', c.descripcion, 'N-' || c.clav
 from concepto c, prototipo_nodo n
 where c.org_id = :org_id and c.clave = 'E2E-EXC' and n.prototipo_id = :'proto_esp_id' and n.tipo = 'nivel';
 
--- Calendario del año en curso y ancla de semana (§3.1). Sin el ancla el sistema
--- no sabe qué semana es y se niega a numerarlas: la estimación (§11.3 E) lo
--- dice con «Nadie ha fijado el ancla de semana». Se ancla a la semana que
--- contiene HOY, no a una fija, para que la semilla sirva en cualquier fecha.
-select app.generar_calendario(:org_id::uuid, 'obra'::tipo_semana,
-                              extract(year from current_date)::smallint);
-select app.generar_calendario(:org_id::uuid, 'ordinaria'::tipo_semana,
-                              extract(year from current_date)::smallint);
+-- Calendario y ancla de semana (§3.1). Sin el ancla el sistema no sabe qué
+-- semana es y se niega a numerarlas: la estimación (§11.3 E) lo dice con «Nadie
+-- ha fijado el ancla de semana». Se ancla a la semana que contiene HOY, no a una
+-- fija, para que la semilla sirva en cualquier fecha. Los primeros días de enero
+-- esa semana todavía es del año anterior, y por eso se generan los dos.
+select app.generar_calendario(:org_id::uuid, tipo::tipo_semana, anio::smallint)
+  from unnest(array['obra', 'ordinaria']) as tipo,
+       generate_series(extract(year from current_date)::integer - 1,
+                       extract(year from current_date)::integer) as anio;
 
 insert into ancla_semana (org_id, tipo, anio, semana, fijada_por)
 select :org_id, c.tipo, c.anio, c.semana, :'ctrl_id'
 from calendario c
 where c.org_id = :org_id
-  and c.anio = extract(year from current_date)::smallint
   and current_date between c.fecha_inicio and c.fecha_fin;
 
 -- Obras ya existentes, una por workflow, para que cada E2E sea independiente.
