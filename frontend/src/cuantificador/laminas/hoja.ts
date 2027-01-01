@@ -165,7 +165,11 @@ export interface Columna {
   readonly derecha?: boolean;
 }
 
-export type Celda = string | { readonly muestra: 'castillo' | 'tabique' | 'cantera' | 'sillar' | 'block' | 'concreto' | null };
+export type Celda =
+  | string
+  | { readonly muestra: 'castillo' | 'tabique' | 'cantera' | 'sillar' | 'block' | 'concreto' | null }
+  /** Una figura o un símbolo; `(x, y)` es la esquina de arriba a la izquierda de la celda. */
+  | { readonly dibujo: (x: number, y: number) => readonly Nodo[]; readonly alto?: number };
 
 export interface Tabla {
   readonly titulo: string;
@@ -184,7 +188,8 @@ const sangriaDe = (tabla: Tabla, i: number): number => (!tabla.columnas[i]!.dere
 function altosDeFila(tabla: Tabla, anchos: readonly number[]): { alto: number; renglones: string[][] }[] {
   return tabla.filas.map((fila) => {
     const renglones = fila.map((celda, i) => (typeof celda === 'string' ? partir(celda, TAM, anchos[i]! - 16 - sangriaDe(tabla, i)) : []));
-    return { alto: Math.max(1, ...renglones.map((r) => r.length)) * RENGLON + 12, renglones };
+    const dibujos = fila.map((c) => (typeof c !== 'string' && 'dibujo' in c ? (c.alto ?? 0) : 0));
+    return { alto: Math.max(Math.max(1, ...renglones.map((r) => r.length)) * RENGLON + 12, ...dibujos), renglones };
   });
 }
 
@@ -198,14 +203,20 @@ export function anchosDe(tabla: Tabla, ancho: number): number[] {
 export function dibujaTabla(tabla: Tabla, x: number, y: number, ancho: number, hasta: number): { nodos: Nodo[]; yFin: number; resto: Tabla | null } {
   const anchos = anchosDe(tabla, ancho);
   const filas = altosDeFila(tabla, anchos);
-  const cabeza = 44 + 40;
+  // Los títulos de columna que no caben en un renglón se parten hacia arriba.
+  const titulos = tabla.columnas.map((c, i) => partir(c.titulo, 20, anchos[i]! - 8 - sangriaDe(tabla, i)));
+  const deMas = (Math.max(1, ...titulos.map((r) => r.length)) - 1) * 24;
+  const cabeza = 44 + 40 + deMas;
   const primera = filas[0]?.alto ?? RENGLON + 12;
   if (y + cabeza + primera > hasta) return { nodos: [], yFin: y, resto: tabla };
   const s: Nodo[] = [t(x, y + 30, tabla.titulo, 30, { peso: 600 })];
-  let yy = y + 70;
+  let yy = y + 70 + deMas;
   let cx = x;
   tabla.columnas.forEach((c, i) => {
-    s.push(t(c.derecha ? cx + anchos[i]! - 8 : cx + 4 + sangriaDe(tabla, i), yy, c.titulo, 20, { clase: 'gris-t', ...(c.derecha ? { ancla: 'end' as const } : {}) }));
+    titulos[i]!.forEach((r, k) => {
+      const ay = yy - (titulos[i]!.length - 1 - k) * 24;
+      s.push(t(c.derecha ? cx + anchos[i]! - 8 : cx + 4 + sangriaDe(tabla, i), ay, r, 20, { clase: 'gris-t', ...(c.derecha ? { ancla: 'end' as const } : {}) }));
+    });
     cx += anchos[i]!;
   });
   yy += 12;
@@ -226,7 +237,8 @@ export function dibujaTabla(tabla: Tabla, x: number, y: number, ancho: number, h
           const ax = columna.derecha ? cx + anchos[j]! - 8 : cx + 4 + sangriaDe(tabla, j);
           s.push(t(ax, yy + 30 + k * RENGLON, r, TAM, { ...(columna.derecha ? { ancla: 'end' as const } : {}), ...(j === 0 ? { peso: 600 as const } : {}) }));
         });
-      } else if (celda.muestra === 'castillo') s.push(rect(cx + 14, yy + 10, 24, 24, 'k-pieza'));
+      } else if ('dibujo' in celda) s.push(...celda.dibujo(cx, yy));
+      else if (celda.muestra === 'castillo') s.push(rect(cx + 14, yy + 10, 24, 24, 'k-pieza'));
       else {
         const cuadro: [number, number][] = [[cx + 4, yy + 9], [cx + 58, yy + 9], [cx + 58, yy + 34], [cx + 4, yy + 34]];
         if (celda.muestra) s.push(...achurado(cuadro, celda.muestra));

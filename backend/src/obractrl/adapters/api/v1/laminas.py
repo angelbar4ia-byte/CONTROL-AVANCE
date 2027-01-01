@@ -127,6 +127,131 @@ class CorteDelMuro(BaseModel):
     capas_b: list[str]
 
 
+class FiguraDeAcabado(BaseModel):
+    numero: int = Field(description="El número de su figura: el mismo número es el mismo acabado en toda la hoja.")
+    capas: list[str] = Field(description="Lo que lleva, de la base al acabado.")
+    donde: list[str]
+
+
+class CuartoDeAcabados(BaseModel):
+    nombre: str
+    x: float
+    y: float
+    contorno: list[list[tuple[float, float]]] = Field(description="A paño, en unidades de plano: el exterior y sus huecos.")
+    piso: int | None = None
+    muro: int | None = Field(default=None, description="El muro que más m² tiene en el cuarto.")
+    techo: int | None = None
+
+
+class SubzonaDeAcabados(BaseModel):
+    nombre: str
+    x: float
+    y: float
+    contorno: list[list[tuple[float, float]]]
+    piso: int | None = None
+
+
+class CaraDeAcabados(BaseModel):
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    nx: float = Field(description="Hacia donde mira la cara (vector unitario en el plano).")
+    ny: float
+    muro: int
+    fachada: bool
+    azulejo: bool
+    propia: bool = Field(description="Lleva su propio triángulo: no es la de la etiqueta de su cuarto.")
+
+
+class RenglonDeAcabados(BaseModel):
+    espacio: str
+    piso: Decimal | None = None
+    techo: Decimal | None = None
+    capas: list[Decimal | None] = Field(default_factory=list, description="En el orden de `columnas`.")
+
+
+class AcabadosDeLamina(BaseModel):
+    motivo: str | None = Field(default=None, description="Por qué no hay lámina de acabados.")
+    pisos: list[FiguraDeAcabado]
+    muros: list[FiguraDeAcabado]
+    techos: list[FiguraDeAcabado]
+    cuartos: list[CuartoDeAcabados]
+    subzonas: list[SubzonaDeAcabados]
+    caras: list[CaraDeAcabados]
+    columnas: list[str]
+    filas: list[RenglonDeAcabados]
+    total: RenglonDeAcabados
+    notas: list[str]
+
+
+class PiezaDeInstalacion(BaseModel):
+    trazo_id: UUID
+    x: float
+    y: float
+    giro: float = 0.0
+    simbolo: str | None = Field(default=None, description="El del artefacto; vacío en una salida suelta.")
+    tipo: str | None = None
+    nombre: str
+    aparato: str | None = Field(default=None, description="El de una salida suelta de la zona.")
+
+
+class TramoDeInstalacion(BaseModel):
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    clase: Literal["af", "ac", "dr", "ch", "td"]
+    principal: bool = Field(description="De una línea principal.")
+    rotulo: str = Field(description="El diámetro del ramal o las letras de la línea.")
+    estilo: int = Field(description="Cuál de los tubos de la tabla (sin contar las líneas principales).")
+    carril: int = Field(description="0: sobre su línea; 1, -1…: corrido a un lado para no encimarse con otro tubo.")
+    recorridos: list[int] = Field(description="Los ramales que pasan por el tramo.")
+
+
+class TuboDeInstalacion(BaseModel):
+    clase: Literal["af", "ac", "dr", "ch", "td"]
+    principal: bool
+    estilo: int
+    texto: str
+    diametro: str | None = None
+    metros: Decimal | None = Field(default=None, description="Lo trazado más sus subidas; vacío si algún tramo no se puede medir.")
+
+
+class MuebleDeInstalacion(BaseModel):
+    nombre: str
+    simbolo: str | None = None
+    aparato: str | None = None
+    tipo: str | None = None
+    fria: str | None = None
+    caliente: str | None = None
+    desague: str | None = None
+    piezas: int
+
+
+class OrigenDeLamina(BaseModel):
+    letra: str
+    x: float
+    y: float
+
+
+class InstalacionDeLamina(BaseModel):
+    motivo: str | None = None
+    piezas: list[PiezaDeInstalacion]
+    tramos: list[TramoDeInstalacion]
+    tubos: list[TuboDeInstalacion]
+    muebles: list[MuebleDeInstalacion]
+    origenes: list[OrigenDeLamina]
+    notas: list[str]
+
+
+class InstalacionesDeLamina(BaseModel):
+    hay_gas: bool = Field(description="La hoja tiene gas trazado, que todavía no tiene lámina.")
+    electrica: InstalacionDeLamina
+    hidraulica: InstalacionDeLamina
+    sanitaria: InstalacionDeLamina
+
+
 class LaminasRespuesta(BaseModel):
     plano_id: UUID
     version_plano: int
@@ -147,6 +272,8 @@ class LaminasRespuesta(BaseModel):
     vanos: list[VanoDeLaTabla] = Field(default_factory=list)
     cuartos: list[CuartoDeLamina] = Field(default_factory=list)
     corte: CorteDelMuro | None = None
+    acabados: AcabadosDeLamina | None = None
+    instalaciones: InstalacionesDeLamina | None = None
 
 
 class EjeAGuardar(BaseModel):

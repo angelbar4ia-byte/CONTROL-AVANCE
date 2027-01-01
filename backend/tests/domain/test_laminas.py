@@ -208,3 +208,12 @@ def test_de_frente_va_la_primera_pieza_que_da_al_exterior_y_si_ninguna_la_primer
     assert (fila.vano_de_frente, fila.exterior) == ("b", "izquierda")
     fila = filas_de_vanos([vano("a", None), vano("b", None)])[0]
     assert (fila.vano_de_frente, fila.exterior) == ("a", None)
+
+
+def test_las_claves_van_en_orden_natural() -> None:
+    def vano(clave: str) -> VanoDeLamina:
+        return VanoDeLamina(id=clave, clave=clave, tipo="puerta", ancho_m=Decimal("0.9"), alto_m=Decimal("2.1"), antepecho_m=Decimal(0), piezas=1)
+
+    assert [f.clave for f in filas_de_vanos([vano("PU-12"), vano("PU-5"), vano("PU-8")])] == ["PU-5", "PU-8", "PU-12"]
+    piezas = [PiezaDeLamina(c, "castillo", "A-1", piezas=Decimal(1)) for c in ("K-10", "K-2")]
+    assert [f.clave for f in filas_de_piezas(piezas, {})] == ["K-2", "K-10"]

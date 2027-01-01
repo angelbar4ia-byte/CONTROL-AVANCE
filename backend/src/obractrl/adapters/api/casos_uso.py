@@ -2017,6 +2017,11 @@ def obtener_armar_laminas(sesion: SesionRLS, ctx: ContextoActual) -> ArmarLamina
         planos=RepositorioPlanosSQL(sesion), laminas=RepositorioLaminasSQL(sesion), trazos=RepositorioTrazosSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion, elementos), elementos=elementos, castillos=obtener_gestionar_castillos_de_la_red(sesion, ctx),
         recintos=obtener_gestionar_recintos(sesion), capas=_medidor_de_capas(sesion), uow=UnidadDeTrabajoSQL(sesion),
+        acabados=_medidor_de_acabados(sesion), espacios=RepositorioAcabadosDeEspacioSQL(sesion), zonas=RepositorioZonasDeLosaSQL(sesion),
+        electricas=_instalacion_electrica_de_zona(sesion), hidrosanitarias=_instalacion_hidrosanitaria_de_zona(sesion),
+        gas=RepositorioInstalacionesDeGasDeZonaSQL(sesion), muebles=_lector_de_muebles(sesion), repo_muebles=RepositorioMueblesSQL(sesion),
+        artefactos=RepositorioArtefactosGeneralesSQL(sesion), origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion),
     )
 
 

@@ -15,6 +15,7 @@ import { partir } from './letra';
 import { claveDeLamina, type LaminaSinCajetin } from './lamina';
 import { escalaQueCabe, unidadesPorMetroEn, type Papel } from './papel';
 import { ALREDEDOR, dibujaPlanta, hayVanosEnDiagonal, medirPlanta, type DatosDePlanta } from './planta';
+import { rotuloEnRenglon } from './rotulo';
 import { dibujaCorte, dibujaSecciones, ESCALA_DE_SECCION, ESCALA_DEL_CORTE } from './secciones';
 
 export interface EntradaDeLamina {
@@ -118,7 +119,7 @@ function notasDe(datos: LaminasRespuesta, enDiagonal: boolean, sinDibujar: reado
   ];
 }
 
-/** El título de la planta y su escala gráfica; `(x, y)` es la esquina de arriba a la izquierda. */
+/** El título de la planta y su escala gráfica, apilados; `(x, y)` es la esquina de arriba a la izquierda. */
 function rotulo(x: number, y: number, datos: LaminasRespuesta, escala: number): Nodo[] {
   const k = unidadesPorMetroEn(escala);
   const largo = [2, 1, 0.5, 0.2].find((m) => m * k <= ROTULO.ancho) ?? 0.2;
@@ -203,7 +204,10 @@ export function laminaDeAlbanileria(e: EntradaDeLamina): ResultadoDeLamina {
     zona.y + ALREDEDOR.antes + Math.max(0, (libre.alto - alto * k) / 2),
   ];
   const enDiagonal = hayVanosEnDiagonal(planta);
-  const primera: Nodo[] = [g({ className: 'planta' }, dibujaPlanta(planta, escala, origen)), ...rotulo(zona.x + 16, zona.y + 6, e.datos, escala)];
+  // El rótulo va bajo las cotas, en un renglón como en las otras láminas; si no cabe ahí, apilado en la esquina.
+  const debajo = rotuloEnRenglon(origen[0], origen[1] + alto * k + ALREDEDOR.abajo + 40, e, escala);
+  const cabe = debajo.caja.y2 <= zona.y + zona.alto && debajo.caja.x2 <= zona.x + zona.ancho;
+  const primera: Nodo[] = [g({ className: 'planta' }, dibujaPlanta(planta, escala, origen)), ...(cabe ? debajo.nodos : rotulo(zona.x + 16, zona.y + 6, e.datos, escala))];
 
   // La columna de la derecha: tablas y, si caben debajo, los detalles. Lo que no cabe sigue en otra hoja.
   const x = zona.x + zona.ancho + 20;

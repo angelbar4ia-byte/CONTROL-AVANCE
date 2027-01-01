@@ -7,7 +7,7 @@ import type { Nodo } from '../dibujo/nodo';
 import { cajetin, medidasDeLaHoja } from './hoja';
 import type { Papel } from './papel';
 
-export type TipoDeLamina = 'ALB' | 'VAN';
+export type TipoDeLamina = 'ALB' | 'VAN' | 'ACA' | 'ELE' | 'HID' | 'SAN';
 
 export interface LaminaSinCajetin {
   readonly tipo: TipoDeLamina;

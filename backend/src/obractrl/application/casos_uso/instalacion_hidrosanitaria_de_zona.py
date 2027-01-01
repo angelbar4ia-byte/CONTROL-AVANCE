@@ -333,17 +333,18 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
             await self._resincronizar(zona["plano_id"])
             await self._uow.commit()
 
-    async def calculo(self, zona_id: UUID) -> dict[str, Any]:
-        """Las salidas y recorridos de la zona con la longitud de sus líneas, lo que resta cada recorrido, el estado de sus conceptos y lo que paga cada espacio. Una instalación con un dato
-        que no vale se devuelve con su `error` y sin cálculo."""
+    async def medido(self, zona_id: UUID) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """``(filas, lo calculado de cada una)`` de la zona: lo que mide cada salida y cada recorrido, sin conceptos propuestos ni partidas. Es la primera
+        parte de `calculo`; las láminas la leen así."""
         zona = await self._zona(zona_id)
-        escala, escala_definida, obra_id = await self._escala(zona["plano_id"])
+        escala, escala_definida, _ = await self._escala(zona["plano_id"])
+        return await self._medir_filas(zona_id, escala, escala_definida)
+
+    async def _medir_filas(self, zona_id: UUID, escala: float, escala_definida: bool) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         filas = await self._instalaciones.de_la_zona(zona_id)
         por_id = {UUID(str(f["id"])): f for f in filas}
         de_muebles = await self._traidos_por_muebles(filas)
         calculados: list[dict[str, Any]] = []
-        # La propuesta de cada concepto se lee una vez, no una por salida o recorrido.
-        propuestas: dict[str, Any] = {}
         for f in filas:
             clave = f["elemento_clave"]
             espacio = str(f["espacio_id"]) if f.get("espacio_id") else None
@@ -385,13 +386,24 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
                 item["error"] = str(e)
                 calculados.append(item)
                 continue
-            for c in r["conceptos"]:
+            item["calculo"] = r
+            calculados.append(item)
+        return filas, calculados
+
+    async def calculo(self, zona_id: UUID) -> dict[str, Any]:
+        """Las salidas y recorridos de la zona con la longitud de sus líneas, lo que resta cada recorrido, el estado de sus conceptos y lo que paga cada espacio. Una instalación con un dato
+        que no vale se devuelve con su `error` y sin cálculo."""
+        zona = await self._zona(zona_id)
+        escala, escala_definida, obra_id = await self._escala(zona["plano_id"])
+        filas, calculados = await self._medir_filas(zona_id, escala, escala_definida)
+        # La propuesta de cada concepto se lee una vez, no una por salida o recorrido.
+        propuestas: dict[str, Any] = {}
+        for item in calculados:
+            for c in (item["calculo"] or {}).get("conceptos", []):
                 clave_del_concepto = c["concepto"]["clave"]
                 if c["concepto"]["provisional"] and clave_del_concepto not in propuestas:
                     propuestas[clave_del_concepto] = await self._propuestas.estado_de(clave_del_concepto)
                 c["propuesta"] = propuestas.get(clave_del_concepto) if c["concepto"]["provisional"] else None
-            item["calculo"] = r
-            calculados.append(item)
         validas = [c["calculo"] for c in calculados if c["calculo"] is not None]
         guardadas = [
             (f["variante"], self._variantes(f["elemento_clave"], f["aparato"]), f.get("espacio_id")) for f in filas if self._d.es_salida(f["elemento_clave"]) and f.get("variante")
