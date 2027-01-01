@@ -1242,8 +1242,8 @@ class EditarProgramacionActividad:
     duración mueve la holgura de todas las demás, y dejar el CPM sin
     actualizar haría que la Torre reportara una ruta que ya no existe (§6).
 
-    Al mover una fecha o cambiar la duración, las sucesoras siguen a la actividad
-    (`domain.programacion.cascada`).
+    Al mover una fecha o cambiar la duración, las sucesoras siguen a la actividad; al
+    cambiar los vínculos, ella sigue a sus predecesoras (`domain.programacion.cascada`).
 
     Lee `RepositorioProgramas` sólo para el calendario del cronograma (0040):
     los días que se ajustan aquí son días hábiles o corridos según lo que diga
@@ -1281,7 +1281,8 @@ class EditarProgramacionActividad:
         return await self._editar(cmd, en_la_transaccion=en_la_transaccion)
 
     async def simular(self, cmd: ComandoEditarProgramacion) -> tuple[SucesoraAfectada, ...]:
-        """Qué les pasaría a las que dependen de ella, sin escribir nada."""
+        """Qué les pasaría a las que dependen de ella, y a ella si cambian sus vínculos,
+        sin escribir nada."""
         return (await self._planear(cmd)).cascada.sucesoras
 
     async def _planear(self, cmd: ComandoEditarProgramacion) -> _PlanDeEdicion:
@@ -1341,6 +1342,7 @@ class EditarProgramacionActividad:
             or cmd.fecha_termino is not None
             or cmd.refuerzos
             or dura_distinto
+            or programacion.dependencias != actual.dependencias
         ):
             editada = replace(
                 actual,
@@ -1362,6 +1364,7 @@ class EditarProgramacionActividad:
                 ),
                 fijar_anclas=(obra or {}).get("fecha_inicio") is not None,
                 editada=editada,
+                trae_inicio=cmd.fecha_inicio is not None or cmd.inicio_dias is not None,
                 trae_termino=cmd.fecha_termino is not None,
                 refuerzos={str(k): v for k, v in (cmd.refuerzos or {}).items()},
             )

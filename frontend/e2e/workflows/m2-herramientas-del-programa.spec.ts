@@ -11,7 +11,8 @@ import {
  * Las herramientas del programa de una obra y la cascada de una reprogramación (0215).
  *
  *  1. Control de obra acerca, ajusta, filtra y exporta sin cambiar el programa.
- *     Al mover una fecha o cambiar una duración, lo que depende se recorre o se refuerza.
+ *     Al mover una fecha o cambiar una duración, lo que depende se recorre o se refuerza;
+ *     con otros vínculos, también la misma actividad.
  *  2. Aplaza y parte una actividad desde el panel: llena el formulario y al guardar queda.
  *  3. Al realizarse una reprogramación, la sucesora libre se recorre sola.
  *
@@ -48,10 +49,8 @@ test('las herramientas del programa de obra y las sucesoras que se recorren', as
     fecha_inicio: '2031-03-03',
     fecha_termino: '2031-03-07',
   });
-  await programar(plantilla, {
-    duracion_dias: '6',
-    dependencias: [{ ref: excavacion, tipo: 'FS', lag_dias: '0' }],
-  });
+  const trasExcavacion = { dependencias: [{ ref: excavacion, tipo: 'FS', lag_dias: '0' }] };
+  await programar(plantilla, { duracion_dias: '6', ...trasExcavacion });
 
   const control = await (await browser.newContext()).newPage();
   await entrarComo(control, 'control');
@@ -98,6 +97,7 @@ test('las herramientas del programa de obra y las sucesoras que se recorren', as
       fecha_inicio: '2031-03-03',
       fecha_termino: '2031-03-07',
     });
+    await programar(plantilla, trasExcavacion);
     await control.reload();
     await control.getByLabel('Obra', { exact: true }).selectOption({ label: clave });
   };
@@ -113,6 +113,17 @@ test('las herramientas del programa de obra y las sucesoras que se recorren', as
   await expect(caja.getByLabel('Término')).toHaveValue('2031-03-10');
   // El formulario quedó con lo guardado: no hay un término viejo que regresar.
   await expect(caja.getByRole('button', { name: 'Guardar y recalcular' })).toBeDisabled();
+  await caja.getByRole('button', { name: 'Cerrar' }).first().click();
+  await reponer();
+
+  // --- 1d. Otros vínculos mueven a la misma actividad ------------------------------
+  await control.getByRole('button', { name: /Plantilla/ }).first().click();
+  await caja.getByLabel('Lag (días)').fill('3');
+  await caja.getByRole('button', { name: 'Guardar y recalcular' }).click();
+  const ella = caja.getByTestId('dependiente').filter({ hasText: 'Esta actividad' });
+  await expect(ella).toContainText('07 mar 31 → 10 mar 31');
+  await caja.getByRole('button', { name: 'Confirmar y guardar' }).click();
+  await expect(caja.getByLabel('Inicio')).toHaveValue('2031-03-10');
   await caja.getByRole('button', { name: 'Cerrar' }).first().click();
   await reponer();
 
