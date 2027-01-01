@@ -119,7 +119,7 @@ function notasDe(datos: LaminasRespuesta, enDiagonal: boolean, sinDibujar: reado
 }
 
 /** El título de la planta y su escala gráfica; `(x, y)` es la esquina de arriba a la izquierda. */
-export function rotulo(x: number, y: number, datos: LaminasRespuesta, escala: number): Nodo[] {
+function rotulo(x: number, y: number, datos: LaminasRespuesta, escala: number): Nodo[] {
   const k = unidadesPorMetroEn(escala);
   const largo = [2, 1, 0.5, 0.2].find((m) => m * k <= ROTULO.ancho) ?? 0.2;
   const nivel = datos.cajetin.nivel?.split(' · ')[0] ?? '';

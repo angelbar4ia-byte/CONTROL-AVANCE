@@ -160,8 +160,10 @@ export function nombresDeCuartos(l: Lienzo, cuartos: readonly { readonly nombre:
     const en = lugares.find((p) => l.sitio.libre(caja(p)) && !l.muros.some((m) => seTocan(m, caja(p))));
     // Sin lugar, el nombre no va: es solo para ubicar y no puede tapar lo de la lámina.
     if (!en) return [];
-    l.sitio.ocupar(caja(en));
-    return renglones.map((r, i) => t(en[0], en[1] - alto / 2 + 20 + i * 26, r, 22, { ancla: 'middle', peso: 600, clase: 'f-texto' }));
+    const q = caja(en);
+    l.sitio.ocupar(q);
+    // El rectángulo blanco detrás: ni un eje ni un vano del fondo cruzan las letras.
+    return [rect(q.x1, q.y1, w, alto, 'papel'), ...renglones.map((r, i) => t(en[0], en[1] - alto / 2 + 20 + i * 26, r, 22, { ancla: 'middle', peso: 600, clase: 'f-texto' }))];
   });
 }
 

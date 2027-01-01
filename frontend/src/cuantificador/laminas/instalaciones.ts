@@ -20,11 +20,13 @@ import { seTocan, type CajaDeRotulo } from './lugares';
 
 export type Servicio = 'hidraulica' | 'sanitaria';
 
-/** Lo que separa dos tubos distintos por el mismo lugar: 0.8 mm. */
-const CARRIL = 8;
+/** Lo que separa los ejes de dos tubos distintos por el mismo lugar: 1.2 mm, para que dos líneas principales (0.7 mm de grueso) no se confundan. */
+const CARRIL = 12;
 /** El radio con que se dibuja una salida (coladera, registro, llave). */
 const RADIO = 16;
 const PASTILLA = 28;
+/** El aire mínimo entre dos pastillas: 0.6 mm. */
+const AIRE = 6;
 
 /** El símbolo de una salida suelta, que no trae el de un artefacto. */
 const DE_APARATO: Readonly<Record<string, string>> = {
@@ -125,7 +127,7 @@ function pastilla(l: Lienzo, texto: string, clase: string, a: Punto, b: Punto): 
   const normal: Punto = [-(b[1] - a[1]) / largo, (b[0] - a[0]) / largo];
   // Lo que hay que apartarse del tubo para no tocarlo, según hacia dónde corre.
   const junto = (Math.abs(normal[0]) * w + Math.abs(normal[1]) * PASTILLA) / 2 + 9;
-  const lugares = [0, 22, 50].flatMap((mas) =>
+  const lugares = [0, 22, 50, 80].flatMap((mas) =>
     [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92].flatMap((f) =>
       [-1, 1].map((s): Punto => [a[0] + (b[0] - a[0]) * f + normal[0] * s * (junto + mas), a[1] + (b[1] - a[1]) * f + normal[1] * s * (junto + mas)]),
     ),
@@ -134,7 +136,8 @@ function pastilla(l: Lienzo, texto: string, clase: string, a: Punto, b: Punto): 
   // Fuera de los muros si se puede; si no, sobre uno, que la pastilla es opaca.
   const en = lugares.find((p) => l.sitio.libre(caja(p)) && !l.muros.some((m) => seTocan(m, caja(p)))) ?? lugares.find((p) => l.sitio.libre(caja(p)));
   if (!en) return [];
-  l.sitio.ocupar(caja(en));
+  const puesta = caja(en);
+  l.sitio.ocupar({ x1: puesta.x1 - AIRE, y1: puesta.y1 - AIRE, x2: puesta.x2 + AIRE, y2: puesta.y2 + AIRE });
   return [rect(en[0] - w / 2, en[1] - PASTILLA / 2, w, PASTILLA, `${clase}-t`, 4), t(en[0], en[1] + 7, texto, 20, { ancla: 'middle', peso: 600, clase: 'blanco-t' })];
 }
 

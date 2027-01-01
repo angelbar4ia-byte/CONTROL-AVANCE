@@ -23,7 +23,7 @@ const agua: InstalacionDeLamina = {
     tramo(1, 7, 5, 7, { principal: true, rotulo: 'AF', recorridos: [] }),
     tramo(1, 7, 0.3, 7),
     tramo(1, 9, 0.3, 9, { rotulo: '3/4"', estilo: 1, recorridos: [1] }),
-    tramo(5, 7, 5, 0.3, { recorridos: [2], carril: -1 }),
+    tramo(5, 7, 5, 0.3, { recorridos: [2] }),
     tramo(5, 7, 5, 0.3, { clase: 'ac', recorridos: [3], estilo: 2, carril: 1 }),
   ],
   tubos: [
@@ -67,7 +67,18 @@ describe.each([['agua (HID)', laminaDeAgua], ['drenaje (SAN)', laminaDeDrenaje]]
     expect(encimados(cajasDeLaPlanta(nodos).textos)).toEqual([]);
     const puestas = pastillas(nodos);
     expect(puestas.length).toBeGreaterThanOrEqual(3);
-    expect(puestas.flatMap((a, i) => puestas.slice(i + 1).filter((b) => seTocan(a, b)))).toEqual([]);
+    // Entre dos pastillas quedan al menos 0.6 mm.
+    const conAire = puestas.map((p) => ({ x1: p.x1 - 5.9, y1: p.y1 - 5.9, x2: p.x2 + 5.9, y2: p.y2 + 5.9 }));
+    expect(conAire.flatMap((a, i) => puestas.slice(i + 1).filter((b) => seTocan(a, b)))).toEqual([]);
+    // Cada uno de los cuatro ramales dice su diámetro.
+    expect(planta(nodos).filter((x) => x.texto?.endsWith('"'))).toHaveLength(4);
+    // Cada nombre de cuarto lleva su rectángulo blanco detrás.
+    const dentro = planta(nodos);
+    const i = dentro.findIndex((x) => x.texto === 'ESTANCIA');
+    const [fondo, nombre] = [dentro[i - 1]!, dentro[i]!];
+    expect(fondo.a.className).toBe('papel');
+    expect(Number(fondo.a.x)).toBeLessThan(Number(nombre.a.x));
+    expect(Number(fondo.a.x) + Number(fondo.a.width)).toBeGreaterThan(Number(nombre.a.x));
     // Todos los tubos de la casa de prueba son derechos: su caja es la línea misma.
     const lineas = lineasDeTubo(nodos).map((t) => ({ x1: Math.min(t.x1, t.x2), y1: Math.min(t.y1, t.y2), x2: Math.max(t.x1, t.x2), y2: Math.max(t.y1, t.y2) }));
     expect(lineas.length).toBeGreaterThanOrEqual(6);
@@ -85,10 +96,10 @@ describe('láminas de instalaciones', () => {
     expect(laminaDeAgua(entrada()).escala).toBe(50);
   });
 
-  it('dos tubos distintos por el mismo muro se dibujan separados 0.8 mm', () => {
+  it('dos tubos distintos por el mismo muro se dibujan separados 1.2 mm', () => {
     const deArriba = lineasDeTubo(laminaDeAgua(entrada()).laminas[0]!.nodos).filter((t) => t.x1 === t.x2 && Math.abs(t.y2 - t.y1) > 1200);
     expect(deArriba).toHaveLength(2);
-    expect(Math.abs(deArriba[0]!.x1 - deArriba[1]!.x1)).toBeCloseTo(16);
+    expect(Math.abs(deArriba[0]!.x1 - deArriba[1]!.x1)).toBeCloseTo(12);
   });
 
   it('la caliente va cortada y cada ramal de drenaje lleva su trazo', () => {
