@@ -28,6 +28,7 @@ export const ESTILO = [
       `.s-${k}-f{stroke:${c};stroke-width:1.3}.s-${k}-t{fill:${c}}`,
   ),
   '.i-corte{stroke-dasharray:18 11;stroke-linecap:butt}.i-punto{stroke-dasharray:2 9}.i-raya-punto{stroke-dasharray:24 9 3 9;stroke-linecap:butt}',
+  '.i-medio{stroke-width:5}.i-corto{stroke-dasharray:9 6;stroke-linecap:butt}',
   // Muros: el contorno se dibuja grueso y el relleno blanco encima tapa los cruces; después va el achurado de su material.
   '.muro-chico{fill:#b9c0ca}',
   '.muro-borde{stroke:#14181f;stroke-width:7;stroke-linejoin:miter}.muro-fondo{fill:#ffffff}',
