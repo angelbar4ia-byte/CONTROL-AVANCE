@@ -26309,6 +26309,152 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/apoyo": {
+      "get": {
+        "tags": [
+          "alineacion-de-hojas"
+        ],
+        "summary": "La hoja de apoyo (contratrabes o trabes, en otro nivel) de una hoja, si tiene, y las que podría tener",
+        "operationId": "apoyo_de_la_hoja_api_v1_planos__plano_id__apoyo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApoyoDeLaHojaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja (o la hoja base) no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "alineacion-de-hojas"
+        ],
+        "summary": "Calcular (o confirmar con `confirmar = true`) la hoja de apoyo a partir de dos pares de puntos homólogos (solo Control de obra)",
+        "description": "Al confirmar, el agua y el gas de la hoja se rearman (lo trazado a mano no se toca).",
+        "operationId": "calcular_o_confirmar_apoyo_api_v1_planos__plano_id__apoyo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlineacionPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropuestaDeAlineacion"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja (o la hoja base) no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "La hoja no tiene nivel, la de apoyo es del mismo nivel u otra obra, o el ajuste no cuadra con las escalas calibradas."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "alineacion-de-hojas"
+        ],
+        "summary": "Quitar la hoja de apoyo (solo Control de obra); el agua y el gas de la hoja se rearman",
+        "operationId": "quitar_apoyo_api_v1_planos__plano_id__apoyo_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "La hoja (o la hoja base) no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/biblioteca-de-elementos/instalacion-electrica/{clave}": {
       "get": {
         "tags": [
@@ -46412,6 +46558,64 @@
           "sugerencias"
         ],
         "title": "AplicarUbicacionRespuesta"
+      },
+      "ApoyoDeLaHojaRespuesta": {
+        "properties": {
+          "alineacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlineacionDeHoja"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La alineación confirmada, o `null` si la hoja no tiene."
+          },
+          "candidatas": {
+            "items": {
+              "$ref": "#/components/schemas/HojaCandidata"
+            },
+            "type": "array",
+            "title": "Candidatas",
+            "description": "Las demás hojas del mismo nivel y la misma obra: posibles hojas base."
+          },
+          "hoja_base_sugerida": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja Base Sugerida",
+            "description": "La hoja de arquitectura del nivel si se reconoce sin duda (por su nombre); solo una sugerencia."
+          },
+          "tolerancias": {
+            "$ref": "#/components/schemas/Tolerancias"
+          },
+          "heredada": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HojaDeApoyoHeredada"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sin apoyo propio: el que hereda de la hoja de su nivel con que está alineada."
+          }
+        },
+        "type": "object",
+        "required": [
+          "alineacion",
+          "candidatas",
+          "hoja_base_sugerida",
+          "tolerancias"
+        ],
+        "title": "ApoyoDeLaHojaRespuesta"
       },
       "AprobarLotePeticion": {
         "properties": {
@@ -84249,6 +84453,25 @@
           "escala_m_por_unidad"
         ],
         "title": "HojaCandidata"
+      },
+      "HojaDeApoyoHeredada": {
+        "properties": {
+          "plano_base_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Base Id"
+          },
+          "plano_base_nombre": {
+            "type": "string",
+            "title": "Plano Base Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_base_id",
+          "plano_base_nombre"
+        ],
+        "title": "HojaDeApoyoHeredada"
       },
       "HojaDeLaObra": {
         "properties": {

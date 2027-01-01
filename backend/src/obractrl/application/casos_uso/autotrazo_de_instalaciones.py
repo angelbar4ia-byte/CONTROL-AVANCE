@@ -607,6 +607,12 @@ class AutotrazoDeInstalaciones:
             await self._muebles.retrazar_hoja(plano_id, servicio=None, autor_id=autor_id)
         await self._resincronizar(plano_id)
 
+    async def retrazar_agua_y_gas(self, plano_id: UUID, *, autor_id: UUID) -> None:
+        """Lo que cambia al declarar o quitar la hoja de apoyo: la tubería de agua y de gas de la hoja (sin confirmar)."""
+        for servicio in ("hidraulica", "gas"):
+            await self.retrazar_servicio(plano_id, servicio, autor_id=autor_id, sincronizar=False)
+        await self._resincronizar(plano_id)
+
     async def _resincronizar(self, plano_id: UUID) -> None:
         if self._sincronizador is None:
             return

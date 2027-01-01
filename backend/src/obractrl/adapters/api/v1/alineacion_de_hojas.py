@@ -15,7 +15,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 
-from obractrl.adapters.api.casos_uso import GestionarAlineacionDeHojasDep
+from obractrl.adapters.api.casos_uso import (
+    GestionarAlineacionDeHojasDep,
+    GestionarApoyoDeHojasDep,
+)
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
 from obractrl.domain.shared.diccionario import Rol
 
@@ -146,5 +149,61 @@ async def calcular_o_confirmar_alineacion(plano_id: UUID, peticion: AlineacionPe
     responses=_NO_HAY,
 )
 async def quitar_alineacion(plano_id: UUID, ctx: ContextoActual, caso_uso: GestionarAlineacionDeHojasDep) -> Response:
+    await caso_uso.borrar(plano_id, autor_id=ctx.usuario_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class HojaDeApoyoHeredada(BaseModel):
+    plano_base_id: UUID
+    plano_base_nombre: str
+
+
+class ApoyoDeLaHojaRespuesta(AlineacionDeLaHoja):
+    heredada: HojaDeApoyoHeredada | None = Field(
+        default=None, description="Sin apoyo propio: el que hereda de la hoja de su nivel con que está alineada."
+    )
+
+
+_422_APOYO = {422: {"description": "La hoja no tiene nivel, la de apoyo es del mismo nivel u otra obra, o el ajuste no cuadra con las escalas calibradas."}}
+
+
+@router.get(
+    "/planos/{plano_id}/apoyo",
+    response_model=ApoyoDeLaHojaRespuesta,
+    summary="La hoja de apoyo (contratrabes o trabes, en otro nivel) de una hoja, si tiene, y las que podría tener",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_LEEN))],
+    responses=_NO_HAY,
+)
+async def apoyo_de_la_hoja(plano_id: UUID, caso_uso: GestionarApoyoDeHojasDep) -> dict[str, Any]:
+    return await caso_uso.de_la_hoja(plano_id)
+
+
+@router.post(
+    "/planos/{plano_id}/apoyo",
+    response_model=PropuestaDeAlineacion,
+    summary="Calcular (o confirmar con `confirmar = true`) la hoja de apoyo a partir de dos pares de puntos homólogos (solo Control de obra)",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
+    responses={**_NO_HAY, **_422_APOYO},
+)
+async def calcular_o_confirmar_apoyo(plano_id: UUID, peticion: AlineacionPeticion, ctx: ContextoActual, caso_uso: GestionarApoyoDeHojasDep) -> dict[str, Any]:
+    """Al confirmar, el agua y el gas de la hoja se rearman (lo trazado a mano no se toca)."""
+    return await caso_uso.proponer_o_confirmar(
+        plano_id,
+        plano_base_id=peticion.plano_base_id,
+        puntos_hoja=list(peticion.puntos_hoja),
+        puntos_base=list(peticion.puntos_base),
+        confirmar=peticion.confirmar,
+        autor_id=ctx.usuario_id,
+    )
+
+
+@router.delete(
+    "/planos/{plano_id}/apoyo",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Quitar la hoja de apoyo (solo Control de obra); el agua y el gas de la hoja se rearman",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
+    responses=_NO_HAY,
+)
+async def quitar_apoyo(plano_id: UUID, ctx: ContextoActual, caso_uso: GestionarApoyoDeHojasDep) -> Response:
     await caso_uso.borrar(plano_id, autor_id=ctx.usuario_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

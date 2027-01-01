@@ -28,6 +28,7 @@ import type {
 import type {
   AlineacionDeLaHoja,
   AlineacionPeticion,
+  ApoyoDeLaHojaRespuesta,
   HTTPValidationError,
   PropuestaDeAlineacion,
 } from ".././modelo";
@@ -696,6 +697,558 @@ export const useQuitarAlineacionApiV1PlanosPlanoIdAlineacionDelete = <
     getQuitarAlineacionApiV1PlanosPlanoIdAlineacionDeleteMutationOptions(
       options,
     );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary La hoja de apoyo (contratrabes o trabes, en otro nivel) de una hoja, si tiene, y las que podría tener
+ */
+export const apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet = (
+  planoId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<ApoyoDeLaHojaRespuesta>(
+    { url: `/api/v1/planos/${planoId}/apoyo`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfiniteQueryKey = (
+  planoId?: string,
+) => {
+  return ["infinite", `/api/v1/planos/${planoId}/apoyo`] as const;
+};
+
+export const getApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetQueryKey = (
+  planoId?: string,
+) => {
+  return [`/api/v1/planos/${planoId}/apoyo`] as const;
+};
+
+export const getApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfiniteQueryOptions = <
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfiniteQueryKey(planoId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+  > = ({ signal }) =>
+    apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet(planoId, requestOptions, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!planoId,
+    ...queryOptions,
+  } as UseInfiniteQueryOptions<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+  >;
+export type ApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+          TError,
+          Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+          TError,
+          Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary La hoja de apoyo (contratrabes o trabes, en otro nivel) de una hoja, si tiene, y las que podría tener
+ */
+
+export function useApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetInfiniteQueryOptions(
+      planoId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetQueryOptions = <
+  TData = Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetQueryKey(planoId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+  > = ({ signal }) =>
+    apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet(planoId, requestOptions, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!planoId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetQueryResult = NonNullable<
+  Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+>;
+export type ApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetQueryError =
+  void | HTTPValidationError;
+
+export function useApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet<
+  TData = Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+          TError,
+          Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet<
+  TData = Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+          TError,
+          Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet<
+  TData = Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary La hoja de apoyo (contratrabes o trabes, en otro nivel) de una hoja, si tiene, y las que podría tener
+ */
+
+export function useApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet<
+  TData = Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+  TError = void | HTTPValidationError,
+>(
+  planoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof apoyoDeLaHojaApiV1PlanosPlanoIdApoyoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getApoyoDeLaHojaApiV1PlanosPlanoIdApoyoGetQueryOptions(
+    planoId,
+    options,
+  );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Al confirmar, el agua y el gas de la hoja se rearman (lo trazado a mano no se toca).
+ * @summary Calcular (o confirmar con `confirmar = true`) la hoja de apoyo a partir de dos pares de puntos homólogos (solo Control de obra)
+ */
+export const calcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost = (
+  planoId: string,
+  alineacionPeticion: AlineacionPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<PropuestaDeAlineacion>(
+    {
+      url: `/api/v1/planos/${planoId}/apoyo`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: alineacionPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getCalcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof calcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost>
+      >,
+      TError,
+      { planoId: string; data: AlineacionPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof calcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost>
+    >,
+    TError,
+    { planoId: string; data: AlineacionPeticion },
+    TContext
+  > => {
+    const mutationKey = ["calcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof calcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost>
+      >,
+      { planoId: string; data: AlineacionPeticion }
+    > = (props) => {
+      const { planoId, data } = props ?? {};
+
+      return calcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost(
+        planoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type CalcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof calcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost>
+    >
+  >;
+export type CalcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPostMutationBody =
+  AlineacionPeticion;
+export type CalcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPostMutationError =
+  void;
+
+/**
+ * @summary Calcular (o confirmar con `confirmar = true`) la hoja de apoyo a partir de dos pares de puntos homólogos (solo Control de obra)
+ */
+export const useCalcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof calcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost>
+      >,
+      TError,
+      { planoId: string; data: AlineacionPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof calcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPost>
+  >,
+  TError,
+  { planoId: string; data: AlineacionPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getCalcularOConfirmarApoyoApiV1PlanosPlanoIdApoyoPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Quitar la hoja de apoyo (solo Control de obra); el agua y el gas de la hoja se rearman
+ */
+export const quitarApoyoApiV1PlanosPlanoIdApoyoDelete = (
+  planoId: string,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<void>(
+    { url: `/api/v1/planos/${planoId}/apoyo`, method: "DELETE" },
+    options,
+  );
+};
+
+export const getQuitarApoyoApiV1PlanosPlanoIdApoyoDeleteMutationOptions = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof quitarApoyoApiV1PlanosPlanoIdApoyoDelete>>,
+    TError,
+    { planoId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof quitarApoyoApiV1PlanosPlanoIdApoyoDelete>>,
+  TError,
+  { planoId: string },
+  TContext
+> => {
+  const mutationKey = ["quitarApoyoApiV1PlanosPlanoIdApoyoDelete"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof quitarApoyoApiV1PlanosPlanoIdApoyoDelete>>,
+    { planoId: string }
+  > = (props) => {
+    const { planoId } = props ?? {};
+
+    return quitarApoyoApiV1PlanosPlanoIdApoyoDelete(planoId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type QuitarApoyoApiV1PlanosPlanoIdApoyoDeleteMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof quitarApoyoApiV1PlanosPlanoIdApoyoDelete>>
+  >;
+
+export type QuitarApoyoApiV1PlanosPlanoIdApoyoDeleteMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Quitar la hoja de apoyo (solo Control de obra); el agua y el gas de la hoja se rearman
+ */
+export const useQuitarApoyoApiV1PlanosPlanoIdApoyoDelete = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof quitarApoyoApiV1PlanosPlanoIdApoyoDelete>>,
+      TError,
+      { planoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof quitarApoyoApiV1PlanosPlanoIdApoyoDelete>>,
+  TError,
+  { planoId: string },
+  TContext
+> => {
+  const mutationOptions =
+    getQuitarApoyoApiV1PlanosPlanoIdApoyoDeleteMutationOptions(options);
 
   return useMutation(mutationOptions, queryClient);
 };

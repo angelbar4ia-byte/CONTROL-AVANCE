@@ -89,9 +89,22 @@ class GestionarAlineacionDeHojas:
             raise PlanoNoEncontrado(f"La hoja {plano_id} no existe o no está en tu alcance.")
         return h
 
+    _SIN_SUGERIDA = "No hay una hoja base evidente en este nivel: elige con cuál se alinea."
+    _NO_HAY = "La hoja {} no tiene alineación."
+
+    def _sugerida(self, hoja: dict[str, Any], candidatas: list[dict[str, Any]]) -> str | None:
+        return hoja_base_sugerida([(str(c["id"]), c["nombre"]) for c in candidatas])
+
+    def _exigir_niveles(self, hoja: dict[str, Any], base: dict[str, Any]) -> None:
+        if base["nivel_de_obra_id"] != hoja["nivel_de_obra_id"]:
+            raise ErrorDeAlineacion("La hoja base debe ser del mismo nivel que la hoja de instalaciones.")
+
+    async def _rehacer(self, plano_id: UUID, *, autor_id: UUID) -> None:
+        await self._autotrazo.retrazar_hoja(plano_id, autor_id=autor_id)
+
     async def de_la_hoja(self, plano_id: UUID) -> dict[str, Any]:
         """La alineación de la hoja (con su vigencia) y lo que la pantalla necesita para proponer otra: las hojas candidatas del mismo nivel y la sugerida."""
-        await self._hoja(plano_id)
+        hoja = await self._hoja(plano_id)
         fila = await self._alineaciones.de_la_hoja(plano_id)
         candidatas = await self._alineaciones.candidatas(plano_id)
         return {
@@ -99,7 +112,7 @@ class GestionarAlineacionDeHojas:
             "candidatas": [
                 {"id": c["id"], "nombre": c["nombre"], "version": c["version"], "escala_m_por_unidad": c["escala_m_por_unidad"]} for c in candidatas
             ],
-            "hoja_base_sugerida": hoja_base_sugerida([(str(c["id"]), c["nombre"]) for c in candidatas]),
+            "hoja_base_sugerida": self._sugerida(hoja, candidatas),
             "tolerancias": TOLERANCIAS,
         }
 
@@ -121,17 +134,16 @@ class GestionarAlineacionDeHojas:
         candidatas = await self._alineaciones.candidatas(plano_id)
         base_id = plano_base_id
         if base_id is None:
-            sugerida = hoja_base_sugerida([(str(c["id"]), c["nombre"]) for c in candidatas])
+            sugerida = self._sugerida(hoja, candidatas)
             if sugerida is None:
-                raise ErrorDeAlineacion("No hay una hoja base evidente en este nivel: elige con cuál se alinea.")
+                raise ErrorDeAlineacion(self._SIN_SUGERIDA)
             base_id = UUID(sugerida)
         if base_id == plano_id:
             raise ErrorDeAlineacion("La hoja base debe ser otra hoja.")
         base = await self._hoja(base_id)
         if base["obra_id"] != hoja["obra_id"]:
             raise ErrorDeAlineacion("La hoja base debe ser de la misma obra.")
-        if base["nivel_de_obra_id"] != hoja["nivel_de_obra_id"]:
-            raise ErrorDeAlineacion("La hoja base debe ser del mismo nivel que la hoja de instalaciones.")
+        self._exigir_niveles(hoja, base)
         if len(puntos_hoja) != 2 or len(puntos_base) != 2:
             raise ErrorDeAlineacion("La alineación necesita exactamente dos puntos en cada hoja.")
         a1, a2 = _punto(puntos_hoja[0]), _punto(puntos_hoja[1])
@@ -182,7 +194,7 @@ class GestionarAlineacionDeHojas:
                 },
                 autor_id=autor_id,
             )
-            await self._autotrazo.retrazar_hoja(plano_id, autor_id=autor_id)
+            await self._rehacer(plano_id, autor_id=autor_id)
             await self._uow.commit()
         fila = await self._alineaciones.de_la_hoja(plano_id)
         assert fila is not None
@@ -195,6 +207,6 @@ class GestionarAlineacionDeHojas:
         await self._hoja(plano_id)
         async with self._uow:
             if not await self._alineaciones.borrar(plano_id):
-                raise AlineacionNoEncontrada(f"La hoja {plano_id} no tiene alineación.")
-            await self._autotrazo.retrazar_hoja(plano_id, autor_id=autor_id)
+                raise AlineacionNoEncontrada(self._NO_HAY.format(plano_id))
+            await self._rehacer(plano_id, autor_id=autor_id)
             await self._uow.commit()

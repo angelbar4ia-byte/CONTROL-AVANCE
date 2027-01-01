@@ -17,7 +17,9 @@ Solo Control de obra escribe (lo exige la API y también RLS).
 
 from __future__ import annotations
 
+import math
 from decimal import Decimal
+from itertools import combinations
 from typing import Any
 from uuid import UUID
 
@@ -34,6 +36,7 @@ from obractrl.application.puertos.cimentacion_de_red import RepositorioCimentaci
 from obractrl.application.puertos.red_de_muros import RepositorioRedDeMuros
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
+from obractrl.domain.cuantificacion.alineacion_de_hojas import DISTANCIA_MINIMA_M, ajustar
 from obractrl.domain.cuantificacion.cimentacion_de_red import (
     TIPO_POR_OMISION,
     TIPOS,
@@ -58,7 +61,7 @@ def _escala(hoja: dict[str, Any]) -> float:
 
 class GestionarCimentacionDeRed:
     def __init__(
-        self, *, red: GestionarRedDeMuros, red_repo: RepositorioRedDeMuros, cimentacion: RepositorioCimentacionDeRed, zonas: RepositorioZonasDeLosa, tomas: Any, uow: UnidadDeTrabajo
+        self, *, red: GestionarRedDeMuros, red_repo: RepositorioRedDeMuros, cimentacion: RepositorioCimentacionDeRed, zonas: RepositorioZonasDeLosa, tomas: Any, uow: UnidadDeTrabajo, apoyos: Any | None = None
     ) -> None:
         self._red = red
         self._red_repo = red_repo
@@ -66,6 +69,7 @@ class GestionarCimentacionDeRed:
         self._zonas = zonas
         self._tomas = tomas
         self._uow = uow
+        self._apoyos = apoyos
 
     async def _hoja(self, plano_id: UUID) -> dict[str, Any]:
         hoja = await self._cim.hoja(plano_id)
@@ -256,7 +260,39 @@ class GestionarCimentacionDeRed:
                     usuario_id=usuario_id,
                 )
             await _escribir_recortes(self._red_repo, plano_id, version_plano, {n["id"] for n in plan.nodos})
+            await self._guardar_el_apoyo(
+                origen_plano_id, origen_version, plano_id, [(n["x"], n["y"]) for n in plan.nodos], escala_origen=_escala(origen),
+                escala_destino=_escala(destino), autor_id=usuario_id,
+            )
             await self._tomas.de_la_obra(obra_id)
             await self._uow.commit()
         avisos = [] if espacio_id is not None else ["Sin espacio: asigna las contratrabes a un espacio para que su cantidad alimente una partida del árbol."]
         return {"nodos": len(plan.nodos), "tramos": [UUID(t["trazo_id"]) for t in plan.tramos], "espacio_id": espacio_id, "avisos": avisos}
+
+    async def _guardar_el_apoyo(
+        self, origen_id: UUID, origen_version: int, cimentacion_id: UUID, nodos: list[tuple[float, float]], *, escala_origen: float, escala_destino: float,
+        autor_id: UUID,
+    ) -> None:
+        """La hoja de planta baja queda con la cimentación como hoja de apoyo (0244): los dos nodos más alejados de la red copiada y sus originales. No se pisa la que ya
+        tiene y copiar no rearma ninguna tubería."""
+        if self._apoyos is None:
+            return
+        previo = await self._apoyos.de_la_hoja(origen_id)
+        hoja = await self._apoyos.hoja(origen_id)
+        if (previo is not None and previo["vigente"]) or hoja is None or int(hoja["version"]) != origen_version:
+            return
+        b1, b2 = max(combinations(nodos, 2), key=lambda par: math.dist(*par))
+        k = escala_origen / escala_destino
+        a1, a2 = (b1[0] / k, b1[1] / k), (b2[0] / k, b2[1] / k)
+        if math.dist(a1, a2) * escala_origen < DISTANCIA_MINIMA_M:
+            return
+        aj = ajustar(a1, a2, b1, b2, escala_hoja_m_por_unidad=escala_origen, escala_base_m_por_unidad=escala_destino)
+        await self._apoyos.guardar(
+            plano_id=origen_id, plano_base_id=cimentacion_id, puntos_hoja=(a1, a2), puntos_base=(b1, b2),
+            ajuste={
+                "escala": aj.semejanza.escala, "giro_rad": aj.semejanza.giro_rad, "tx": aj.semejanza.tx, "ty": aj.semejanza.ty,
+                "distancia_hoja_m": aj.distancia_hoja_m, "distancia_base_m": aj.distancia_base_m, "residuo_m": aj.residuo_m,
+                "discrepancia_de_escala": aj.discrepancia_de_escala,
+            },
+            autor_id=autor_id,
+        )

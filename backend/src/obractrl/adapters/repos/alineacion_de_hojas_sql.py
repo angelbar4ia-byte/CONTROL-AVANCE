@@ -24,8 +24,8 @@ _SELECCION = """
            al.confirmada_por, al.confirmada_en,
            p.version as version_plano_actual, b.version as version_base_actual,
            p.escala_m_por_unidad as escala_plano_actual, b.escala_m_por_unidad as escala_base_actual,
-           (p.nivel_de_obra_id is not null and p.nivel_de_obra_id = b.nivel_de_obra_id) as mismo_nivel
-      from plano_alineacion al
+           {niveles} as mismo_nivel
+      from {tabla} al
       join plano p on p.id = al.plano_id
       join plano b on b.id = al.plano_base_id
 """
@@ -48,6 +48,11 @@ def con_vigencia(fila: dict[str, Any]) -> dict[str, Any]:
 
 
 class RepositorioAlineacionDeHojasSQL:
+    """La subclase de la hoja de apoyo (`apoyo_de_hojas_sql.py`) guarda lo mismo en otra tabla y exige niveles DISTINTOS."""
+
+    _TABLA = "plano_alineacion"
+    _NIVELES = "(p.nivel_de_obra_id is not null and p.nivel_de_obra_id = b.nivel_de_obra_id)"
+
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
 
@@ -77,7 +82,8 @@ class RepositorioAlineacionDeHojasSQL:
         return [dict(f) for f in filas]
 
     async def de_la_hoja(self, plano_id: UUID) -> dict[str, Any] | None:
-        fila = (await self._sesion.execute(text(_SELECCION + " where al.plano_id = :p"), {"p": str(plano_id)})).mappings().first()
+        seleccion = _SELECCION.format(tabla=self._TABLA, niveles=self._NIVELES)
+        fila = (await self._sesion.execute(text(seleccion + " where al.plano_id = :p"), {"p": str(plano_id)})).mappings().first()
         return con_vigencia(dict(fila)) if fila else None
 
     async def guardar(
@@ -92,8 +98,8 @@ class RepositorioAlineacionDeHojasSQL:
     ) -> None:
         await self._sesion.execute(
             text(
-                """
-                insert into plano_alineacion (
+                f"""
+                insert into {self._TABLA} (
                     org_id, obra_id, plano_id, plano_base_id, a1_x, a1_y, a2_x, a2_y, b1_x, b1_y, b2_x, b2_y,
                     escala, giro_rad, tx, ty, distancia_hoja_m, distancia_base_m, residuo_m, discrepancia_de_escala,
                     version_plano, version_base, escala_plano_m_por_unidad, escala_base_m_por_unidad, confirmada_por, confirmada_en)
@@ -111,7 +117,7 @@ class RepositorioAlineacionDeHojasSQL:
                     version_plano = excluded.version_plano, version_base = excluded.version_base,
                     escala_plano_m_por_unidad = excluded.escala_plano_m_por_unidad, escala_base_m_por_unidad = excluded.escala_base_m_por_unidad,
                     confirmada_por = excluded.confirmada_por, confirmada_en = excluded.confirmada_en
-                """
+                """  # noqa: S608
             ),
             {
                 "p": str(plano_id),
@@ -125,5 +131,5 @@ class RepositorioAlineacionDeHojasSQL:
         )
 
     async def borrar(self, plano_id: UUID) -> bool:
-        resultado = await self._sesion.execute(text("delete from plano_alineacion where plano_id = :p returning id"), {"p": str(plano_id)})
+        resultado = await self._sesion.execute(text(f"delete from {self._TABLA} where plano_id = :p returning id"), {"p": str(plano_id)})  # noqa: S608
         return resultado.first() is not None

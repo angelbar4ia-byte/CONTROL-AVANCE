@@ -40,6 +40,7 @@ from obractrl.adapters.repos.alineacion_de_hojas_sql import (
     RepositorioAlineacionDeHojasSQL,
 )
 from obractrl.adapters.repos.ampliacion_de_obra_sql import RepositorioAmpliacionesSQL
+from obractrl.adapters.repos.apoyo_de_hojas_sql import RepositorioApoyoDeHojasSQL
 from obractrl.adapters.repos.arbol_de_obra_sql import RepositorioArbolDeObraSQL
 from obractrl.adapters.repos.arbol_sql import RepositorioArbolSQL
 from obractrl.adapters.repos.artefactos_generales_sql import (
@@ -235,6 +236,7 @@ from obractrl.application.casos_uso.aplicar_catalogo_mano_de_obra import (
     AplicadorSemillaCuadrillas,
 )
 from obractrl.application.casos_uso.aplicar_zona_al_muro import AplicarZonaAlMuro
+from obractrl.application.casos_uso.apoyo_de_hojas import GestionarApoyoDeHojas
 from obractrl.application.casos_uso.apu_desde_elemento import ActualizarApuDesdeElemento
 from obractrl.application.casos_uso.arbol import ArmarArbol
 from obractrl.application.casos_uso.arbol_de_obra import ArbolDeObra
@@ -770,6 +772,7 @@ __all__ = [
     "GenerarObraDesdePrototipoDep",
     "GestionarAcabadosDeEspacioDep",
     "GestionarAlineacionDeHojasDep",
+    "GestionarApoyoDeHojasDep",
     "GestionarCancelesDeBanoDep",
     "GestionarCapasDeAcabadoDep",
     "GestionarCastillosDeLaRedDep",
@@ -1617,7 +1620,7 @@ def obtener_gestionar_castillos_de_la_red(sesion: SesionRLS, ctx: ContextoActual
 def obtener_gestionar_cimentacion_de_red(sesion: SesionRLS, ctx: ContextoActual) -> GestionarCimentacionDeRed:
     return GestionarCimentacionDeRed(
         red=_red_de_muros(sesion, ctx), red_repo=RepositorioRedDeMurosSQL(sesion), cimentacion=RepositorioCimentacionDeRedSQL(sesion), zonas=RepositorioZonasDeLosaSQL(sesion),
-        tomas=_sincronizador_de_tomas(sesion), uow=UnidadDeTrabajoSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion), uow=UnidadDeTrabajoSQL(sesion), apoyos=RepositorioApoyoDeHojasSQL(sesion),
     )
 
 
@@ -1951,6 +1954,13 @@ def obtener_autotrazo_de_instalaciones(sesion: SesionRLS) -> AutotrazoDeInstalac
 
 def obtener_gestionar_alineacion_de_hojas(sesion: SesionRLS) -> GestionarAlineacionDeHojas:
     return GestionarAlineacionDeHojas(alineaciones=RepositorioAlineacionDeHojasSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), autotrazo=_autotrazo_de_instalaciones(sesion))
+
+
+def obtener_gestionar_apoyo_de_hojas(sesion: SesionRLS) -> GestionarApoyoDeHojas:
+    return GestionarApoyoDeHojas(
+        alineaciones=RepositorioApoyoDeHojasSQL(sesion), mismo_nivel=RepositorioAlineacionDeHojasSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
+        autotrazo=_autotrazo_de_instalaciones(sesion),
+    )
 
 
 def obtener_gestionar_origenes_de_instalacion(sesion: SesionRLS) -> GestionarOrigenesDeInstalacion:
@@ -2518,6 +2528,7 @@ SalidasEnOtraPartidaDep = Annotated[SalidasEnOtraPartida, Depends(obtener_salida
 GestionarInstalacionesDeGasDep = Annotated[GestionarInstalacionesDeGas, Depends(obtener_gestionar_instalaciones_de_gas)]
 AutotrazoDeInstalacionesDep = Annotated[AutotrazoDeInstalaciones, Depends(obtener_autotrazo_de_instalaciones)]
 GestionarAlineacionDeHojasDep = Annotated[GestionarAlineacionDeHojas, Depends(obtener_gestionar_alineacion_de_hojas)]
+GestionarApoyoDeHojasDep = Annotated[GestionarApoyoDeHojas, Depends(obtener_gestionar_apoyo_de_hojas)]
 GestionarOrigenesDeInstalacionDep = Annotated[GestionarOrigenesDeInstalacion, Depends(obtener_gestionar_origenes_de_instalacion)]
 GestionarPropuestasDeInstalacionDeGasDep = Annotated[
     GestionarPropuestasDeInstalacionDeGas, Depends(obtener_gestionar_propuestas_de_instalacion_de_gas)
