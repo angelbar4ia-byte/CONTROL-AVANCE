@@ -9,7 +9,7 @@ corren con `npm run e2e:workflows`.
 | Archivo | Qué es |
 |---|---|
 | `auth-falsa.mjs` | Imita lo mínimo de GoTrue que usa supabase-js (`/auth/v1/token`, `/auth/v1/user`). Emite el JWT con `org_id`, `rol`, `usuario_id` y `nombre` en la raíz (como el hook de la migración 0015), firmado HS256 con `JWT_SECRET`. |
-| `semilla.sql` | Recrea la organización `e2e`: 4 usuarios (uno por rol) con su cadena de mando, un prototipo con CPU, el calendario del año y el ancla de la semana de **hoy**, y seis obras (`OBRA-C` a `OBRA-H`), una por workflow (la G y la H son del cuantificador). |
+| `semilla.sql` | Recrea la organización `e2e`: 4 usuarios (uno por rol) con su cadena de mando, un prototipo con CPU, el calendario de este año y del pasado y el ancla de la semana de **hoy**, y seis obras (`OBRA-C` a `OBRA-H`), una por workflow (la G y la H son del cuantificador). |
 
 ## Cómo se corren
 
