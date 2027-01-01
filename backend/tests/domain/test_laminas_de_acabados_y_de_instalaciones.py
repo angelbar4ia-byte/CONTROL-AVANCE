@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from obractrl.application.casos_uso.laminas_de_instalaciones import _lamina
+from obractrl.application.casos_uso.laminas_de_instalaciones import _lamina, _orden
 from obractrl.domain.cuantificacion.laminas_acabados import (
     Capa,
     Cara,
@@ -144,3 +144,12 @@ def test_el_agua_caliente_de_un_mueble_es_la_del_ramal_que_llega_hasta_el(al_rev
     lejos = {**mueble, "id": "q", "x": 6.0, "nombre": "WC", "simbolo": "WC"}
     lamina = _lamina("hidraulica", piezas=[mueble, lejos], recorridos=[caliente], lineas=[], puntos_de=puntos, m=1.0, origenes=[], gestor=None, sin_medir=0, pendiente=set())
     assert {f["nombre"]: f["caliente"] for f in lamina["muebles"]} == {"Tarja": '1/2"', "WC": None}
+
+
+def test_sobre_el_muro_queda_la_linea_de_agua_fria_y_los_ramales_despues_de_las_lineas() -> None:
+    turnos = [_orden(clase, principal) for principal in (True, False) for clase in ("af", "dr", "ac", "ch", "td")]
+    assert turnos == sorted(turnos) and len(set(turnos)) == len(turnos)
+    juntos = juntar_tramos(
+        [Segmento((clase, principal), (0.0, 0.0), (4.0, 0.0), 0, _orden(clase, principal)) for clase, principal in (("ac", True), ("af", False), ("af", True))], 0.02,
+    )
+    assert {t.llave: t.carril for t in juntos} == {("af", True): 0, ("ac", True): 1, ("af", False): -1}

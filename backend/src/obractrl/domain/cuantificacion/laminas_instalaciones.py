@@ -22,7 +22,8 @@ _EPS = 1e-9
 @dataclass(frozen=True, slots=True)
 class Segmento:
     """Un pedazo recto de un recorrido o de una línea. ``llave``: lo que lo distingue en el dibujo (dos con la misma llave se ven como uno);
-    ``orden``: cuál queda sobre el muro cuando dos van juntos (el menor)."""
+    ``orden``: cuál queda sobre el muro cuando dos van juntos (el menor;
+    entre iguales decide la llave)."""
 
     llave: tuple[Any, ...]
     a: tuple[float, float]

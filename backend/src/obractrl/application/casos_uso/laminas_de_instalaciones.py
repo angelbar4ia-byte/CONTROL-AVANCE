@@ -28,6 +28,8 @@ from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 __all__ = ["instalaciones_de_la_hoja"]
 
 _AL_MUEBLE_M = 0.3
+# Casi todos los muebles llevan agua fría: va antes que la caliente para que quede sobre el eje, donde nacen sus ramales.
+_CLASES = ("af", "dr", "ac", "ch", "td")
 _TOLERANCIA_M = 0.02
 _SERVICIOS = ("electrica", "hidraulica", "sanitaria")
 _MOTIVO = {
@@ -195,6 +197,11 @@ async def _lineas_principales(artefactos: Any, obra_id: UUID, plano_id: UUID, pu
     return salida
 
 
+def _orden(clase: str, principal: bool) -> int:
+    """El turno de un tubo para quedar sobre su muro: primero las líneas principales y después los ramales, cada grupo por clase (``_CLASES``)."""
+    return _CLASES.index(clase) + (0 if principal else len(_CLASES))
+
+
 def _clase(servicio: str, caliente: bool) -> str:
     if servicio == "sanitaria":
         return "dr"
@@ -255,12 +262,12 @@ def _lamina(
         puntos = puntos_de[r["trazo"]]
         llave = (_clase(servicio, r["caliente"]), False, r["diametro"], r["material_clave"], estilo_de[(r["caliente"], r["material_clave"], r["diametro"])])
         for a, b in itertools.pairwise(puntos):
-            segmentos.append(Segmento(llave, (a[0], a[1]), (b[0], b[1]), n, orden=1))
+            segmentos.append(Segmento(llave, (a[0], a[1]), (b[0], b[1]), n, orden=_orden(llave[0], False)))
     for linea, fila in zip(lineas, tubos, strict=False):
         for trazo in linea["trazos"]:
             puntos = puntos_de[trazo]
             for a, b in itertools.pairwise(puntos):
-                segmentos.append(Segmento((fila["clase"], True, linea["simbolo"], "", 0), (a[0], a[1]), (b[0], b[1]), -1, orden=0))
+                segmentos.append(Segmento((fila["clase"], True, linea["simbolo"], "", 0), (a[0], a[1]), (b[0], b[1]), -1, orden=_orden(fila["clase"], True)))
     juntos = juntar_tramos(segmentos, _TOLERANCIA_M / m)
     tramos = [
         {
