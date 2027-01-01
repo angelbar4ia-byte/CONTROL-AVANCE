@@ -40,6 +40,7 @@ import { CapaDeDibujo } from './dibujo/CapaDeDibujo';
 import type { DatosDelDibujo } from './dibujo/datos';
 import type { Categoria } from './dibujo/mostrar';
 import { armarEscena, figuraDeCastillo, figuraDeVano } from './dibujo/escena';
+import { useCircuitoAbierto } from './salidas/circuitoAbierto';
 import { LUGAR_DE_SIEMPRE, pildoraEnEsquina, type LugarDePildora } from './dibujo/esquinas';
 import { g as grupo } from './dibujo/nodo';
 import type { ComoAbre } from './dibujo/vanos';
@@ -764,15 +765,16 @@ export function Visor({
   );
   /** Las que tienen esquina, en el orden en que se le pidieron a la escena. */
   const conEsquina = etiquetas.filter((e) => e.esquina);
+  const circuitoAbierto = useCircuitoAbierto((s) => s.numero);
   const escena = useMemo(
     () =>
       // Antes del encuadre no se arma: se rehacería entera en cuanto la vista llega a su lugar.
       dibujo && encuadrado && escalaDeLaCapa > 0
         ? armarEscena(dibujo, {
-            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos: castillosDibujados ?? castillos, castilloElegidoId, pildoras: pildorasDeLaCapa, ocultas,
+            porPixel: escalaDeLaCapa, vista: T, idDeTramas, trazos: estados, elegidos: elegidosDelPlano, vanos, vanoElegidoId, castillos: castillosDibujados ?? castillos, castilloElegidoId, pildoras: pildorasDeLaCapa, ocultas, circuitoAbierto,
           })
         : null,
-    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castillosDibujados, castilloElegidoId, pildorasDeLaCapa, ocultas],
+    [dibujo, encuadrado, escalaDeLaCapa, T, idDeTramas, estados, elegidosDelPlano, vanos, vanoElegidoId, castillos, castillosDibujados, castilloElegidoId, pildorasDeLaCapa, ocultas, circuitoAbierto],
   );
   // Lo que se arrastra se redibuja solo, sin rehacer la escena.
   const arrastrado = arrastreVano?.id ?? arrastreCastillo?.id ?? arrastreMarca?.trazoId ?? null;

@@ -20,11 +20,13 @@ interface Props {
   readonly puedeEditar: boolean;
   readonly onCambio: (aviso: string) => void;
   readonly onError: (mensaje: string) => void;
+  /** Eléctrica por circuitos: la línea es un arco por la losa desde la caja de la que cuelga la salida, no un codo. */
+  readonly enArco?: boolean;
 }
 
 const mensaje = (err: unknown, defecto: string) => (err instanceof Error ? err.message : defecto);
 
-export function RecorridoAutotrazado({ recorridoId, trazado, nombre, puedeEditar, onCambio, onError }: Props) {
+export function RecorridoAutotrazado({ recorridoId, trazado, nombre, puedeEditar, onCambio, onError, enArco = false }: Props) {
   const retrazar = useVolverATrazarApiV1RecorridosDeInstalacionRecorridoIdVolverATrazarPost<ErrorApi>();
   const ajustar = useAjustarAManoApiV1RecorridosDeInstalacionRecorridoIdVerticesPut<ErrorApi>();
   const [abierto, setAbierto] = useState(false);
@@ -35,7 +37,8 @@ export function RecorridoAutotrazado({ recorridoId, trazado, nombre, puedeEditar
     try {
       await retrazar.mutateAsync({ recorridoId, data: horizontalPrimero === undefined ? {} : { horizontal_primero: horizontalPrimero } });
       refrescarAutotrazo();
-      onCambio(horizontalPrimero === undefined ? `${nombre} se volvió a trazar desde su salida.` : `${nombre}: el codo cambió de lado.`);
+      const hecho = enArco ? 'desde la caja de la que cuelga su salida' : 'desde su salida';
+      onCambio(horizontalPrimero === undefined ? `${nombre} se volvió a trazar ${hecho}.` : `${nombre}: el ${enArco ? 'arco' : 'codo'} cambió de lado.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo volver a trazar el recorrido.'));
     }
@@ -61,7 +64,7 @@ export function RecorridoAutotrazado({ recorridoId, trazado, nombre, puedeEditar
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }} data-testid="recorrido-autotrazado" data-trazado={trazado}>
       <span
         className={trazado === 'auto' ? 'badge' : 'badge badge--warn'}
-        title={trazado === 'auto' ? 'Lo trazó el sistema desde su salida; se rehace solo al mover la salida o el origen.' : 'Lo trazó o ajustó una persona; nadie lo rehace hasta «Volver a trazar».'}
+        title={trazado === 'auto' ? `Lo trazó el sistema ${enArco ? 'desde la caja de la que cuelga su salida' : 'desde su salida'}; se rehace solo al mover la salida o el origen.` : 'Lo trazó o ajustó una persona; nadie lo rehace hasta «Volver a trazar».'}
       >
         {trazado === 'auto' ? 'automático' : 'a mano'}
       </span>
@@ -70,8 +73,8 @@ export function RecorridoAutotrazado({ recorridoId, trazado, nombre, puedeEditar
           <button type="button" className="btn btn--sm" aria-label={`Volver a trazar ${nombre}`} disabled={ocupado} onClick={() => void volver()}>
             Volver a trazar
           </button>
-          <button type="button" className="btn btn--sm" aria-label={`Mover el codo de ${nombre}`} disabled={ocupado} onClick={() => void volver(false)} title="Pone el codo del otro lado (sale en vertical) y lo deja automático">
-            Mover el codo
+          <button type="button" className="btn btn--sm" aria-label={enArco ? `Arco del otro lado de ${nombre}` : `Mover el codo de ${nombre}`} disabled={ocupado} onClick={() => void volver(false)} title={enArco ? 'Pone el arco del otro lado, desde la caja de la que cuelga la salida, y lo deja automático' : 'Pone el codo del otro lado (sale en vertical) y lo deja automático'}>
+            {enArco ? 'Arco del otro lado' : 'Mover el codo'}
           </button>
           <button type="button" className="btn btn--sm" aria-expanded={abierto} aria-label={`Ajustar a mano ${nombre}`} onClick={() => setAbierto((v) => !v)}>
             Ajustar a mano

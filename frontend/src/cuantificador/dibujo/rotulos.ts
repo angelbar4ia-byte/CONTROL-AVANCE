@@ -22,7 +22,7 @@ export interface Lugar {
   readonly lado: -1 | 0 | 1;
 }
 
-export const PRIORIDAD = { elegido: -1, linea: 0, vano: 1, mueble: 2, losa: 3, salida: 4, castillo: 5 } as const;
+export const PRIORIDAD = { elegido: -1, linea: 0, vano: 1, mueble: 2, losa: 3, salida: 4, castillo: 5, circuito: 6 } as const;
 
 export interface Peticion {
   readonly id: string;

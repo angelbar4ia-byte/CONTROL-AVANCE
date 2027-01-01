@@ -58,6 +58,8 @@ export interface OpcionesDeEscena {
   readonly pildoras?: readonly { readonly anillo: readonly Punto[]; readonly ancho: number; readonly alto: number; readonly trazoId?: string }[];
   /** Lo apagado en «Mostrar»: muros y vanos se atenúan; lo demás no se dibuja. */
   readonly ocultas?: ReadonlySet<Categoria>;
+  /** El circuito abierto en el panel: sus salidas y sus recorridos se resaltan. */
+  readonly circuitoAbierto?: number | null;
 }
 
 /** Una pieza con el id de lo que dibuja, para moverla mientras se arrastra sin rehacer las demás. */
@@ -318,11 +320,29 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     for (const t of suyos) {
       for (const c of t.caminos) {
         resalte(t.id, camino(c.map(P)));
+        if (t.circuito !== undefined && t.circuito === o.circuitoAbierto && !o.elegidos.has(t.id)) meter('halo', t.id, trazo(camino(c.map(P)), 'e-halo'));
         recorrido(c.map(P));
       }
     }
-    const d = unir(suyos.flatMap((t) => t.caminos.map((c) => c.map(enMetros)))).map((s) => camino(s.map(aPantalla))).join('');
-    meter(`tubos-${clase}`, '', g({ className: `tubos s-${clase}` }, [trazo(d, 'tubo')]));
+    const sueltos = suyos.filter((t) => t.circuito === undefined);
+    if (sueltos.length > 0) {
+      const d = unir(sueltos.flatMap((t) => t.caminos.map((c) => c.map(enMetros)))).map((s) => camino(s.map(aPantalla))).join('');
+      meter(`tubos-${clase}`, '', g({ className: `tubos s-${clase}` }, [trazo(d, 'tubo')]));
+    }
+    // Los arcos de un circuito no se unen: el ducto y el cable de una salida son la misma línea y se dibuja una vez.
+    const dibujados = new Set<string>();
+    for (const vaPor of ['techo', 'piso'] as const) {
+      const arcos = suyos.filter((t) => t.circuito !== undefined && t.vaPor === vaPor).flatMap((t) => t.caminos).filter((c) => {
+        const llave = c.map((p) => `${n(p[0] / o.porPixel)},${n(p[1] / o.porPixel)}`);
+        const ida = llave.join(' ');
+        if (dibujados.has(ida)) return false;
+        dibujados.add(ida).add([...llave].reverse().join(' '));
+        return true;
+      });
+      if (arcos.length === 0) continue;
+      const d = arcos.map((c) => camino(c.map(P))).join('');
+      meter(`tubos-${clase}-${vaPor}`, '', g({ className: `tubos s-${clase}${vaPor === 'piso' ? ' tubos--piso' : ''}` }, [trazo(d, 'tubo')]));
+    }
   }
   // Líneas principales, con su largo.
   for (const l of datos.lineas) {
@@ -399,16 +419,23 @@ export function armarEscena(datos: DatosDelDibujo, o: OpcionesDeEscena): Escena 
     const elegido = o.elegidos.has(s.id);
     const hacia = r ? r.n : ([0, 0] as Punto);
     const c: Punto = [x + hacia[0] * radio * 1.15, y + hacia[1] * radio * 1.15];
-    if (elegido) meter('halo', s.id, circulo(c[0], c[1], radio * 2 + 3, 'e-halo'));
+    const abierta = s.circuito !== undefined && s.circuito === o.circuitoAbierto;
+    if (elegido || abierta) meter('halo', s.id, circulo(c[0], c[1], radio * 2 + 3, 'e-halo'));
     if (lejos) meter('salida', s.id, circulo(x, y, radio, `punto s-${salida.servicio}`));
     else meter('salida', s.id, g({ className: `salida s-${salida.servicio}`, transform: `translate(${n(x)} ${n(y)}) rotate(${n(giro)})` }, salida.dibuja(lapiz(radio))));
     if (o.trazos.get(s.id)?.porRevisar) meter('revisa', s.id, circulo(c[0], c[1], radio * 1.8, 'e-revisa'));
     const l = radio * 1.3;
     ocupar(esquinas(c[0], c[1], l * 2, l * 2));
     sello(s.id, c);
+    if (s.circuito !== undefined && !lejos && !cerca && !elegido) {
+      peticiones.push({
+        id: s.id, texto: `C${s.circuito}`, clase: `r-salida r-circuito s-${salida.servicio}`, prioridad: PRIORIDAD.circuito, letra: 10,
+        lugares: ([[l + 3, 0], [-l - 3, 0], [0, l + 7], [0, -l - 7]] as Punto[]).map((d) => lugar(c, d)),
+      });
+    }
     if (cerca || elegido) {
       peticiones.push({
-        id: s.id, texto: s.nombre, clase: `r-salida s-${salida.servicio}`, prioridad: prioridad(PRIORIDAD.salida, elegido), letra: 11,
+        id: s.id, texto: s.circuito === undefined ? s.nombre : `${s.nombre} · C${s.circuito}`, clase: `r-salida s-${salida.servicio}`, prioridad: prioridad(PRIORIDAD.salida, elegido), letra: 11,
         lugares: ([[0, -l - 8], [0, l + 9], [l, -l - 8], [-l, -l - 8], [l, l + 9], [-l, l + 9], [l + 5, 0], [-l - 5, 0]] as Punto[]).map((d) => lugar(c, d)),
       });
     }

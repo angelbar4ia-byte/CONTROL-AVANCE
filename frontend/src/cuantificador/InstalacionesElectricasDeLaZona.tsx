@@ -29,6 +29,7 @@ import { queryClient } from '@/app/queryClient';
 
 import { NOMBRE_DEL_ESTADO_DE_PARTIDA } from './espacios';
 import { ArtefactoDeLaSalida } from './salidas/ArtefactoDeLaSalida';
+import { CircuitoDeLaSalida } from './salidas/Circuitos';
 import { RecorridoAutotrazado } from './salidas/RecorridoAutotrazado';
 
 function mensaje(err: unknown, defecto: string): string {
@@ -48,6 +49,8 @@ export const NOMBRE_DEL_ELEMENTO_ELECTRICO: Record<string, string> = {
 };
 
 export function refrescarInstalacionesElectricas() {
+  // Las salidas y sus arcos cambian los circuitos de la hoja y sus líneas.
+  for (const parte of ['/trazos', '/circuitos']) void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes(parte) });
   void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('zonas-de-losa') });
   void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/espacios') });
   void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/cuantificacion') });
@@ -134,6 +137,7 @@ function CuerpoDeLasInstalacionesElectricas({ zona, puedeEditar, puedeProponer =
             fila={filas.find((f) => f.id === e.id)}
             todas={filas}
             numero={i + 1}
+            planoId={zona.plano_id ?? ''}
             puedeEditar={puedeEditar}
             espacios={espacios}
             onCambio={onCambio}
@@ -196,12 +200,13 @@ function CuerpoDeLasInstalacionesElectricas({ zona, puedeEditar, puedeProponer =
 }
 
 function FilaDeLaInstalacionElectrica({
-  e, fila, todas, numero, puedeEditar, espacios = [], onCambio, onError,
+  e, fila, todas, numero, planoId, puedeEditar, espacios = [], onCambio, onError,
 }: {
   readonly e: InstalacionElectricaDeLaZonaCalculada;
   readonly fila: InstalacionElectricaDeLaZona | undefined;
   readonly todas: readonly InstalacionElectricaDeLaZona[];
   readonly numero: number;
+  readonly planoId: string;
   readonly puedeEditar: boolean;
   readonly espacios?: readonly Espacio[];
   readonly onCambio: (aviso: string) => void;
@@ -288,8 +293,17 @@ function FilaDeLaInstalacionElectrica({
         ))}
       </div>
       <ArtefactoDeLaSalida artefacto={r?.artefacto} />
+      {esSalida && planoId !== '' && <CircuitoDeLaSalida planoId={planoId} salidaId={e.id} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
       {!esSalida && fila && fila.salidas_conectadas.length > 0 && (
-        <RecorridoAutotrazado recorridoId={e.id} trazado={fila.trazado} nombre={nombre} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />
+        <RecorridoAutotrazado
+          recorridoId={e.id}
+          trazado={fila.trazado}
+          nombre={nombre}
+          enArco={!todas.some((s) => fila.salidas_conectadas.includes(s.id) && (s.aparato === 'acometida' || s.aparato === 'paneles_solares'))}
+          puedeEditar={puedeEditar}
+          onCambio={onCambio}
+          onError={onError}
+        />
       )}
       {e.error && (
         <p className="text-sm" role="alert" data-testid="instalacion-electrica-error">

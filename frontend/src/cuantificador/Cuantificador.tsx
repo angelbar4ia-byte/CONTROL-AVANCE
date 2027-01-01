@@ -222,6 +222,9 @@ import { PanelDePropuestas } from './PanelDePropuestas';
 import { ProponerEscala } from './ProponerEscala';
 import { PropuestaAutomaticaDeEscala } from './PropuestaAutomaticaDeEscala';
 import { ElementoDelTrazo } from './ElementoDelTrazo';
+import { avisoDelCircuito } from './salidas/autotrazo';
+import { CircuitoDeLaSalida } from './salidas/Circuitos';
+import { getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetQueryKey } from '@/api/generado/instalaciones-electricas/instalaciones-electricas';
 import { MarcasDeUnidadDelTrazo } from './MarcasDeUnidadDelTrazo';
 import { ConversionDelEnlace } from './ConversionDelEnlace';
 import { OpcionesDeVano, versionDelVano } from './OpcionesDeVano';
@@ -1377,6 +1380,8 @@ export function EspacioDeTrazo({
     void queryClient.invalidateQueries({
       queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId),
     });
+    // Borrar, mover o deshacer una salida rearma los circuitos de la hoja.
+    void queryClient.invalidateQueries({ queryKey: getCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGetQueryKey(planoElegido) });
     // «Partes: N suben» compara lo medido contra la base.
     void queryClient.invalidateQueries({ queryKey: getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey(obraId) });
     void queryClient.invalidateQueries({
@@ -2050,7 +2055,7 @@ export function EspacioDeTrazo({
       });
       refrescarHistorial();
       invalidarTrazos();
-      setAviso([`${activo.nombre} colocado.`, ...resumirAvisos(hecho.aviso_de_recorrido ? [hecho.aviso_de_recorrido] : [])].join(' '));
+      setAviso([`${activo.nombre} colocado.${avisoDelCircuito(hecho.circuito)}`, ...resumirAvisos(hecho.aviso_de_recorrido ? [hecho.aviso_de_recorrido] : [])].join(' '));
     });
   }
 
@@ -3724,7 +3729,10 @@ export function EspacioDeTrazo({
           </>
         ) : colocadoDelTrazo && idsElegidos.length <= 1 ? (
           // Un trazo de artefacto solo dice del artefacto: no admite elemento, medición ni enlaces (A2).
-          <ColocadoElegido obraId={obraId} colocado={colocadoDelTrazo} puedeEditar={puedeTrazarArtefactos} onAviso={setAviso} />
+          <>
+            <ColocadoElegido obraId={obraId} colocado={colocadoDelTrazo} puedeEditar={puedeTrazarArtefactos} onAviso={setAviso} />
+            <CircuitoDeLaSalida planoId={planoElegido} salidaId={colocadoDelTrazo.id} puedeEditar={sesion?.rol === 'control_obra'} onCambio={setAviso} onError={setAviso} />
+          </>
         ) : seleccionado ? (
           <>
             {idsElegidos.length > 1 && (

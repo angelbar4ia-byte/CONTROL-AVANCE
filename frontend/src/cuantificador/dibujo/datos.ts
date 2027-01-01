@@ -31,6 +31,9 @@ export interface TuboADibujar {
   readonly id: string;
   readonly clase: 'ac' | 'af' | 'dr' | 'el' | 'ga';
   readonly caminos: readonly (readonly Punto[])[];
+  /** La eléctrica: el circuito de la línea y si va por la losa de arriba (continua) o por el piso (punteada). */
+  readonly circuito?: number;
+  readonly vaPor?: 'techo' | 'piso';
 }
 
 export interface LineaADibujar {
@@ -48,6 +51,8 @@ export interface PiezaADibujar {
   /** La llave del dibujo en `MUEBLES` o `SALIDAS`. */
   readonly clave: string;
   readonly nombre: string;
+  /** El circuito de la salida eléctrica. */
+  readonly circuito?: number;
 }
 
 export interface OrigenADibujar {
@@ -157,7 +162,7 @@ export function datosDelDibujo(trazos: readonly TrazoDeDatos[], colocados: reado
       });
       dibujados.add(id);
     } else if (p.servicio && caminos.length > 0) {
-      tubos.push({ id, clase: CLASE_DE_SERVICIO[p.servicio], caminos });
+      tubos.push({ id, clase: CLASE_DE_SERVICIO[p.servicio], caminos, ...(p.circuito != null ? { circuito: p.circuito, vaPor: p.va_por ?? 'techo' } : {}) });
       dibujados.add(id);
     } else if (p.losa_zona_id && t.geometry.type === 'Polygon') {
       const anillo = partesDe(t.geometry).find((x) => !x.hueco)?.puntos;
@@ -191,7 +196,8 @@ export function datosDelDibujo(trazos: readonly TrazoDeDatos[], colocados: reado
     const punto = t ? puntoUnico(t.geometry) : null;
     if (!punto) continue;
     const salida = claveDeSalida(c.simbolo, c.tipo);
-    const pieza = { id: c.trazo_id, punto, giro: Number(c.giro_grados ?? 0), nombre: c.nombre };
+    const circuito = t?.properties.circuito;
+    const pieza = { id: c.trazo_id, punto, giro: Number(c.giro_grados ?? 0), nombre: c.nombre, ...(circuito != null ? { circuito } : {}) };
     if (MUEBLES[c.simbolo]) muebles.push({ ...pieza, clave: c.simbolo });
     else if (SALIDAS[salida]) salidas.push({ ...pieza, clave: salida });
     else continue; // un artefacto propio sin dibujo se queda con su marca de siempre

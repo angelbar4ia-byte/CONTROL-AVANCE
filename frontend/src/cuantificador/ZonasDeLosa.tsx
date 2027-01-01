@@ -45,6 +45,7 @@ import { ZapatasCorridasDeLaZona } from './ZapatasCorridasDeLaZona';
 import { InstalacionesElectricasDeLaZona } from './InstalacionesElectricasDeLaZona';
 import { RecorridoElectricoDeLaLinea, SalidaElectricaDelPunto } from './InstalacionesElectricasDelTrazo';
 import { AlineacionDeLaHoja } from './alineacion/AlineacionDeLaHoja';
+import { PanelDeCircuitos } from './salidas/Circuitos';
 import { OrigenDelPunto, OrigenesDeInstalacion } from './salidas/OrigenesDeInstalacion';
 import { InstalacionesDeGasDeLaZona } from './InstalacionesDeGasDeLaZona';
 import { InstalacionesHidrosanitariasDeLaZona } from './InstalacionesHidrosanitariasDeLaZona';
@@ -251,6 +252,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
   return (
     <>
     {planoId !== '' && <OrigenesDeInstalacion planoId={planoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
+    {planoId !== '' && <PanelDeCircuitos planoId={planoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     {planoId !== '' && obraId !== '' && <AlineacionDeLaHoja planoId={planoId} obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     <section aria-label="Losas del nivel" data-testid="zonas-de-losa">
     <details className="losas-del-nivel" open data-testid="losas-del-nivel">

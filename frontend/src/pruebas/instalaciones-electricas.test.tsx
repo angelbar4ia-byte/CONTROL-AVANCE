@@ -33,6 +33,13 @@ vi.mock('@/api/generado/instalaciones-autotrazadas/instalaciones-autotrazadas', 
   useOrigenesDeLaHojaApiV1PlanosPlanoIdOrigenesDeInstalacionGet: () => ({ data: [] }),
 }));
 vi.mock('@/api/generado/instalaciones-electricas/instalaciones-electricas', () => ({
+  // La hoja de estas pruebas no tiene circuitos: la tarjeta de la salida no pinta el selector.
+  useCuadroDeCircuitosApiV1PlanosPlanoIdCircuitosGet: () => ({ data: undefined }),
+  useArmarCircuitosApiV1PlanosPlanoIdCircuitosArmarPost: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCambiarCircuitoApiV1CircuitosElectricosCircuitoIdPut: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useNuevoCircuitoApiV1PlanosPlanoIdCircuitosPost: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  usePasarSalidasAlCircuitoApiV1CircuitosElectricosCircuitoIdSalidasPut: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useQuitarCircuitoApiV1CircuitosElectricosCircuitoIdDelete: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDefinicionDeLaInstalacionElectricaApiV1BibliotecaDeElementosInstalacionElectricaClaveGet: (clave: string) => ({ data: m.fichas.current[clave], isLoading: false }),
   useCalcularLaInstalacionElectricaApiV1BibliotecaDeElementosInstalacionElectricaClaveCalcularPost: () => ({ mutateAsync: m.calcular }),
   usePropuestasDeLaInstalacionElectricaApiV1BibliotecaDeElementosInstalacionElectricaClavePropuestasGet: () => ({ data: m.propuestas.current }),
