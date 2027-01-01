@@ -60,15 +60,103 @@ export function claseDeTubo(servicio: Servicio, tubo: Pick<TuboDeInstalacion, 'c
   return `${base} ${deDrenaje[tubo.estilo % deDrenaje.length]}`;
 }
 
-/** Los extremos de un tramo en la hoja, corrido a su carril siempre hacia el mismo lado de la hoja. */
-function enLaHoja(l: Pick<Lienzo, 'H'>, t0: TramoDeInstalacion): [Punto, Punto] {
-  const [a, b] = [l.H([t0.x1, t0.y1]), l.H([t0.x2, t0.y2])];
-  if (t0.carril === 0) return [a, b];
-  const largo = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-  let [ux, uy] = [(b[0] - a[0]) / largo, (b[1] - a[1]) / largo];
-  if (ux < -1e-6 || (Math.abs(ux) <= 1e-6 && uy < 0)) [ux, uy] = [-ux, -uy];
-  const corre = (p: Punto): Punto => [p[0] - uy * t0.carril * CARRIL, p[1] + ux * t0.carril * CARRIL];
-  return [corre(a), corre(b)];
+type Segmento = readonly [Punto, Punto];
+
+const resta = (a: Punto, b: Punto): Punto => [a[0] - b[0], a[1] - b[1]];
+const suma = (a: Punto, b: Punto): Punto => [a[0] + b[0], a[1] + b[1]];
+const cruz = (a: Punto, b: Punto): number => a[0] * b[1] - a[1] * b[0];
+const distancia = (a: Punto, b: Punto): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const unitario = (v: Punto): Punto => {
+  const largo = Math.hypot(v[0], v[1]) || 1;
+  return [v[0] / largo, v[1] / largo];
+};
+const distanciaATramo = (p: Punto, [a, b]: Segmento): number => {
+  const v = resta(b, a);
+  const f = Math.max(0, Math.min(1, ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]) / (v[0] * v[0] + v[1] * v[1] || 1)));
+  return distancia(p, [a[0] + v[0] * f, a[1] + v[1] * f]);
+};
+
+/** Hasta dónde se consideran el mismo punto o la misma recta, en unidades de la hoja. */
+const JUNTOS = 3;
+/** Lo más que un cruce puede alejar el extremo de un tramo de donde está trazado. */
+const ALCANCE = 60;
+
+/**
+ * Los extremos de todos los tramos en la hoja, cada uno corrido a su carril. Una recta entera se corre hacia un mismo lado; al doblar, las líneas
+ * principales se quedan del mismo lado del recorrido, y cada extremo llega hasta la línea de su servicio, aunque tenga que cruzar otra.
+ */
+function acomodar(l: Pick<Lienzo, 'H'>, tramos: readonly TramoDeInstalacion[]): Segmento[] {
+  interface Recta { readonly o: Punto; readonly u: Punto; signo: 1 | -1; readonly suyos: number[] }
+  const puestos = tramos.map((x): Segmento => [l.H([x.x1, x.y1]), l.H([x.x2, x.y2])]);
+  const deMayorAMenor = puestos.map((_, i) => i).sort((i, j) => distancia(...puestos[j]!) - distancia(...puestos[i]!));
+  const rectas: Recta[] = [];
+  const rectaDe: Recta[] = [];
+  for (const i of deMayorAMenor) {
+    const [a, b] = puestos[i]!;
+    let u = unitario(resta(b, a));
+    // La recta siempre hacia el mismo lado: el carril no cambia con el sentido en que se trazó.
+    if (u[0] < -1e-6 || (Math.abs(u[0]) <= 1e-6 && u[1] < 0)) u = [-u[0], -u[1]];
+    let recta = rectas.find((r) => [a, b].every((p) => Math.abs(cruz(resta(p, r.o), r.u)) < JUNTOS));
+    if (!recta) rectas.push((recta = { o: a, u, signo: 1, suyos: [] }));
+    recta.suyos.push(i);
+    rectaDe[i] = recta;
+  }
+  const corrimiento = (i: number): Punto => {
+    const { u, signo } = rectaDe[i]!;
+    const d = tramos[i]!.carril * CARRIL * signo;
+    return [-u[1] * d, u[0] * d];
+  };
+  const paralelos = (i: number, j: number) => Math.abs(cruz(rectaDe[i]!.u, rectaDe[j]!.u)) < 0.05;
+
+  // Al doblar, del mismo lado: se decide desde la recta con la línea principal más larga hacia las que tocan sus esquinas.
+  const dobla = deMayorAMenor.filter((i) => tramos[i]!.principal && tramos[i]!.carril !== 0);
+  const decididas = new Set<Recta>();
+  for (const primero of dobla) {
+    if (decididas.has(rectaDe[primero]!)) continue;
+    const cola = [rectaDe[primero]!];
+    decididas.add(cola[0]!);
+    for (let recta = cola.shift(); recta; recta = cola.shift()) {
+      for (const i of dobla.filter((k) => rectaDe[k] === recta)) {
+        for (const j of dobla) {
+          const nueva = rectaDe[j]!;
+          if (decididas.has(nueva) || tramos[i]!.clase !== tramos[j]!.clase || paralelos(i, j)) continue;
+          for (const [antes, esquina] of [puestos[i]!, [puestos[i]![1], puestos[i]![0]] as const]) {
+            const despues = distancia(esquina, puestos[j]![0]) < JUNTOS ? puestos[j]![1] : distancia(esquina, puestos[j]![1]) < JUNTOS ? puestos[j]![0] : null;
+            if (!despues || decididas.has(nueva)) continue;
+            const llega = cruz(unitario(resta(esquina, antes)), corrimiento(i));
+            const sale = cruz(unitario(resta(despues, esquina)), corrimiento(j));
+            if (Math.sign(llega) !== Math.sign(sale)) nueva.signo = -1;
+            decididas.add(nueva);
+            cola.push(nueva);
+          }
+        }
+      }
+    }
+  }
+
+  return puestos.map((ab, i) => {
+    const extremo = (p: Punto): Punto => {
+      const corrido = suma(p, corrimiento(i));
+      const llegan = deMayorAMenor.filter((j) => j !== i && tramos[j]!.clase === tramos[i]!.clase && !paralelos(i, j) && distanciaATramo(p, puestos[j]!) < JUNTOS);
+      const j = llegan.find((k) => tramos[k]!.principal) ?? llegan[0];
+      if (j === undefined) return corrido;
+      const [u, v] = [rectaDe[i]!.u, rectaDe[j]!.u];
+      const f = cruz(resta(suma(puestos[j]![0], corrimiento(j)), corrido), v) / cruz(u, v);
+      const en: Punto = [corrido[0] + u[0] * f, corrido[1] + u[1] * f];
+      return distancia(en, p) > ALCANCE ? corrido : en;
+    };
+    return [extremo(ab[0]), extremo(ab[1])];
+  });
+}
+
+/** Si el trazo de `p` a `q` cruza el tramo (tocar su propio arranque en `p` no cuenta). */
+function cruza(p: Punto, q: Punto, [a, b]: Segmento): boolean {
+  const [r, s] = [resta(q, p), resta(b, a)];
+  const d = cruz(r, s);
+  if (Math.abs(d) < 1e-9) return false;
+  const f = cruz(resta(a, p), s) / d;
+  const h = cruz(resta(a, p), r) / d;
+  return f > 0.02 && f <= 1 && h >= 0 && h <= 1;
 }
 
 interface Pieza {
@@ -121,18 +209,26 @@ function piezasDe(inst: InstalacionDeLamina, l: Lienzo): Pieza[] {
   });
 }
 
-/** Una pastilla del color del servicio con su texto en blanco, en el primer lugar libre junto al segmento (nunca encima de un tubo). */
-function pastilla(l: Lienzo, texto: string, clase: string, a: Punto, b: Punto): Nodo[] {
+/**
+ * Una pastilla del color del servicio con su texto en blanco, en el primer lugar libre junto al segmento: nunca encima de un tubo, ni del otro lado
+ * de uno de `ajenos`, que se leería como de él.
+ */
+function pastilla(l: Lienzo, texto: string, clase: string, [a, b]: Segmento, ajenos: readonly Segmento[]): Nodo[] {
   const w = anchoDe(texto, 20, 600) + 12;
   const largo = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   const normal: Punto = [-(b[1] - a[1]) / largo, (b[0] - a[0]) / largo];
   // Lo que hay que apartarse del tubo para no tocarlo, según hacia dónde corre.
   const junto = (Math.abs(normal[0]) * w + Math.abs(normal[1]) * PASTILLA) / 2 + 9;
   // Más grande que 1:50, los muebles ocupan más papel: la pastilla puede tener que apartarse más para librarlos.
-  const masLejos = l.k > unidadesPorMetroEn(50) ? [120, 160, 200] : [];
-  const lugares = [0, 22, 50, 80, ...masLejos].flatMap((mas) =>
+  const grande = l.k > unidadesPorMetroEn(50);
+  const distancias = [0, 22, 50, 80, 110, ...(grande ? [120] : []), 140, ...(grande ? [160, 200] : [])];
+  const lugares = distancias.flatMap((mas) =>
     [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92].flatMap((f) =>
-      [-1, 1].map((s): Punto => [a[0] + (b[0] - a[0]) * f + normal[0] * s * (junto + mas), a[1] + (b[1] - a[1]) * f + normal[1] * s * (junto + mas)]),
+      [-1, 1].flatMap((s): Punto[] => {
+        const pie: Punto = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        const en: Punto = [pie[0] + normal[0] * s * (junto + mas), pie[1] + normal[1] * s * (junto + mas)];
+        return ajenos.some((o) => cruza(pie, en, o)) ? [] : [en];
+      }),
     ),
   );
   const caja = ([x, y]: Punto): CajaDeRotulo => ({ x1: x - w / 2, x2: x + w / 2, y1: y - PASTILLA / 2, y2: y + PASTILLA / 2 });
@@ -153,7 +249,10 @@ function capaDeInstalacion(e: EntradaDeLamina, inst: InstalacionDeLamina, servic
     const tinta = servicio === 'hidraulica' ? 'af' : 'dr';
     return [circulo(x, y, 19, `i-${tinta}-t`), t(x, y + 9, o.letra, 24, { ancla: 'middle', peso: 600, clase: 'blanco-t' })];
   });
-  const tramos = inst.tramos.map((x) => ({ x, ab: enLaHoja(l, x) }));
+  const acomodados = acomodar(l, inst.tramos);
+  const tramos = inst.tramos.map((x, i) => ({ x, ab: acomodados[i]! }));
+  // Lo que queda a menos de 25 cm de un extremo es del mismo mueble.
+  const ajenos = (ab: Segmento) => acomodados.filter((o) => o !== ab && !o.some((p) => ab.some((q) => distancia(p, q) < 0.25 * l.k)));
   const tubos = tramos.map(({ x, ab: [a, b] }) => {
     for (const c of cajasDeLinea(a, b, x.principal ? 5 : 3)) l.sitio.ocupar(c);
     return linea(a[0], a[1], b[0], b[1], claseDeTubo(servicio, x));
@@ -166,7 +265,7 @@ function capaDeInstalacion(e: EntradaDeLamina, inst: InstalacionDeLamina, servic
   const conLetra = new Set<string>();
   for (const s of deMayorAMenor.filter((s) => s.x.principal)) {
     if (conLetra.has(s.x.rotulo) && largo(s) < 2.5 * l.k) continue;
-    const puesta = pastilla(l, s.x.rotulo, `i-${s.x.clase}`, ...s.ab);
+    const puesta = pastilla(l, s.x.rotulo, `i-${s.x.clase}`, s.ab, ajenos(s.ab));
     if (puesta.length) conLetra.add(s.x.rotulo);
     rotulos.push(...puesta);
   }
@@ -174,7 +273,7 @@ function capaDeInstalacion(e: EntradaDeLamina, inst: InstalacionDeLamina, servic
   for (const s of deMayorAMenor.filter((s) => !s.x.principal)) {
     const suyos = s.x.recorridos.map((r) => r * 100 + s.x.estilo);
     if (suyos.every((r) => dichos.has(r))) continue;
-    const puesta = pastilla(l, s.x.rotulo, `i-${s.x.clase}`, ...s.ab);
+    const puesta = pastilla(l, s.x.rotulo, `i-${s.x.clase}`, s.ab, ajenos(s.ab));
     if (puesta.length) for (const r of suyos) dichos.add(r);
     rotulos.push(...puesta);
   }
@@ -197,6 +296,25 @@ const muestraDeTubo = (servicio: Servicio, tubo: TuboDeInstalacion): Celda => ({
   dibujo: (x, y) => [linea(x + 14, y + 20, x + 128, y + 20, claseDeTubo(servicio, tubo))],
 });
 
+type Extension = [number, number, number, number];
+
+/** La caja de un dibujo de `lapiz` (rectángulos, círculos, elipses y caminos de rectas y medias lunas), a partir de `desde`. */
+function extensionDe(nodos: readonly Nodo[], desde: Extension): Extension {
+  return nodos.reduce<Extension>(([x1, y1, x2, y2], { e, a }) => {
+    const v = (k: string) => Number(a[k] ?? 0);
+    let puntos: Punto[] = [];
+    if (e === 'rect') puntos = [[v('x'), v('y')], [v('x') + v('width'), v('y') + v('height')]];
+    else if (e === 'circle') puntos = [[v('cx') - v('r'), v('cy') - v('r')], [v('cx') + v('r'), v('cy') + v('r')]];
+    else if (e === 'ellipse') puntos = [[v('cx') - v('rx'), v('cy') - v('ry')], [v('cx') + v('rx'), v('cy') + v('ry')]];
+    else if (e === 'path') {
+      puntos = [...String(a.d).matchAll(/[ML](-?[\d.]+) (-?[\d.]+)|A([\d.]+) [\d.]+ 0 0 0 (-?[\d.]+) (-?[\d.]+)/g)].flatMap((m): Punto[] =>
+        m[1] !== undefined ? [[Number(m[1]), Number(m[2])]] : [[Number(m[4]), Number(m[5])], [Number(m[4]) - Number(m[3]), Number(m[5]) + Number(m[3])]],
+      );
+    }
+    return puntos.reduce<Extension>(([p, q, r, s], [x, y]) => [Math.min(p, x), Math.min(q, y), Math.max(r, x), Math.max(s, y)], [x1, y1, x2, y2]);
+  }, desde);
+}
+
 const muestraDeMueble = (m: MuebleDeInstalacion): Celda => {
   const figura = figuraDe(m);
   return {
@@ -209,8 +327,10 @@ const muestraDeMueble = (m: MuebleDeInstalacion): Celda => {
         return [g({ transform: `translate(${n(x + 48)} ${n(abajo)})` }, s.dibuja(lapiz(RADIO)).map((h) => entintado(h, s.servicio)))];
       }
       const mueble = MUEBLES[figura.mueble]!;
-      const k = Math.min(80 / mueble.ancho, 46 / mueble.fondo);
-      return [g({ transform: `translate(${n(x + 48)} ${n(y + 30 - (mueble.fondo * k) / 2)})` }, mueble.dibuja(lapiz(k)).map((h) => entintado(h, 'tinta')))];
+      // Lo que de verdad se dibuja: puede salirse de su ancho y fondo (las flechas de aire de un mini split).
+      const [x1, y1, x2, y2] = extensionDe(mueble.dibuja(lapiz(100)), [-mueble.ancho * 50, 0, mueble.ancho * 50, mueble.fondo * 100]).map((v) => v / 100) as Extension;
+      const k = Math.min(80 / (x2 - x1), 46 / (y2 - y1));
+      return [g({ transform: `translate(${n(x + 48 - ((x1 + x2) / 2) * k)} ${n(y + 30 - ((y1 + y2) / 2) * k)})` }, mueble.dibuja(lapiz(k)).map((h) => entintado(h, 'tinta')))];
     },
   };
 };
