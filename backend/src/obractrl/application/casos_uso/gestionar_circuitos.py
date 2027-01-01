@@ -5,15 +5,14 @@ Lo cambiado a mano marca sus circuitos `a_mano` y ya no se rearman solos; los ar
 
 from __future__ import annotations
 
-import math
-from collections.abc import Sequence
-from itertools import pairwise
+from collections.abc import Collection, Sequence
 from typing import Any
 from uuid import UUID, uuid4
 
 from obractrl.application.casos_uso.circuitos_de_la_hoja import (
     CircuitosDeLaHoja,
     HojaElectrica,
+    entradas_de_los_recorridos,
 )
 from obractrl.application.casos_uso.cuantificar import (
     MedicionNoEncontrada,
@@ -57,16 +56,17 @@ class GestionarCircuitos:
     async def cuadro(self, plano_id: UUID) -> dict[str, Any]:
         hoja = await self._hoja(plano_id)
         deseo = self._armador.pensar(hoja)
-        suyos = _recorridos_por_salida(hoja)
         circuito_de = {m["salida"]: c for c in hoja.circuitos for m in c["miembros"] if m["salida"] in hoja.salidas}
-        medidas = _medir(hoja, suyos, circuito_de)
+        medidas = _medir(hoja, circuito_de)
         circuitos = []
         avisos: list[str] = []
         for c in hoja.circuitos:
             regla = ce.REGLAS[c["clase"]]
             salidas = [hoja.salidas[m["salida"]] for m in c["miembros"] if m["salida"] in hoja.salidas]
             cuentan = sum(1 for s in salidas if c["clase"] != "alumbrado" or ce.es_foco(s.aparato))
-            if cuentan > regla.limite:
+            if len(salidas) > 1 and any(s.clase == "fuerza" for s in salidas):
+                avisos.append(f"C{c['numero']} lleva un contacto de fuerza con otras salidas: la regla general es que vaya solo.")
+            elif cuentan > regla.limite:
                 que = "focos" if c["clase"] == "alumbrado" else "salidas"
                 avisos.append(f"C{c['numero']} tiene {cuentan} {que}: la regla general es hasta {regla.limite}.")
             circuitos.append(
@@ -144,8 +144,19 @@ class GestionarCircuitos:
         if son != {clase == "mini_split"} or (clase == "mini_split" and ya + len(salidas) > 1):
             raise ErrorDeCircuito("El mini split va solo en su circuito.")
 
-    async def _mover(self, hoja: HojaElectrica, destino: UUID, salidas: Sequence[str]) -> None:
-        """Saca las salidas de donde estén y las deja en `destino`; los dos lados quedan hechos a mano."""
+    async def _cablear_a_mano(self, hoja: HojaElectrica, salidas: Collection[str], circuito: dict[str, Any]) -> None:
+        """El cableado ajustado a mano de esas salidas toma el calibre y la tierra de su circuito (el automático lo pone el armado). Un recorrido que además alimenta salidas de
+        otro circuito no se toca."""
+        if circuito["calibre"] is None:
+            return
+        for r in hoja.recorridos:
+            suyas = [f"{r['colocado_id']}:{r['elemento_uid']}"] if r["colocado_id"] else [str(s) for s in r["conectadas"]]
+            if r["elemento_clave"] == "REC-CAB" and r["trazado"] != "auto" and suyas and all(s in salidas for s in suyas):
+                espacio = UUID(str(r["espacio_id"])) if r["espacio_id"] else None
+                await self._circuitos.cambiar_cableado(r["id"], calibre=circuito["calibre"], tierra=circuito["tierra"], espacio_id=espacio)
+
+    async def _mover(self, hoja: HojaElectrica, destino: UUID, salidas: Sequence[str], circuito: dict[str, Any]) -> None:
+        """Saca las salidas de donde estén y las deja en `destino` (cuyos datos son `circuito`); los dos lados quedan hechos a mano."""
         filas: list[UUID] = []
         for c in hoja.circuitos:
             suyas = [m["fila_id"] for m in c["miembros"] if m["salida"] in salidas and str(c["id"]) != str(destino)]
@@ -155,6 +166,7 @@ class GestionarCircuitos:
         await self._circuitos.quitar_miembros(filas)
         ya = {m["salida"] for c in hoja.circuitos if str(c["id"]) == str(destino) for m in c["miembros"]}
         await self._circuitos.agregar_miembros([(destino, s) for s in salidas if s not in ya])
+        await self._cablear_a_mano(hoja, {*ya, *salidas}, circuito)
 
     async def nuevo(self, plano_id: UUID, *, salidas: Sequence[str], autor_id: UUID) -> dict[str, Any]:
         async with self._uow:
@@ -169,11 +181,9 @@ class GestionarCircuitos:
             while numero in usados:
                 numero += 1
             circuito_id = uuid4()
-            await self._circuitos.agregar_circuito(
-                circuito_id=circuito_id, obra_id=hoja.obra_id, plano_id=plano_id, version=hoja.version,
-                datos={"numero": numero, "clase": clase, "polos": regla.polos, "amperes": regla.amperes, "calibre": regla.calibre, "tierra": regla.tierra, "a_mano": True},
-            )
-            await self._mover(hoja, circuito_id, ids)
+            datos = {"numero": numero, "clase": clase, "polos": regla.polos, "amperes": regla.amperes, "calibre": regla.calibre, "tierra": regla.tierra, "a_mano": True}
+            await self._circuitos.agregar_circuito(circuito_id=circuito_id, obra_id=hoja.obra_id, plano_id=plano_id, version=hoja.version, datos=datos)
+            await self._mover(hoja, circuito_id, ids, datos)
             await self._terminar(hoja, autor_id=autor_id)
         return await self.cuadro(plano_id)
 
@@ -198,7 +208,7 @@ class GestionarCircuitos:
             if ids:
                 self._exigir_mini_split_solo(hoja, c["clase"], ids, len(ya))
                 await self._circuitos.cambiar_circuito(circuito_id, {**c, "a_mano": True})
-                await self._mover(hoja, circuito_id, ids)
+                await self._mover(hoja, circuito_id, ids, c)
             await self._terminar(hoja, autor_id=autor_id)
         return await self.cuadro(plano_id)
 
@@ -211,12 +221,7 @@ class GestionarCircuitos:
             nuevo = {**c, "a_mano": True, "amperes": amperes or c["amperes"], "calibre": calibre or c["calibre"]}
             await self._circuitos.cambiar_circuito(circuito_id, nuevo)
             if calibre is not None:
-                suyos = _recorridos_por_salida(hoja)
-                for m in c["miembros"]:
-                    for r in suyos.get(m["salida"], []):
-                        if r["elemento_clave"] == "REC-CAB" and r["trazado"] != "auto":
-                            espacio = UUID(str(r["espacio_id"])) if r["espacio_id"] else None
-                            await self._circuitos.cambiar_cableado(r["id"], calibre=calibre, tierra=r["tierra"], espacio_id=espacio)
+                await self._cablear_a_mano(hoja, {m["salida"] for m in c["miembros"]}, nuevo)
             await self._terminar(hoja, autor_id=autor_id)
         return await self.cuadro(plano_id)
 
@@ -243,27 +248,10 @@ def _recorridos_por_salida(hoja: HojaElectrica) -> dict[str, list[dict[str, Any]
     return suyos
 
 
-def _medir(hoja: HojaElectrica, suyos: dict[str, list[dict[str, Any]]], circuito_de: dict[str, dict[str, Any]]) -> dict[int, dict[str, Any]]:
+def _medir(hoja: HojaElectrica, circuito_de: dict[str, dict[str, Any]]) -> dict[int, dict[str, Any]]:
     """Por número de circuito: sus metros de manguera por tipo y diámetro y de cable por calibre, con lo que se paga de más. Sin escala no hay metros."""
-    if hoja.escala is None:
-        return {}
-    entradas: list[ele.EntradaDeRecorrido] = []
-    numeros: list[int] = []
-    for salida_id, c in circuito_de.items():
-        salida = hoja.salidas[salida_id]
-        for r in suyos.get(salida_id, []):
-            puntos = (r["geojson"] or {}).get("coordinates") or []
-            largo = sum(math.dist(a[:2], b[:2]) for a, b in pairwise(puntos)) * hoja.escala
-            entradas.append(
-                ele.EntradaDeRecorrido(
-                    elemento_clave=r["elemento_clave"], largo_m=largo, tipo_de_ducto=r["tipo_de_ducto"], diametro=r["diametro"], calibre=r["calibre"],
-                    conductores=r["conductores"], subida_m=float(r["subida_m"] or 0), tierra=r["tierra"], circuito=f"C{c['numero']}",
-                    conectadas=(ele.Conectada(salida_id=salida_id, aparato=salida.aparato, tubo=salida.tubos),),
-                )
-            )
-            numeros.append(c["numero"])
     totales: dict[int, dict[tuple[str, str], list[float]]] = {}
-    for numero, entrada in zip(numeros, ele.repartir_por_circuito(entradas), strict=True):
+    for _, numero, entrada in entradas_de_los_recorridos(hoja, {s: c["numero"] for s, c in circuito_de.items()}):
         try:
             r = ele.calcular_recorrido(entrada)
         except ele.ErrorDeInstalacionElectrica:

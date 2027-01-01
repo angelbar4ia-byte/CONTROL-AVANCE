@@ -646,10 +646,15 @@ def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:
     for material_medido, medido_del_material in medidos.items():
         nuevo = CONCEPTOS_NUEVOS[_clave_nueva(i.elemento_clave, p if not es_cable else {**p, "calibre": material_medido})]
         suyo = excesos[material_medido]
-        if len(medidos) == 1:
-            de_donde = f"{medido_del_material:.2f} {unidad_medida} medidos − {resta:.2f} m que ya traen {conectadas} salidas conectadas"
-        else:
-            de_donde = f"{medido_del_material:.2f} {unidad_medida} medidos de calibre {material_medido} − {traidos[material_medido]:.2f} m que ya traen {conectadas} salidas conectadas"
+        # La cuenta escrita cuadra siempre: lo que se aprovecha de lo que traen sus salidas y, aparte, lo que le sobró a las demás de su circuito.
+        traen = traidos[material_medido]
+        aprovechado = min(traen, medido_del_material)
+        del_circuito = medido_del_material - aprovechado - suyo
+        del_calibre = "" if len(medidos) == 1 else f" de calibre {material_medido}"
+        de_cuanto = "" if traen <= medido_del_material else f" de los {traen:.2f} m"
+        de_donde = f"{medido_del_material:.2f} {unidad_medida} medidos{del_calibre} − {aprovechado:.2f} m{de_cuanto} que ya traen {conectadas} salidas conectadas"
+        if del_circuito > 1e-9:
+            de_donde += f" − {del_circuito:.2f} m que le sobran al circuito {i.circuito}"
         conceptos.append(
             {
                 "parte": "recorrido", "elemento_clave": i.elemento_clave, "ref": None, "concepto": _ficha_nueva(nuevo), "toma": [que], "cantidad": suyo, "unidad": "ml",

@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -28,7 +29,7 @@ from obractrl.domain.cuantificacion.recorrido_automatico import (
     wkt_de_linea,
 )
 
-__all__ = ["Armado", "CircuitosDeLaHoja", "Deseo", "HojaElectrica", "SalidaDeLaHoja"]
+__all__ = ["Armado", "CircuitosDeLaHoja", "Deseo", "HojaElectrica", "SalidaDeLaHoja", "entradas_de_los_recorridos"]
 
 _ORIGEN = perfil_de("SAL-ELE")
 
@@ -51,6 +52,8 @@ class SalidaDeLaHoja:
     clase: str | None
     colocado_id: Any = None
     uid: str | None = None
+    variante: str | None = None
+    concepto: str | None = None
 
 
 @dataclass
@@ -126,17 +129,54 @@ def _puntos(r: dict[str, Any]) -> list[Punto]:
     return [(float(x), float(y)) for x, y, *_ in g["coordinates"]] if g and g.get("type") == "LineString" else []
 
 
-def _lado(linea: Sequence[Punto]) -> int | None:
-    """De qué lado de su cuerda va un arco ya trazado; `None` si la línea no es un arco nuestro."""
-    if len(linea) != ce.PUNTOS_DEL_ARCO:
-        return None
-    a, b, medio = linea[0], linea[-1], linea[ce.PUNTOS_DEL_ARCO // 2]
-    cruz = -(b[1] - a[1]) * (medio[0] - (a[0] + b[0]) / 2) + (b[0] - a[0]) * (medio[1] - (a[1] + b[1]) / 2)
-    return None if abs(cruz) < 1e-12 else (1 if cruz > 0 else -1)
+def _lado(linea: Sequence[Punto], escala_m_por_unidad: float | None) -> int | None:
+    """De qué lado va una línea ya trazada si es nuestro arco entre sus puntas, comparado punto por punto; `None` si es otra cosa (una ruta vieja por muros con los mismos
+    puntos, o un arco que al recalibrar ya va derecho)."""
+    for lado in (1, -1):
+        nuestro = ce.arco(linea[0], linea[-1], lado, escala_m_por_unidad)
+        if len(nuestro) == len(linea) and all(math.dist(p, q) <= 1e-5 for p, q in zip(nuestro, linea, strict=True)):
+            return lado
+    return None
 
 
 def _datos_de(c: ce.Circuito) -> dict[str, Any]:
     return {"numero": c.numero, "clase": c.clase, "polos": c.polos, "amperes": c.amperes, "calibre": c.calibre, "tierra": c.tierra, "a_mano": c.a_mano}
+
+
+def entradas_de_los_recorridos(hoja: HojaElectrica, numeros: Mapping[str, int]) -> list[tuple[str, int, ele.EntradaDeRecorrido]]:
+    """``(id, circuito, entrada)`` de cada recorrido que alimenta alguna salida de un circuito (``numeros``: salida → número), ya repartido el excedente de cada circuito. De
+    aquí salen los metros del cuadro **y** los del presupuesto. El recorrido comparte lo que le sobra solo si todas sus salidas son del mismo circuito; si no, se mide solo
+    (sin `circuito` en su entrada) y el cuadro lo apunta en el de la primera. Sin escala no hay nada que medir."""
+    if hoja.escala is None:
+        return []
+    filas: dict[str, dict[str, Any]] = {}
+    conectadas: dict[str, dict[str, None]] = {}
+    for r in hoja.recorridos:
+        recorrido_id = str(r["id"])
+        filas[recorrido_id] = r
+        salidas = [f"{r['colocado_id']}:{r['elemento_uid']}"] if r["colocado_id"] else [str(s) for s in r["conectadas"]]
+        conectadas.setdefault(recorrido_id, {}).update(dict.fromkeys(salidas))
+    ids: list[tuple[str, int]] = []
+    entradas: list[ele.EntradaDeRecorrido] = []
+    for recorrido_id, r in filas.items():
+        salidas_suyas = [hoja.salidas[s] for s in conectadas[recorrido_id] if s in hoja.salidas]
+        de_cuales = [numeros.get(s.id) for s in salidas_suyas]
+        numero = next((n for n in de_cuales if n is not None), None)
+        puntos = _puntos(r)
+        if numero is None or len(puntos) < 2:
+            continue
+        ids.append((recorrido_id, numero))
+        entradas.append(
+            ele.EntradaDeRecorrido(
+                elemento_clave=r["elemento_clave"], largo_m=sum(math.dist(a, b) for a, b in pairwise(puntos)) * hoja.escala,
+                tipo_de_ducto=r["tipo_de_ducto"], diametro=r["diametro"], calibre=r["calibre"], conductores=r["conductores"], subida_m=float(r["subida_m"] or 0),
+                tierra=r["tierra"], circuito=f"C{numero}" if all(n == numero for n in de_cuales) else None,
+                conectadas=tuple(
+                    ele.Conectada(salida_id=s.id, aparato=s.aparato, variante=s.variante, concepto=s.concepto, tubo=s.tubos) for s in salidas_suyas
+                ),
+            )
+        )
+    return [(i, n, e) for (i, n), e in zip(ids, ele.repartir_por_circuito(entradas), strict=True)]
 
 
 class CircuitosDeLaHoja:
@@ -198,7 +238,7 @@ class CircuitosDeLaHoja:
                 tubos = ()
             salidas[str(f["id"])] = SalidaDeLaHoja(
                 id=str(f["id"]), aparato=f["aparato"], nombre=_nombre(f["aparato"]), punto=_punto(f["geojson"]), zona_id=str(f["zona_id"]),
-                espacio_id=espacio, trazo_id=f["trazo_id"], fuente=f["fuente"], tubos=tubos,
+                espacio_id=espacio, trazo_id=f["trazo_id"], fuente=f["fuente"], tubos=tubos, variante=f["variante"], concepto=f["variante"],
                 clase=ce.clase_de(f["aparato"], f["tipo"], en_cocina=espacio in cocinas),
             )
         puestos = await self._circuitos.puestos(plano_id, version)
@@ -231,9 +271,21 @@ class CircuitosDeLaHoja:
         aparte = any(o is not e and o.aparato == "contacto" for o in del_mueble)
         return SalidaDeLaHoja(
             id=e.salida_id, aparato=e.aparato, nombre=_nombre(e.aparato), punto=_punto(e.geojson), zona_id=str(e.zona_id), espacio_id=espacio,
-            trazo_id=e.trazo_id, fuente=fuente, tubos=e.tubos,
+            trazo_id=e.trazo_id, fuente=fuente, tubos=e.tubos, variante=e.variante, concepto=e.concepto,
             clase=ce.clase_de(e.aparato, en_cocina=espacio in cocinas, tubos=e.tubos, con_contacto_aparte=aparte), colocado_id=e.colocado_id, uid=e.uid,
         )
+
+    async def repartos(self, plano_id: UUID) -> dict[str, ele.EntradaDeRecorrido]:
+        """``recorrido → con qué se mide``, con la hoja **entera**: lo que a una salida le sobra lo aprovechan las de su manguera aunque estén en otra zona o en otro espacio.
+        Una hoja sin circuitos (guardada antes) o sin escala no reparte nada y no se lee más."""
+        plano = await self._circuitos.hoja(plano_id)
+        if plano is None or not plano["escala_m_por_unidad"] or not await self._circuitos.circuitos(plano_id, int(plano["version"])):
+            return {}
+        hoja = await self.leer(plano_id)
+        if hoja is None:
+            return {}
+        numeros = {m["salida"]: c["numero"] for c in hoja.circuitos for m in c["miembros"]}
+        return {i: e for i, _, e in entradas_de_los_recorridos(hoja, numeros)}
 
     # ── pensar ──
     def pensar(
@@ -369,12 +421,12 @@ class CircuitosDeLaHoja:
         hoja: HojaElectrica, a: Punto, b: Punto, previa: list[Punto] | None, voltear: bool, salidas: list[Punto], puestos: list[list[Punto]]
     ) -> list[Punto]:
         """El arco de una salida. El que ya está trazado entre las mismas puntas conserva su lado (así se queda el que alguien volteó)."""
-        lado = _lado(previa) if previa else None
+        lado = _lado(previa, hoja.escala) if previa else None
         if lado is None:
             elegida = ce.elegir_lado(a, b, escala_m_por_unidad=hoja.escala, losas=hoja.losas, salidas=salidas, puestos=puestos)
             if not voltear or len(elegida) <= 2:
                 return elegida
-            lado = _lado(elegida) or 1
+            lado = _lado(elegida, hoja.escala) or 1
         elif not voltear and previa:
             return previa
         return ce.arco(a, b, -lado if voltear else lado, hoja.escala)

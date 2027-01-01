@@ -39,6 +39,7 @@ from obractrl.application.casos_uso.propuestas_de_losa import (
     GestionarPropuestasDeLosa,
 )
 from obractrl.application.casos_uso.zonas_de_losa import ZonaDeLosaNoEncontrada
+from obractrl.application.lecturas_recordadas import recordando_lecturas
 from obractrl.application.puertos.instalacion_hidrosanitaria_de_zona import (
     RepositorioInstalacionesHidrosanitariasDeZona,
 )
@@ -503,11 +504,14 @@ class TomasDeInstalaciones:
 
     async def aportes_de_la_obra(self, obra_id: UUID) -> list[Aporte]:
         salida: list[Aporte] = []
-        for zona in await self._zonas.zonas_de_la_obra(obra_id):
-            try:
-                r = await self._instalaciones.calculo(UUID(str(zona["id"])))
-            except ErrorDeCuantificacion:
-                continue
+        calculos: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        with recordando_lecturas(self._instalaciones):
+            for zona in await self._zonas.zonas_de_la_obra(obra_id):
+                try:
+                    calculos.append((zona, await self._instalaciones.calculo(UUID(str(zona["id"])))))
+                except ErrorDeCuantificacion:
+                    continue
+        for zona, r in calculos:
             for grupo in r["por_espacio"]:
                 for c in grupo["conceptos"]:
                     if c["parte"] == "recorrido" and not r.get("escala_definida"):

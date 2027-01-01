@@ -16,7 +16,9 @@ Las salidas, los recorridos a mano y los ajustes son de Control de obra; el reco
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -115,6 +117,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         origenes: Any | None = None,
         dejar_de_contar: DejarDeContar | None = None,
     ) -> None:
+        self._repartos_leidos: dict[UUID, dict[str, EntradaDeRecorrido]] | None = None
         # Cada salida cuenta una sola vez (D1): el trazo que se vuelve salida o recorrido deja de contar donde se guardó.
         self._dejar_de_contar = dejar_de_contar
         # Con el repositorio de orígenes (0175), la salida que se agrega trae su ducto y su cableado autotrazados.
@@ -342,12 +345,34 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         parte de `calculo`; las láminas la leen así."""
         zona = await self._zona(zona_id)
         escala, escala_definida, _ = await self._escala(zona["plano_id"])
-        return await self._medir_filas(zona_id, escala, escala_definida)
+        return await self._medir_filas(zona_id, zona["plano_id"], escala, escala_definida)
 
-    async def _medir_filas(self, zona_id: UUID, escala: float, escala_definida: bool) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    @contextmanager
+    def recordando_lecturas(self) -> Iterator[None]:
+        """Mientras solo se lee (rehacer lo que toma la obra), cada hoja se lee y se reparte una vez para todas sus zonas. Fuera de este bloque no se recuerda nada."""
+        self._repartos_leidos = {}
+        try:
+            yield
+        finally:
+            self._repartos_leidos = None
+
+    async def _repartos(self, plano_id: UUID) -> dict[str, EntradaDeRecorrido]:
+        """Con qué se mide cada recorrido que va en un circuito, igual que en el cuadro (`entradas_de_los_recorridos`)."""
+        if self.armador is None:
+            return {}
+        leidos = self._repartos_leidos
+        if leidos is not None and plano_id in leidos:
+            return leidos[plano_id]
+        repartos: dict[str, EntradaDeRecorrido] = await self.armador.repartos(plano_id)
+        if leidos is not None:
+            leidos[plano_id] = repartos
+        return repartos
+
+    async def _medir_filas(self, zona_id: UUID, plano_id: UUID, escala: float, escala_definida: bool) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         filas = await self._instalaciones.de_la_zona(zona_id)
         por_id = {UUID(str(f["id"])): f for f in filas}
         de_muebles = await self._traidos_por_muebles(filas)
+        repartos = await self._repartos(plano_id) if escala_definida else {}
         calculados: list[dict[str, Any]] = []
         for f in filas:
             clave = f["elemento_clave"]
@@ -383,10 +408,13 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                         Conectada(salida_id=m.salida_id, aparato=m.aparato, variante=m.variante, concepto=m.concepto, tubo=m.tubos)
                         for m in de_muebles.get(str(f["id"]), [])
                     )
+                    repartida = repartos.get(str(f["id"]))
                     r = ele.calcular_recorrido(
-                        EntradaDeRecorrido(
+                        replace(repartida, espacio_id=espacio)
+                        if repartida is not None
+                        else EntradaDeRecorrido(
                             elemento_clave=clave, largo_m=largo, tipo_de_ducto=f.get("tipo_de_ducto"), diametro=f.get("diametro"), calibre=f.get("calibre"), conductores=f.get("conductores"),
-                            subida_m=_numero(f["subida_m"]), conectadas=tuple(conectadas), espacio_id=espacio,
+                            subida_m=_numero(f["subida_m"]), conectadas=tuple(conectadas), espacio_id=espacio, tierra=f.get("tierra"),
                         )
                     )
                     if not escala_definida:
@@ -405,7 +433,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         Una instalación con un dato que no vale se devuelve con su `error` y sin cálculo."""
         zona = await self._zona(zona_id)
         escala, escala_definida, obra_id = await self._escala(zona["plano_id"])
-        filas, calculados = await self._medir_filas(zona_id, escala, escala_definida)
+        filas, calculados = await self._medir_filas(zona_id, zona["plano_id"], escala, escala_definida)
         # La propuesta de cada concepto se lee una vez, no una por salida o recorrido.
         propuestas: dict[str, Any] = {}
         for item in calculados:
@@ -466,7 +494,10 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         por_elemento: dict[str, set[tuple[str | None, str | None, str | None]]] = {}
         for f in await self._instalaciones.de_la_zona(zona_id):
             if ele.es_recorrido(f["elemento_clave"]):
-                por_elemento.setdefault(f["elemento_clave"], set()).add((f.get("tipo_de_ducto"), f.get("diametro"), f.get("calibre")))
+                usados = por_elemento.setdefault(f["elemento_clave"], set())
+                usados.add((f.get("tipo_de_ducto"), f.get("diametro"), f.get("calibre")))
+                if f.get("tierra"):
+                    usados.add((f.get("tipo_de_ducto"), f.get("diametro"), f["tierra"]))
         if not por_elemento:
             return {"creadas": [], "omitidas": []}
         propuestas = [p for clave, usados in sorted(por_elemento.items()) for p in _conceptos_de(clave, usados)]

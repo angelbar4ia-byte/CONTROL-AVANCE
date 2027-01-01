@@ -8,6 +8,7 @@ import uuid
 from typing import Any
 
 import httpx
+import pytest
 from sqlalchemy import Engine, event
 
 from obractrl.infrastructure.db.sesion import ContextoSesion
@@ -19,6 +20,7 @@ from tests.integracion.test_autotrazo_de_instalaciones_endtoend import (
     _recorridos,
     _salida,
 )
+from tests.integracion.test_espacios_endtoend import _espacio, _rama_de_espacio
 from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
     _cliente,
     _trazo,
@@ -26,10 +28,11 @@ from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
     residente,
 )
 from tests.integracion.test_muebles_de_instalacion_endtoend import _obra
+from tests.integracion.test_plantillas_de_prototipo_endtoend import _medido, arbol  # noqa: F401
 from tests.integracion.test_primer_artefacto_muro_endtoend import presupuesto  # noqa: F401
 from tests.integracion.test_rastro_de_artefactos_endtoend import _sql
 from tests.integracion.test_reiniciar_organizacion import _reiniciar
-from tests.integracion.test_zapata_corrida_endtoend import _calibrar, _zona
+from tests.integracion.test_zapata_corrida_endtoend import _calibrar, _catalogo, _zona
 
 ORIGEN = "POINT(0 0)"
 
@@ -278,3 +281,115 @@ async def test_reiniciar_la_organizacion_se_lleva_los_circuitos(
     for tabla in ("circuito_electrico", "circuito_salida"):
         [fila] = await _sql(f"select count(*) as n from {tabla} where org_id = :o", o=str(escenario.org_id))
         assert fila["n"] == 0, tabla
+
+
+async def _cuarto_con_partidas(c: httpx.AsyncClient, e: Escenario, arbol: dict[str, str], nombre: str, conceptos: dict[str, Any]) -> tuple[str, dict[str, str]]:
+    """Un espacio con su partida de cada concepto: ``(espacio_id, clave → actividad)``."""
+    espacio = await _espacio(c, e.obra_id, nombre)
+    ramas = {clave: await _rama_de_espacio(e, arbol, f"{nombre} {clave}", concepto, "ml") for clave, concepto in conceptos.items()}
+    assert (await c.put(f"{API}/espacios/{espacio['id']}/nodos", json={"nodo_ids": [r["rama"] for r in ramas.values()]})).status_code == 200
+    return espacio["id"], {clave: r["actividad"] for clave, r in ramas.items()}
+
+
+async def _el_presupuesto_cuadra_con_el_cuadro(c: httpx.AsyncClient, e: Escenario, plano: str, partidas: list[dict[str, str]]) -> dict[str, float]:
+    """Lo que llega a las partidas (ducto EJ-890, cable 14 EJ-895 y 12 EJ-896) es lo que el cuadro dice que se paga de más."""
+    cuadro = await _cuadro(c, plano)
+    del_cuadro = {
+        "EJ-890": sum(m["de_mas"] for k in cuadro["circuitos"] for m in k["mangueras"]),
+        "EJ-895": sum(m["de_mas"] for k in cuadro["circuitos"] for m in k["cables"] if m["calibre"] == "14"),
+        "EJ-896": sum(m["de_mas"] for k in cuadro["circuitos"] for m in k["cables"] if m["calibre"] == "12"),
+    }
+    for clave, de_mas in del_cuadro.items():
+        escrito = sum([await _medido(c, e, p[clave]) or 0.0 for p in partidas])
+        assert escrito == pytest.approx(de_mas, abs=0.005), (clave, escrito, de_mas)
+    return del_cuadro
+
+
+async def test_lo_que_llega_a_las_partidas_es_lo_que_dice_el_cuadro_con_el_circuito_en_dos_zonas_y_dos_espacios(
+    control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]
+) -> None:
+    plano, zona = await _hoja(control, escenario)
+    r = await control.post(f"{API}/planos/{plano}/zonas-de-losa", json={"nombre": "Ala", "altura_libre_m": "2.50", "espesor_m": "0.14"})
+    assert r.status_code == 201, r.text
+    otra_zona = r.json()["id"]
+    conceptos = {clave: await _catalogo(escenario, clave, "ml") for clave in ("EJ-890", "EJ-895", "EJ-896")}
+    sala, de_sala = await _cuarto_con_partidas(control, escenario, arbol, "Sala", conceptos)
+    comedor, de_comedor = await _cuarto_con_partidas(control, escenario, arbol, "Comedor", conceptos)
+    salidas = []
+    for x, z, espacio in ((32, zona, sala), (34, zona, sala), (36, otra_zona, comedor), (38, otra_zona, comedor)):
+        trazo = await _trazo(control, plano, f"POINT({x} 3)")
+        r = await control.post(
+            f"{API}/zonas-de-losa/{z}/instalaciones-electricas", json={"elemento_clave": "SAL-ELE", "trazo_id": trazo, "aparato": "contacto", "espacio_id": espacio}
+        )
+        assert r.status_code == 201, r.text
+        salidas.append(r.json())
+    partidas = [de_sala, de_comedor]
+    [circuito] = (await _cuadro(control, plano))["circuitos"]
+    antes = await _el_presupuesto_cuadra_con_el_cuadro(control, escenario, plano, partidas)
+    # La primera manguera es larga y a las demás les sobra: la tierra llega y el excedente se comparte entre las dos zonas.
+    assert antes["EJ-890"] > 0 and antes["EJ-895"] > 0  # EJ-895: la tierra
+    medido = sum(m["metros"] for m in circuito["mangueras"])
+    assert antes["EJ-890"] == pytest.approx(medido - 4 * 4.0, abs=0.005)
+
+    # Mover una salida.
+    r = await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salidas[3]["trazo_id"]], "dx": "6", "dy": "0"})
+    assert r.status_code == 200, r.text
+    movida = await _el_presupuesto_cuadra_con_el_cuadro(control, escenario, plano, partidas)
+    assert movida["EJ-890"] > antes["EJ-890"]
+    # Borrar una salida.
+    assert (await control.delete(f"{API}/instalaciones-electricas-de-zona/{salidas[1]['id']}")).status_code == 204
+    await _el_presupuesto_cuadra_con_el_cuadro(control, escenario, plano, partidas)
+    # Pasar una salida a otro circuito y «Volver a armar».
+    await ok(await control.post(f"{API}/planos/{plano}/circuitos", json={"salidas": [salidas[3]["id"]]}))
+    await _el_presupuesto_cuadra_con_el_cuadro(control, escenario, plano, partidas)
+    await ok(await control.post(f"{API}/planos/{plano}/circuitos/armar"))
+    await _el_presupuesto_cuadra_con_el_cuadro(control, escenario, plano, partidas)
+
+
+async def test_el_recorrido_a_mano_cuenta_en_su_circuito_solo_si_todas_sus_salidas_son_de_el_y_toma_su_cable(
+    control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]
+) -> None:
+    # Dibujado a mano antes de marcar el centro de carga: un ducto que alimenta las dos salidas.
+    plano, zona = await _hoja(control, escenario, origen=False)
+    conceptos = {clave: await _catalogo(escenario, clave, "ml") for clave in ("EJ-890", "EJ-895", "EJ-896")}
+    sala, de_sala = await _cuarto_con_partidas(control, escenario, arbol, "Sala", conceptos)
+    a, b = [(await _poner(control, plano, zona, f"POINT({x} 3)"))["id"] for x in (2, 4)]
+    linea = await _trazo(control, plano, "LINESTRING(0 0, 30 0, 30 3)")
+    r = await control.post(
+        f"{API}/zonas-de-losa/{zona}/instalaciones-electricas",
+        json={"elemento_clave": "REC-DUC", "trazo_id": linea, "salidas_conectadas": [a, b], "espacio_id": sala},
+    )
+    assert r.status_code == 201, r.text
+    await _origen(control, plano, "electrica", ORIGEN)
+    await ok(await control.post(f"{API}/planos/{plano}/circuitos/armar"))
+    [uno] = (await _cuadro(control, plano))["circuitos"]
+    # 33 m de línea − 2 × 4 m que traen las dos: las dos salidas restan en el cuadro, no solo la primera.
+    assert sum(m["de_mas"] for m in uno["mangueras"]) == pytest.approx(25.0, abs=0.005)
+    await _el_presupuesto_cuadra_con_el_cuadro(control, escenario, plano, [de_sala])
+    # Con sus salidas en dos circuitos se mide solo, igual en los dos lados.
+    await ok(await control.post(f"{API}/planos/{plano}/circuitos", json={"salidas": [b]}))
+    await _el_presupuesto_cuadra_con_el_cuadro(control, escenario, plano, [de_sala])
+
+
+async def test_el_cable_ajustado_a_mano_toma_el_calibre_y_la_tierra_del_circuito_al_que_pasa(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, zona = await _hoja(control, escenario)
+    a, b = [(await _poner(control, plano, zona, f"POINT({x} 3)"))["id"] for x in (2, 4)]
+    linea = await _trazo(control, plano, "LINESTRING(0 0, 2 0, 2 3)")
+    # El cable que trazó el circuito para `a`, ajustado a mano (otra línea y otro calibre).
+    url = f"{API}/zonas-de-losa/{zona}/instalaciones-electricas"
+    mano = next(f["id"] for f in await ok(await control.get(url)) if f["elemento_clave"] == "REC-CAB" and f["salidas_conectadas"] == [a])
+    r = await control.put(f"{API}/instalaciones-electricas-de-zona/{mano}", json={"elemento_clave": "REC-CAB", "trazo_id": linea, "salidas_conectadas": [a], "calibre": "8"})
+    assert r.status_code == 200, r.text
+    r = await control.put(f"{API}/recorridos-de-instalacion/{mano}/vertices", json={"vertices": [[0, 0], [2, 0], [2, 3]]})
+    assert r.status_code == 200 and r.json()["trazado"] == "manual", r.text
+
+    async def calibre() -> str:
+        filas = (await ok(await control.get(f"{API}/zonas-de-losa/{zona}/instalaciones-electricas")))
+        return next(f["calibre"] for f in filas if f["id"] == mano)
+
+    await ok(await control.post(f"{API}/planos/{plano}/circuitos", json={"salidas": [a]}))
+    assert await calibre() == "12"
+    destino = next(c for c in (await _cuadro(control, plano))["circuitos"] if b in _salidas(c))
+    await ok(await control.put(f"{API}/circuitos-electricos/{destino['id']}", json={"calibre": "10"}))
+    await ok(await control.put(f"{API}/circuitos-electricos/{destino['id']}/salidas", json={"salidas": [a]}))
+    assert await calibre() == "10"
