@@ -788,7 +788,12 @@ class ColocarArtefactos:
         por_id = {str(c["id"]): c for c in await self._con_su_artefacto(await self._repo.colocados(ids=ids))}
         salida = [por_id[str(i)] for i in ids]
         for c in salida:
-            c["aviso_de_recorrido"] = (trazado or {}).get(str(c["id"]), {}).get("aviso")
+            aviso = (trazado or {}).get(str(c["id"]), {}).get("aviso")
+            if trazado is not None:
+                # La eléctrica se arma por hoja, después de los recorridos de cada mueble.
+                del_armado, c["circuito"] = self._autotrazo.lo_armado(c["id"])
+                aviso = " ".join(t for t in (aviso, del_armado) if t) or None
+            c["aviso_de_recorrido"] = aviso
         return salida
 
     async def _con_su_artefacto(self, colocados: list[dict[str, Any]]) -> list[dict[str, Any]]:

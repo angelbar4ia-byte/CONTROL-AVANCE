@@ -60,6 +60,7 @@ __all__ = [
     "concepto_nuevo_de",
     "conceptos_nuevos_de",
     "definicion_de",
+    "ducto_de_los_tubos",
     "elemento_electrico",
     "es_ranura",
     "evaluar_precedencia",
@@ -462,6 +463,15 @@ def _calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
 
 def _numero_valido(x: Any, minimo: float, maximo: float) -> bool:
     return not isinstance(x, bool) and isinstance(x, (int, float)) and math.isfinite(x) and minimo <= x <= maximo
+
+
+def ducto_de_los_tubos(tubos: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    """El tipo y diámetro del ducto del recorrido que sale con una salida: el ducto más largo que ya trae su APU. Vacío si no trae ducto (quedan los de omisión)."""
+    ductos = [t for t in tubos if t["material"] in TIPOS_DE_DUCTO and t["diametro"] in TIPOS_DE_DUCTO[t["material"]]]
+    if not ductos:
+        return {}
+    mejor = max(ductos, key=lambda t: t["metros"])
+    return {"tipo_de_ducto": mejor["material"], "diametro": mejor["diametro"]}
 
 
 def normalizar_recorrido(

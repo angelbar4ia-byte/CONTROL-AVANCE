@@ -472,8 +472,8 @@ async def cambiar_instalacion_electrica(instalacion_id: UUID, peticion: Instalac
     summary="Quitar una salida o un recorrido eléctrico de la zona (solo Control de obra)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
 )
-async def quitar_instalacion_electrica(instalacion_id: UUID, caso_uso: GestionarInstalacionesElectricasDep) -> None:
-    await caso_uso.quitar(instalacion_id)
+async def quitar_instalacion_electrica(instalacion_id: UUID, caso_uso: GestionarInstalacionesElectricasDep, ctx: ContextoActual) -> None:
+    await caso_uso.quitar(instalacion_id, autor_id=ctx.usuario_id)
 
 
 @router.get(

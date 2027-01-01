@@ -13,7 +13,7 @@ __all__ = ["RepositorioInstalacionesElectricasDeZonaSQL"]
 
 _SELECCION = """
     select i.id, i.zona_id, i.elemento_clave, i.trazo_id, i.aparato, i.variante, i.tipo, i.con_ranura, i.con_cableado, i.con_mecanismo, i.tipo_de_ducto, i.diametro, i.calibre,
-           i.conductores, i.subida_m, i.espacio_id, i.trazado, i.created_at,
+           i.conductores, i.tierra, i.subida_m, i.espacio_id, i.trazado, i.created_at,
            ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson,
            coalesce((select array_agg(c.salida_id order by c.created_at, c.salida_id) from instalacion_electrica_conexion c where c.recorrido_id = i.id), '{}') as conectadas
       from instalacion_electrica_zona i
@@ -46,13 +46,13 @@ class RepositorioInstalacionesElectricasDeZonaSQL:
                 text(
                     """
                     insert into instalacion_electrica_zona (org_id, zona_id, elemento_clave, trazo_id, aparato, variante, tipo, con_ranura, con_cableado, con_mecanismo, tipo_de_ducto,
-                                                            diametro, calibre, conductores, subida_m, espacio_id, autor_id, trazado)
+                                                            diametro, calibre, conductores, subida_m, espacio_id, autor_id, trazado, tierra)
                     select app.current_org_id(), :z, :clave, cast(:trazo as uuid), :aparato, :variante, :tipo, :ranura, :cableado, :mecanismo, :ducto, :diametro, :calibre, :conductores,
-                           :subida, cast(:espacio as uuid), :autor, :trazado
+                           :subida, cast(:espacio as uuid), :autor, :trazado, :tierra
                     returning id
                     """
                 ),
-                {**self._valores(datos), "z": str(zona_id), "autor": str(autor_id), "trazado": datos.get("trazado", "manual")},
+                {**self._valores(datos), "z": str(zona_id), "autor": str(autor_id), "trazado": datos.get("trazado", "manual"), "tierra": datos.get("tierra")},
             )
         ).scalar_one()
         return UUID(str(nuevo))
@@ -62,7 +62,9 @@ class RepositorioInstalacionesElectricasDeZonaSQL:
             text(
                 "update instalacion_electrica_zona set elemento_clave = :clave, trazo_id = cast(:trazo as uuid), aparato = :aparato, variante = :variante, tipo = :tipo, "
                 "con_ranura = :ranura, con_cableado = :cableado, con_mecanismo = :mecanismo, tipo_de_ducto = :ducto, diametro = :diametro, calibre = :calibre, conductores = :conductores, "
-                "subida_m = :subida, espacio_id = cast(:espacio as uuid) where id = :i"
+                "subida_m = :subida, espacio_id = cast(:espacio as uuid), "
+                # La tierra la pone el circuito; quien cambia el recorrido no la pierde.
+                "tierra = case when :clave = 'REC-CAB' then tierra end where id = :i"
             ),
             {**self._valores(datos), "i": str(instalacion_id)},
         )

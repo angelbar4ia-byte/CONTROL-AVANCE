@@ -54,6 +54,9 @@ from obractrl.application.puertos.instalacion_electrica_de_zona import (
 from obractrl.application.puertos.repositorios import UnidadDeTrabajoConRetorno
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
 from obractrl.domain.cuantificacion import instalacion_electrica as ele
+from obractrl.domain.cuantificacion.circuitos_electricos import (
+    lleva_recorrido_por_muros,
+)
 from obractrl.domain.cuantificacion.escala import sin_cantidad_por_falta_de_escala
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.instalacion_electrica import (
@@ -154,6 +157,24 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
             "trazado": f.get("trazado") or "manual",
         }
 
+    def por_circuitos(self, salida: dict[str, Any]) -> bool:
+        return self.armador is not None and not lleva_recorrido_por_muros(salida["aparato"])
+
+    async def _trazar_de_la_salida(self, s: dict[str, Any], *, autor_id: UUID, horizontal_primero: bool | None = None, forzar: bool = False) -> dict[str, Any]:
+        """La eléctrica no traza salida por salida: arma la hoja entera y dice qué quedó de esta. «Volver a trazar» (`forzar`) la vuelve automática y `horizontal_primero` (cualquier valor)
+        pasa su arco al otro lado."""
+        if self._origenes is None or self.armador is None or not self.por_circuitos(s):
+            return await super()._trazar_de_la_salida(s, autor_id=autor_id, horizontal_primero=horizontal_primero, forzar=forzar)
+        zona = await self._zona(s["zona_id"])
+        salida_id = str(s["id"])
+        armado = await self.armador.armar(
+            zona["plano_id"], autor_id=autor_id, forzar={salida_id} if forzar else (), voltear={salida_id} if horizontal_primero is not None else ()
+        )
+        return {
+            "recorridos": armado.recorridos.get(salida_id, []), "aviso": armado.aviso_de(salida_id), "ruteo": None, "hoja_base_id": None,
+            "circuito": armado.circuito_de(salida_id),
+        }
+
     def _maneja_salida(self, clave: str) -> bool:
         return bool(ele.elemento_electrico(clave)) and ele.es_salida(clave)
 
@@ -163,11 +184,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
             salida["aparato"], variante=salida.get("variante"), tipo=salida.get("tipo"), con_cableado=salida["con_cableado"], con_mecanismo=salida["con_mecanismo"]
         )
         if ele.familia_de(clave) == "ducto":
-            ductos = [t for t in tubos if t["material"] in ele.TIPOS_DE_DUCTO and t["diametro"] in ele.TIPOS_DE_DUCTO[t["material"]]]
-            if not ductos:
-                return {}
-            mejor = max(ductos, key=lambda t: t["metros"])
-            return {"tipo_de_ducto": mejor["material"], "diametro": mejor["diametro"]}
+            return ele.ducto_de_los_tubos(tubos)
         por_calibre: dict[str, float] = {}
         for t in tubos:
             if t["material"] == "cable" and t["diametro"] in ele.CALIBRES:
@@ -302,7 +319,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
             fila["autotrazo"] = traza
         return fila
 
-    async def quitar(self, instalacion_id: UUID) -> None:
+    async def quitar(self, instalacion_id: UUID, *, autor_id: UUID | None = None) -> None:
         f = await self._instalaciones.uno(instalacion_id)
         if f is None:
             raise InstalacionNoEncontrada(f"La salida o el recorrido {instalacion_id} no existe o no está en tu alcance.")
@@ -315,6 +332,8 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                 elif f.get("trazado") == "auto":
                     await self._origenes.borrar_trazo(f["trazo_id"])
             await self._instalaciones.eliminar(instalacion_id)
+            if autor_id is not None and self.armador is not None and self._maneja_salida(f["elemento_clave"]):
+                await self.armador.armar(zona["plano_id"], autor_id=autor_id)
             await self._resincronizar(zona["plano_id"])
             await self._uow.commit()
 

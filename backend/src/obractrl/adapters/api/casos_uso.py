@@ -61,6 +61,9 @@ from obractrl.adapters.repos.cierres_obra_sql import RepositorioCierresDeObraSQL
 from obractrl.adapters.repos.cierres_sql import RepositorioCierresSQL
 from obractrl.adapters.repos.cimentacion_de_red_sql import RepositorioCimentacionDeRedSQL
 from obractrl.adapters.repos.cimiento_de_zona_sql import RepositorioCimientosDeZonaSQL
+from obractrl.adapters.repos.circuitos_electricos_sql import (
+    RepositorioCircuitosElectricosSQL,
+)
 from obractrl.adapters.repos.clusters_sql import RepositorioClustersSQL
 from obractrl.adapters.repos.comprobacion_sql import RepositorioComprobacionesSQL
 from obractrl.adapters.repos.conceptos_sql import RepositorioConceptosSQL
@@ -268,6 +271,7 @@ from obractrl.application.casos_uso.catalogo_guia import CatalogoGuia
 from obractrl.application.casos_uso.catalogos_de_artefacto import CatalogosDeArtefacto
 from obractrl.application.casos_uso.cimentacion_de_red import GestionarCimentacionDeRed
 from obractrl.application.casos_uso.cimiento_de_zona import GestionarCimientos
+from obractrl.application.casos_uso.circuitos_de_la_hoja import CircuitosDeLaHoja
 from obractrl.application.casos_uso.colocacion_de_muro import ColocarElementosDeMuro
 from obractrl.application.casos_uso.comprobar_excedente import (
     ConsultarComprobaciones,
@@ -1862,6 +1866,11 @@ def _instalacion_electrica_de_zona(sesion: SesionRLS, sincronizador: Sincronizar
         dejar_de_contar=_dejar_de_contar(sesion),
     )
     gestor.de_muebles = _lector_de_muebles(sesion)
+    gestor.armador = CircuitosDeLaHoja(
+        circuitos=RepositorioCircuitosElectricosSQL(sesion), instalaciones=RepositorioInstalacionesElectricasDeZonaSQL(sesion),
+        origenes=RepositorioOrigenesDeInstalacionSQL(sesion), zonas=RepositorioZonasDeLosaSQL(sesion), muebles=RepositorioMueblesSQL(sesion),
+        lector=_lector_de_muebles(sesion),
+    )
     return gestor
 
 

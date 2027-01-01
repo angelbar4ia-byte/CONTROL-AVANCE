@@ -213,6 +213,9 @@ class RecorridosDeMuebles:
             assert perfil is not None
             if servicio is not None and perfil.servicio != servicio:
                 continue
+            if elemento.zona_id is not None and self._gestor(elemento.elemento_clave).por_circuitos({"aparato": elemento.aparato}):
+                # Su recorrido sale del armado de la hoja, que quien llama hace una vez (0243).
+                continue
             aviso = await self._trazar(elemento, existentes.get(llave, {}), autor_id=autor_id, resultado=resultado[llave[0]])
             if aviso and aviso not in avisos.setdefault(llave[0], []):
                 avisos[llave[0]].append(aviso)

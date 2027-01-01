@@ -113,6 +113,8 @@ class TrazoAutomaticoDeRecorridos:
     _origenes: RepositorioOrigenesDeInstalacion | None = None
     de_muebles: Any | None = None
     """El `LectorDeMuebles` (I1): qué elementos de muebles traen cada recorrido."""
+    armador: Any | None = None
+    """`CircuitosDeLaHoja` (0243): solo la eléctrica lo tiene; sus salidas no se trazan una por una, se arma la hoja."""
     _instalaciones: Any
     _uow: UnidadDeTrabajoConRetorno
     _resincronizar: Any
@@ -138,6 +140,10 @@ class TrazoAutomaticoDeRecorridos:
 
     async def _ajustar_diametro(self, salida: dict[str, Any], recorrido: dict[str, Any]) -> None:
         """Lo que la instalación corrige del diámetro al volver a trazar un recorrido automático. Ducto, cable y gas no cambian."""
+
+    def por_circuitos(self, salida: dict[str, Any]) -> bool:
+        """Si el recorrido de esta salida lo traza el armado de los circuitos de su hoja y no la salida por su cuenta."""
+        return False
 
     def _es_salida_de_artefacto(self, clave: str) -> bool:
         return perfil_de(clave) is not None and self._maneja_salida(clave)
@@ -334,7 +340,7 @@ class TrazoAutomaticoDeRecorridos:
     async def _retrazar_la_hoja_sin_commit(self, plano_id: UUID, servicio: str, *, autor_id: UUID) -> None:
         for s in await self._instalaciones.salidas_de_la_hoja(plano_id):
             perfil = perfil_de(s["elemento_clave"])
-            if perfil is not None and perfil.servicio == servicio and self._maneja_salida(s["elemento_clave"]):
+            if perfil is not None and perfil.servicio == servicio and self._maneja_salida(s["elemento_clave"]) and not self.por_circuitos(s):
                 await self._trazar_de_la_salida(s, autor_id=autor_id)
 
     async def servicio_manejado(self, servicio: str) -> bool:
@@ -410,6 +416,9 @@ class TrazoAutomaticoDeRecorridos:
         if inst is None:
             return False
         if self._es_salida_de_artefacto(inst["elemento_clave"]):
+            if self.por_circuitos(inst):
+                # Quien mueve arma la hoja una vez, ya con todo en su lugar (`lineas_tocadas`).
+                return False
             await self._trazar_de_la_salida(inst, autor_id=autor_id)
             return True
         if inst["elemento_clave"].startswith("REC-") and inst.get("trazado") == "auto":
@@ -490,6 +499,26 @@ class AutotrazoDeInstalaciones:
         self._sincronizador = sincronizador
         # Los recorridos que salieron con un mueble (I1): todo lo que rehace los de las salidas también los alcanza.
         self._muebles = muebles
+        # Lo armado en esta operación, por hoja: de ahí salen el aviso y el circuito de la respuesta.
+        self._armados: dict[UUID, Any] = {}
+
+    @property
+    def _armador(self) -> Any | None:
+        gestor = self._de("electrica")
+        return None if gestor is None else gestor.armador
+
+    def lo_armado(self, colocado_id: Any) -> tuple[str | None, dict[str, Any] | None]:
+        """``(aviso, circuito)`` de las salidas eléctricas de ese mueble en las hojas que se armaron."""
+        avisos: list[str] = []
+        circuito: dict[str, Any] | None = None
+        for armado in self._armados.values():
+            for s in armado.hoja.salidas.values():
+                if str(s.colocado_id) != str(colocado_id):
+                    continue
+                if (aviso := armado.aviso_de(s.id)) and aviso not in avisos:
+                    avisos.append(aviso)
+                circuito = circuito or armado.circuito_de(s.id)
+        return " ".join(avisos) or None, circuito
 
     def _de(self, servicio: str) -> TrazoAutomaticoDeRecorridos | None:
         perfil = next((perfil_de(c) for c in ("SAL-ELE", "SAL-HID", "SAL-SAN", "SAL-GAS") if (p := perfil_de(c)) and p.servicio == servicio), None)
@@ -536,8 +565,12 @@ class AutotrazoDeInstalaciones:
         return any([await g._instalaciones.de_trazo(trazo_id) for g in self._gestores])
 
     async def lineas_tocadas(self, *, colocados: Sequence[Any] = (), trazos: Sequence[Any] = ()) -> set[tuple[UUID, str]]:
-        """``(hoja, servicio)`` de las líneas principales que reciben recorridos entre esos colocados o trazos: se pide antes de quitarlas y después de ponerlas."""
-        return set(await self._origenes.hojas_con_linea(colocados=colocados, trazos=trazos))
+        """``(hoja, servicio)`` de lo que entre esos colocados o trazos obliga a rehacer la hoja: las líneas principales que reciben recorridos y, en la eléctrica, sus salidas y centros de
+        carga (0243). Se pide antes de quitarlos y después de ponerlos."""
+        hojas = set(await self._origenes.hojas_con_linea(colocados=colocados, trazos=trazos))
+        if self._armador is not None:
+            hojas |= {(p, "electrica") for p in await self._armador.hojas_electricas(colocados=colocados, trazos=trazos)}
+        return hojas
 
     async def rehacer_lineas(self, hojas: set[tuple[UUID, str]], *, autor_id: UUID) -> None:
         """Rehace los recorridos de esas hojas, sin confirmar ni sincronizar la obra: quien llama la rehace una sola vez."""
@@ -555,6 +588,8 @@ class AutotrazoDeInstalaciones:
         await g._retrazar_la_hoja_sin_commit(plano_id, servicio, autor_id=autor_id)
         if self._muebles is not None:
             await self._muebles.retrazar_hoja(plano_id, servicio=servicio, autor_id=autor_id)
+        if servicio == "electrica" and g.armador is not None and (armado := await g.armador.armar(plano_id, autor_id=autor_id)) is not None:
+            self._armados[plano_id] = armado
         if sincronizar:
             await self._resincronizar(plano_id)
 
@@ -618,7 +653,8 @@ class AutotrazoDeInstalaciones:
                 break
         if not hecho:
             origen = await self._origenes.de_trazo(trazo_id)
-            if origen is not None:
+            # El centro de carga que se mueve arma su hoja con `lineas_tocadas`, una vez aunque se muevan más cosas.
+            if origen is not None and not (origen["servicio"] == "electrica" and self._armador is not None):
                 await self.retrazar_servicio(origen["plano_id"], origen["servicio"], autor_id=autor_id)
                 return
         if hecho:
