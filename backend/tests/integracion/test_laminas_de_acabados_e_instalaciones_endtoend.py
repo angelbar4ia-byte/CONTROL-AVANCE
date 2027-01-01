@@ -148,3 +148,34 @@ async def test_sin_escala_o_sin_nada_trazado_se_dice(control: httpx.AsyncClient,
     assert [d["instalaciones"][s]["motivo"] for s in ("electrica", "hidraulica", "sanitaria")] == [
         "No hay salidas eléctricas ni ductos en esta hoja", "No hay muebles de agua ni tubería de agua en esta hoja", "No hay desagües ni drenaje en esta hoja",
     ]
+
+
+@pytest.mark.parametrize("al_reves", [False, True])
+async def test_un_muro_que_pasa_por_tres_cuartos_le_da_a_cada_uno_lo_suyo(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any], al_reves: bool
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    await _calibrar(control, casa.hoja["pb"])
+    # El muro de x = 4 pasa de largo, sin partir, frente a tres cuartos por la derecha y a uno solo por la izquierda.
+    muros = (
+        ((4, -10), (4, 0)), ((0, -10), (9, -10)), ((9, -10), (9, 0)), ((9, 0), (0, 0)), ((0, 0), (0, -10)),
+        ((4, -7), (9, -7)), ((4, -3), (9, -3)),
+    )
+    for a, b in muros:
+        await casa.muro("pb", b if al_reves else a, a if al_reves else b, nivel=1)
+    vista = await ok(await control.get(f"{API}/planos/{casa.hoja['pb']}/recintos", params={"version_plano": 1}))
+    en_orden = sorted(vista["recintos"], key=lambda r: (r["centroide"][0] > 4, r["centroide"][1]))
+    for r, nombre in zip(en_orden, ("Larga", "Uno", "Dos", "Tres"), strict=True):
+        await ok(await control.post(f"{API}/planos/{casa.hoja['pb']}/recintos/confirmar", json={"firma": r["firma"], "nombre": nombre, "tipo": "recamara"}), 201)
+
+    aca = (await _laminas(control, casa.hoja["pb"]))["acabados"]
+    columna = aca["columnas"].index("Repello")
+    m2 = {f["espacio"]: _d(f["capas"][columna]) for f in aca["filas"]}
+    # Perímetro a paño de cada cuarto por 3 m de altura.
+    esperado = {"Larga": (3.85 + 9.85) * 2 * 3, "Uno": (4.85 + 2.85) * 2 * 3, "Dos": (4.85 + 3.85) * 2 * 3, "Tres": (4.85 + 2.85) * 2 * 3}
+    assert {k: float(m2[k]) for k in esperado} == pytest.approx(esperado, abs=0.03)
+    de_los_muros = Decimal(0)
+    for muro in (await ok(await control.get(f"{API}/planos/{casa.hoja['pb']}/red-de-muros", params={"version_plano": 1})))["tramos"]:
+        ficha = await ok(await control.get(f"{API}/trazos/{muro['trazo_id']}/muro/capas"))
+        de_los_muros += sum((_d(r["m2"]) for lado in ficha["lados"] for r in lado["renglones"] if r["nombre"] == "Repello"), Decimal(0))
+    assert abs(_d(aca["total"]["capas"][columna]) - de_los_muros) <= CENTIESIMA * 8

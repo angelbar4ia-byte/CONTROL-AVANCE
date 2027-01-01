@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Awaitable, Callable, Mapping, Sequence, Set
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 from functools import partial
 from itertools import pairwise
@@ -132,7 +132,8 @@ class MuroMedido:
     aplican: dict[str, dict[str, list[dict[str, Any]]]] = field(default_factory=dict)
     """``lado → cara → capas``, en orden: las que se midieron en cada cara. Las leen las láminas."""
     cubierto: dict[tuple[str, str, str, UUID | None], Decimal] = field(default_factory=dict)
-    """``(lado, capa, cara, espacio) → m²`` de pared que cubre cada capa, una sola vez aunque traiga varios conceptos en la misma altura."""
+    """``(lado, capa, cara, espacio) → m²`` de pared que cubre cada capa, una sola vez aunque traiga varios conceptos en la misma altura. Por dentro,
+    cada tramo es del cuarto que le queda enfrente (un muro largo puede pasar por varios). Lo leen las láminas."""
 
 
 @dataclass
@@ -570,7 +571,7 @@ class MedidorDeCapas:
         huecos = self._vanos(obra.vanos.get(trazo, []), tramos, largo)
         huecos += self._azulejo(f, linea, tramos, obra, niveles)
         huecos += self._revestimientos(obra.revestimientos.get(trazo, []), linea, escala, tramos, cara_base, aplican)
-        self._renglones(medido, f, obra, pedazos, huecos, aplican, espacio_de, planta_hoja)
+        self._renglones(medido, f, obra, pedazos, huecos, aplican, espacio_de, planta_hoja, self._frente_a_cada_cuarto(f, linea, obra))
         return medido
 
     def _renglones(
@@ -583,13 +584,15 @@ class MedidorDeCapas:
         aplican: Mapping[str, Mapping[str, list[dict[str, Any]]]],
         espacio_de: Mapping[str, Any],
         planta_hoja: str | None,
+        frente: Mapping[str, Sequence[tuple[float, float, str]]],
     ) -> None:
         sumas: dict[tuple[Any, ...], float] = {}
         capa_de: dict[tuple[str, str], dict[str, Any]] = {}
         sin_concepto: dict[tuple[str, str, str], float] = {}
         cubierto: dict[tuple[str, str, str, UUID | None], float] = {}
         for p in pedazos:
-            espacio = espacio_de[p.lado] if p.cara == "interior" and p.z0 <= p.base_m + _EPS else None
+            espacio_de_la_cara = p.cara == "interior" and p.z0 <= p.base_m + _EPS
+            espacio = espacio_de[p.lado] if espacio_de_la_cara else None
             for capa in aplican[p.lado].get(p.cara, []):
                 sigue = bool(capa.get("sigue_bajo_azulejo"))
                 capa_de[(p.lado, capa["uid"])] = capa
@@ -609,8 +612,12 @@ class MedidorDeCapas:
                         unidas.append((d, h))
                 entera = area_de_la_banda(p, huecos, sigue_debajo=sigue)
                 con_concepto = sum(area_de_la_banda(p, huecos, desde_m=d, hasta_m=None if h == math.inf else h, sigue_debajo=sigue) for d, h in unidas)
-                llave_cubierta = (p.lado, capa["uid"], p.cara, UUID(str(espacio)) if espacio else None)
-                cubierto[llave_cubierta] = cubierto.get(llave_cubierta, 0.0) + (con_concepto if unidas else entera)
+                for trozo, cuarto in self._por_cuarto(p, frente.get(p.lado, ()) if espacio_de_la_cara else (), espacio):
+                    suya = area_de_la_banda(trozo, huecos, sigue_debajo=sigue) if not unidas else sum(
+                        area_de_la_banda(trozo, huecos, desde_m=d, hasta_m=None if h == math.inf else h, sigue_debajo=sigue) for d, h in unidas
+                    )
+                    llave_cubierta = (p.lado, capa["uid"], p.cara, UUID(cuarto) if cuarto else None)
+                    cubierto[llave_cubierta] = cubierto.get(llave_cubierta, 0.0) + suya
                 falta = entera - con_concepto
                 if falta > 0.005:
                     fin = next((h for d, h in unidas if d <= _EPS), 0.0)
@@ -741,6 +748,55 @@ class MedidorDeCapas:
                     nivel = niveles.get((t.a if lado == "a" else t.b).nivel_id or "")
                     piso = max(t.base_m, nivel.piso_m) if nivel is not None else t.base_m
                     salida.append(Hueco(s0, s1, t.base_m, piso + float(tipo["azulejo_altura_m"]), lado=lado, solo_encima=True))
+        return salida
+
+    @staticmethod
+    def _frente_a_cada_cuarto(f: Mapping[str, Any], linea: Sequence[tuple[float, float]], obra: _Obra) -> dict[str, list[tuple[float, float, str]]]:
+        """``lado → (desde, hasta, cuarto)``: por dónde le queda enfrente cada cuarto de la hoja a cada cara, según su contorno a paño. En orden y sin
+        encimarse."""
+        if not f["en_la_red"]:
+            return {}
+        grosor = float(f["grosor_m"] or 0)
+        escala = float(f["escala"])
+        izq, der = {"izquierda": (grosor, 0.0), "derecha": (0.0, grosor)}.get(str(f["alineacion"]), (grosor / 2, grosor / 2))
+        salida: dict[str, list[tuple[float, float, str]]] = {"a": [], "b": []}
+        for espacio_id, espacio in obra.espacios.items():
+            if str(espacio.get("plano_id")) != str(f["plano_id"]) or not espacio["pano"]:
+                continue
+            anillos = [[(x * escala, y * escala) for x, y in anillo] for anillo in (espacio["pano"], *espacio["huecos_pano"])]
+            for lado, desplazamiento in (("a", izq), ("b", -der)):
+                salida[lado] += [(s0, s1, espacio_id) for s0, s1 in intervalos_frente_a(anillos, linea[0], linea[-1], desplazamiento)]
+        for lado, tramos_de_cuartos in salida.items():
+            limpios: list[tuple[float, float, str]] = []
+            for s0, s1, cuarto in sorted(tramos_de_cuartos):
+                s0 = max(s0, limpios[-1][1]) if limpios else s0
+                if s1 > s0 + _EPS:
+                    limpios.append((s0, s1, cuarto))
+            salida[lado] = limpios
+        return salida
+
+    @staticmethod
+    def _por_cuarto(p: Pedazo, frente: Sequence[tuple[float, float, str]], de_su_lado: Any) -> list[tuple[Pedazo, str | None]]:
+        """El pedazo partido entre los cuartos que le quedan enfrente; lo que no le queda a ninguno se va con el espacio de su lado (o sin cuarto)."""
+        resto = str(de_su_lado) if de_su_lado else None
+
+        def trozo(desde: float, hasta: float) -> Pedazo:
+            return replace(p, s0=desde, s1=hasta, tope0=p.tope(desde), tope1=p.tope(hasta))
+
+        salida: list[tuple[Pedazo, str | None]] = []
+        va = p.s0
+        for s0, s1, cuarto in frente:
+            s0, s1 = max(s0, p.s0), min(s1, p.s1)
+            if s1 <= s0 + _EPS:
+                continue
+            if s0 > va + _EPS:
+                salida.append((trozo(va, s0), resto))
+            salida.append((trozo(s0, s1), cuarto))
+            va = s1
+        if not salida:
+            return [(p, resto)]
+        if p.s1 > va + _EPS:
+            salida.append((trozo(va, p.s1), resto))
         return salida
 
     def _revestimientos(
