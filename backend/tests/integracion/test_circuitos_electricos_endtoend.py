@@ -28,6 +28,7 @@ from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
 from tests.integracion.test_muebles_de_instalacion_endtoend import _obra
 from tests.integracion.test_primer_artefacto_muro_endtoend import presupuesto  # noqa: F401
 from tests.integracion.test_rastro_de_artefactos_endtoend import _sql
+from tests.integracion.test_reiniciar_organizacion import _reiniciar
 from tests.integracion.test_zapata_corrida_endtoend import _calibrar, _zona
 
 ORIGEN = "POINT(0 0)"
@@ -266,3 +267,14 @@ async def test_los_arcos_de_un_circuito_no_se_borran_solos_ni_se_arrastran_con_l
     quedan = await _recorridos(control, "electrica", zona)
     assert len(quedan) == 2 and all(x["salidas_conectadas"] == [segunda["id"]] and x["trazado"] == "auto" for x in quedan)
     assert await _lineas_que_llegan_al_centro(control, plano, zona) == 1
+
+
+async def test_reiniciar_la_organizacion_se_lleva_los_circuitos(
+    control: httpx.AsyncClient, contexto_control: ContextoSesion, escenario: Escenario
+) -> None:
+    plano, zona = await _hoja(control, escenario)
+    await _poner(control, plano, zona, "POINT(2 3)")
+    await _reiniciar(contexto_control)
+    for tabla in ("circuito_electrico", "circuito_salida"):
+        [fila] = await _sql(f"select count(*) as n from {tabla} where org_id = :o", o=str(escenario.org_id))
+        assert fila["n"] == 0, tabla
