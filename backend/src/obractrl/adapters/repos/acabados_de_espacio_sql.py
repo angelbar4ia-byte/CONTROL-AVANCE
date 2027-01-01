@@ -38,7 +38,7 @@ class RepositorioAcabadosDeEspacioSQL:
             await self._sesion.execute(
                 text(
                     f"""
-                    select e.id, e.nombre, e.tipo, e.nivel_id, e.plano_id, e.area_m2, e.contorno_origen, ST_AsGeoJSON(e.geometria_pano) as pano,
+                    select e.id, e.nombre, e.tipo, e.nivel_id, e.plano_id, e.version_plano, e.area_m2, e.contorno_origen, e.recinto_cerrado, ST_AsGeoJSON(e.geometria_pano) as pano,
                            coalesce(o.azulejo_altura_m, t.azulejo_altura_m) as azulejo_altura_m, {_CONCEPTOS}
                       from espacio e
                       join tipo_de_espacio t on t.org_id = e.org_id and t.clave = e.tipo
@@ -60,7 +60,7 @@ class RepositorioAcabadosDeEspacioSQL:
                 huecos = [[(float(x), float(y)) for x, y in h[:-1]] for h in anillos[1:]]
             salida.append(
                 {
-                    "id": f["id"], "nombre": f["nombre"], "tipo": f["tipo"], "nivel_id": f["nivel_id"], "plano_id": f["plano_id"], "area_m2": f["area_m2"], "contorno_origen": f["contorno_origen"],
+                    "id": f["id"], "nombre": f["nombre"], "tipo": f["tipo"], "nivel_id": f["nivel_id"], "plano_id": f["plano_id"], "version_plano": f["version_plano"], "area_m2": f["area_m2"], "contorno_origen": f["contorno_origen"], "recinto_cerrado": f["recinto_cerrado"],
                     "pano": pano, "huecos_pano": huecos,
                     "tipo_efectivo": {**{a: _concepto(f, a) for a in _ACABADOS}, "azulejo_altura_m": f["azulejo_altura_m"]},
                 }
@@ -92,14 +92,15 @@ class RepositorioAcabadosDeEspacioSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select mt.trazo_id, ST_X(a.geometria) as ax, ST_Y(a.geometria) as ay, ST_X(b.geometria) as bx, ST_Y(b.geometria) as by,
+                    select mt.trazo_id, t.plano_id, t.version_plano, ST_X(a.geometria) as ax, ST_Y(a.geometria) as ay, ST_X(b.geometria) as bx, ST_Y(b.geometria) as by,
                            t.grosor_m, t.alineacion, p.escala_m_por_unidad as escala, mt.espacio_izq_id, mt.espacio_der_id
                       from muro_tramo mt
                       join trazo t on t.id = mt.trazo_id and t.hueco_de is null and not t.propuesta
                       join plano p on p.id = t.plano_id
                       join muro_nodo a on a.id = mt.nodo_ini_id
                       join muro_nodo b on b.id = mt.nodo_fin_id
-                     where p.obra_id = :o and (mt.espacio_izq_id is not null or mt.espacio_der_id is not null)
+                     where p.obra_id = :o
+                       and exists (select 1 from espacio e where e.obra_id = :o and e.plano_id = t.plano_id and e.version_plano = t.version_plano and e.contorno_origen = 'red' and e.recinto_cerrado)
                      order by mt.orden, mt.trazo_id
                     """
                 ),
