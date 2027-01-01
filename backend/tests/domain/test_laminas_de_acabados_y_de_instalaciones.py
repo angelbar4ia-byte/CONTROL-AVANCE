@@ -140,7 +140,7 @@ def test_el_agua_caliente_de_un_mueble_es_la_del_ramal_que_llega_hasta_el(al_rev
         "servicio": "hidraulica", "trazo": "c", "medido": Decimal("3"), "material": "CPVC", "material_clave": "cpvc", "diametro": "1/2",
         "caliente": True, "automatico": False, "llega_a": [],
     }
-    mueble = {"id": "p", "x": 3.1, "y": 2.0, "nombre": "Tarja", "simbolo": "TAR", "aparato": None, "tipo": None, "salidas": {}}
+    mueble = {"id": "p", "trazo_id": "t", "x": 3.1, "y": 2.0, "nombre": "Tarja", "simbolo": "TAR", "aparato": None, "tipo": None, "salidas": {}}
     lejos = {**mueble, "id": "q", "x": 6.0, "nombre": "WC", "simbolo": "WC"}
     lamina = _lamina("hidraulica", piezas=[mueble, lejos], recorridos=[caliente], lineas=[], puntos_de=puntos, m=1.0, origenes=[], gestor=None, sin_medir=0, pendiente=set())
     assert {f["nombre"]: f["caliente"] for f in lamina["muebles"]} == {"Tarja": '1/2"', "WC": None}
