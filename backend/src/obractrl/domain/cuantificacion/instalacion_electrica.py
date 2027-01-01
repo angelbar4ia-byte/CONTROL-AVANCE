@@ -34,7 +34,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from obractrl.domain.cuantificacion.artefactos_de_instalacion import armar_artefacto
-from obractrl.domain.cuantificacion.circuitos_electricos import repartir_exceso
+from obractrl.domain.cuantificacion.reparto_del_exceso import repartir_exceso
 from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
     ErrorDeInstalacion,
 )

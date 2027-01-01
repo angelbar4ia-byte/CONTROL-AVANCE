@@ -12,6 +12,8 @@ from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Any
 
+from obractrl.domain.cuantificacion.reparto_del_exceso import repartir_exceso
+
 __all__ = [
     "CLASES",
     "FLECHA",
@@ -513,17 +515,3 @@ def _donde_entra(plano: _Plano, caja: Caja, circuitos: Sequence[Circuito], por_i
             cerca = min((round(plano.largo(caja, por_id[s]), 6) for s in c.salidas), default=math.inf)
             con_lugar.append((cerca, c.numero or 10**6, i))
     return min(con_lugar)[2] if con_lugar else None
-
-
-# ── El exceso ─────────────────────────────────────────────────────────────────────────────────────────────
-
-
-def repartir_exceso(renglones: Sequence[tuple[float, float]]) -> list[float]:
-    """Lo que paga cada recorrido de un circuito, de un mismo material. ``renglones``: ``(medido, lo que traen sus salidas)``.
-
-    Lo que a una salida le sobra lo aprovechan las demás de su manguera: ``T = máx(0, Σ medido − Σ lo que traen)`` y cada uno paga en proporción a lo que se pasa. La suma es `T`; no se
-    redondea aquí."""
-    total = max(0.0, sum(m for m, _ in renglones) - sum(t for _, t in renglones))
-    pasados = [max(0.0, m - t) for m, t in renglones]
-    suma = sum(pasados)
-    return [p * total / suma if suma > 0 else 0.0 for p in pasados]
