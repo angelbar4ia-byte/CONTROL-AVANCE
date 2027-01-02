@@ -88,6 +88,14 @@ class RepositorioObrasSQL:
         ).mappings().first()
         return dict(fila) if fila is not None else None
 
+    async def bloquear(self, obra_id: UUID) -> None:
+        """Que nadie más la cambie hasta que termine esta transacción.
+
+        `no key` deja seguir a quien solo la referencia, como un avance que se captura."""
+        await self._sesion.execute(
+            text("select id from obra where id = :id for no key update"), {"id": str(obra_id)}
+        )
+
     async def listar(
         self,
         *,

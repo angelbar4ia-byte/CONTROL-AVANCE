@@ -7,12 +7,13 @@
  *   - generación de actividades desde el prototipo — `POST
  *     /obras/{id}/generar`, Workflow A (§11.3 A.2);
  *   - la junta de arranque — `POST /obras/{id}/iniciar`: la obra pasa de
- *     `pendiente` a `iniciada` y el cronograma arranca ese día (D-537).
+ *     `pendiente` a `iniciada` y su programa arranca ese día (`JuntaDeArranque`).
  *
  * El componente monta el formulario a partir de la obra recibida; se espera
  * que el padre lo remonte con `key={obra.id}` al cambiar de obra.
  */
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
 
 import { useClavesPorRecurso } from '@/lib/idempotencia';
@@ -20,7 +21,6 @@ import { useClavesPorRecurso } from '@/lib/idempotencia';
 import {
   useActualizarObraApiV1ObrasObraIdPatch,
   useGenerarObraApiV1ObrasObraIdGenerarPost,
-  useIniciarObraApiV1ObrasObraIdIniciarPost,
   useRevertirGeneracionApiV1ObrasObraIdActividadesDelete,
 } from '@/api/generado/obras/obras';
 import { useListarUsuariosApiV1UsuariosGet } from '@/api/generado/usuarios/usuarios';
@@ -28,17 +28,16 @@ import { ModoPago, Rol as RolUsuario } from '@/api/generado/modelo';
 import type {
   ClusterRespuesta,
   ObraGeneradaRespuesta,
+  ObraIniciadaRespuesta,
   ObraRespuesta,
   PrototipoRespuesta,
   UsuarioRespuesta,
 } from '@/api/generado/modelo';
 import type { ErrorApi } from '@/api/cliente';
 import { colorAvance, fmtFecha, fmtNum, fmtPct } from '@/lib/formato';
-import { hoyISO } from '@/materiales/formulario';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Sheet } from '@/lib/Sheet';
 import type { Rol } from '@/shell/navegacion';
-import { useArranqueDeLaObraApiV1ObrasObraIdArranqueGet } from '@/api/generado/partes/partes';
 import {
   useCambiarPrototipoApiV1ObrasObraIdPrototipoPost,
   useEliminarObraApiV1ObrasObraIdEliminarPost,
@@ -49,6 +48,7 @@ import { useListarPrototiposApiV1PrototiposGet } from '@/api/generado/proyectos/
 import { InstanciarPrograma } from '@/programacion/InstanciarPrograma';
 import { CampoSelect, CampoTexto } from './Campos';
 import { cambiosDeObra, formularioDeObra, hayCambios } from './formulario';
+import { claveDeLaPrevia, JuntaDeArranque, JuntaDeclarada } from './JuntaDeArranque';
 import {
   etiquetaEstatusObra,
   impedimentoParaGenerar,
@@ -77,14 +77,25 @@ const ETIQUETA_FORMA: Record<string, string> = {
   cotizacion: 'Cotización aceptada por el cliente',
 };
 
-export function PanelObra({ obra, rol, cluster, prototipo, onCerrar, onCambiada }: Props) {
+export function PanelObra({
+  obra,
+  rol,
+  cluster,
+  prototipo,
+  onCerrar,
+  onCambiada: avisarAlPadre,
+}: Props) {
+  const consultas = useQueryClient();
+  /** Cualquier cambio de la obra o de su programa también cambia lo que la junta recorrería. */
+  const onCambiada = () => {
+    void consultas.invalidateQueries({ queryKey: claveDeLaPrevia(obra.id) });
+    avisarAlPadre();
+  };
   const [formulario, setFormulario] = useState(() => formularioDeObra(obra));
   const [modoPago, setModoPago] = useState<ModoPago>(ModoPago.destajo);
   const [generada, setGenerada] = useState<ObraGeneradaRespuesta | null>(null);
   const [instanciando, setInstanciando] = useState(false);
-  const [fechaJunta, setFechaJunta] = useState(() => hoyISO());
-  // Requisito de la junta: ¿todo validado? Avisa; lo que impide es asignar (el candado).
-  const arranque = useArranqueDeLaObraApiV1ObrasObraIdArranqueGet(obra.id);
+  const [junta, setJunta] = useState<ObraIniciadaRespuesta | null>(null);
   const [error, setError] = useState<{ mensaje: string; campo?: string } | null>(null);
   /** Eliminar una obra en diseño pide dos confirmaciones: la ventana y escribir su clave (D-624). */
   const [eliminando, setEliminando] = useState<'eliminar' | 'reiniciar' | 'prototipo' | null>(null);
@@ -186,18 +197,13 @@ export function PanelObra({ obra, rol, cluster, prototipo, onCerrar, onCambiada 
     },
   });
 
-  // La junta de arranque es una marca manual y se da una sola vez; la clave de
-  // idempotencia es por (método, ruta) así que un doble clic no la repite.
-  const iniciar = useIniciarObraApiV1ObrasObraIdIniciarPost<ErrorApi>({
-    mutation: {
-      onSuccess: () => {
-        setError(null);
-        onCambiada();
-      },
-      onError: (err) => setError({ mensaje: err.message, campo: err.campo }),
-    },
-    ...idempotente,
-  });
+  function alDeclararLaJunta(declarada: ObraIniciadaRespuesta) {
+    setError(null);
+    setJunta(declarada);
+    // Sin esto, al guardar otro dato la obra volvería al inicio planeado.
+    setFormulario((f) => ({ ...f, fechaInicio: declarada.fecha_inicio ?? '' }));
+    avisarAlPadre();
+  }
 
   // Cualquier rol puede leer `GET /usuarios` (§5.1: quién es el residente de
   // una obra no es información privilegiada) — así que aquí se resuelve el
@@ -358,54 +364,10 @@ export function PanelObra({ obra, rol, cluster, prototipo, onCerrar, onCambiada 
           </form>
         )}
 
-        {puedeDeclararJuntaDeArranque(rol, obra) && (
-          <div className="card">
-            <div className="card__header">
-              <div>
-                <h3 className="card__title">Junta de arranque</h3>
-                <div className="card__sub">
-                  Marca la obra como iniciada. La fecha de la junta es el arranque del
-                  cronograma: lo que cuelga de ella se recalcula (D-537).
-                </div>
-              </div>
-            </div>
-            <div className="card__body col gap-12">
-              {arranque.data && (
-                <div className="row gap-8" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span className={`badge badge--${arranque.data.todo_validado ? 'ok' : 'warn'}`}>
-                    {arranque.data.todo_validado
-                      ? 'Todo validado'
-                      : `Falta validar ${arranque.data.sin_autorizar.length} de ${arranque.data.total} partes`}
-                  </span>
-                  <span className="text-xs text-mute">
-                    Requisito de la junta. {arranque.data.candado_asignar
-                      ? 'El candado impide asignar lo no validado.'
-                      : 'Sin candado: avisa, no impide asignar.'}
-                  </span>
-                </div>
-              )}
-              <CampoTexto
-                id="junta-fecha"
-                etiqueta="Fecha de la junta"
-                valor={fechaJunta}
-                onCambio={setFechaJunta}
-                tipo="date"
-              />
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn btn--accent"
-                  disabled={iniciar.isPending || fechaJunta === ''}
-                  onClick={() =>
-                    iniciar.mutate({ obraId: obra.id, data: { fecha: fechaJunta } })
-                  }
-                >
-                  {iniciar.isPending ? 'Declarando…' : 'Declarar junta de arranque'}
-                </button>
-              </div>
-            </div>
-          </div>
+        {junta === null && puedeDeclararJuntaDeArranque(rol, obra) && (
+          <JuntaDeArranque obraId={obra.id} onDeclarada={alDeclararLaJunta} />
         )}
+        {junta !== null && junta.programa.dias !== 0 && <JuntaDeclarada junta={junta} />}
 
         {/* La generación es del creador de obra (§11.2): a los demás roles
             ni siquiera se les muestra la tarjeta. */}

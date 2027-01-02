@@ -595,6 +595,10 @@ class RepositorioFrentes(Protocol):
 class RepositorioObras(Protocol):
     async def obtener(self, obra_id: UUID) -> dict | None: ...
 
+    async def bloquear(self, obra_id: UUID) -> None:
+        """Que nadie más la cambie hasta que termine esta transacción."""
+        ...
+
     async def actualizar_avance(self, obra_id: UUID, avance_pct: Decimal) -> None: ...
 
     async def arbol_prototipo(self, prototipo_id: UUID) -> list[dict]:

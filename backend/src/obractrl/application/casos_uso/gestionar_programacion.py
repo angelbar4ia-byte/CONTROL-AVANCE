@@ -25,6 +25,8 @@ solo entonces persisten. Ninguna regla vive aquí, solo la secuencia.
 * `EditarProgramacionActividad` — el ajuste manual (§11.2 `PATCH`).
 * `QuitarArranquesFijos` — ese mismo ajuste, solo para quitar el arranque fijo, a toda
   una obra o a un frente (§11.2 `POST /obras/{id}/programa/arranques-fijos/quitar`).
+* `IniciarObra` — la junta de arranque: la obra queda iniciada y su programa se recorre
+  completo al día en que de verdad arranca (§11.2 `POST /obras/{id}/iniciar`).
 
 **Un ciclo aborta antes de escribir.** Las tres operaciones que tocan el
 cronograma calculan el CPM sobre el grafo resultante *en memoria* y solo
@@ -69,8 +71,10 @@ from obractrl.domain.programacion.calendario import (
 from obractrl.domain.programacion.cascada import (
     ArranquesQuitados,
     Cascada,
+    ObraRecorrida,
     SucesoraAfectada,
     quitar_arranques_fijos,
+    recorrer_obra,
     recorrer_sucesoras,
 )
 from obractrl.domain.programacion.cpm import (
@@ -137,6 +141,7 @@ __all__ = [
     "ErrorDeProgramacion",
     "IniciarObra",
     "InstanciarProgramaObra",
+    "JuntaDeArranque",
     "NodoNoProgramable",
     "NodoProgramado",
     "ProgramaBaseCreado",
@@ -294,10 +299,13 @@ class ComandoRecalcularRutaCritica:
 class ComandoIniciarObra:
     """`POST /obras/{id}/iniciar` (Control de obra): la junta de arranque.
 
-    `fecha` es el día de la junta; sin ella, hoy.
+    `fecha` es el día de la junta; sin ella, hoy. `rol` y `usuario_id` son de quien la
+    declara y quedan en la bitácora de cada actividad que se recorre.
     """
 
     obra_id: UUID
+    rol: Rol
+    usuario_id: UUID
     fecha: date | None = None
 
 
@@ -350,6 +358,18 @@ class ComandoQuitarArranquesFijos:
 
 
 # --- Resultados ----------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class JuntaDeArranque:
+    """La obra ya iniciada y lo que la junta le hace a su programa."""
+
+    obra: Obra
+    arranque_anterior: date | None
+    """`None` = la obra no tenía, y sin él no hay desde dónde recorrer las fechas capturadas."""
+    programa: ObraRecorrida
+    actividades: Mapping[str, dict]
+    """Las del programa por id, para nombrar a las que conservan su fecha."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -933,10 +953,10 @@ class IniciarObra(_ConCronograma):
 
     La fecha de la junta **es** el arranque del cronograma: es el día que el
     contrato echa a andar el reloj (`disparador_fecha = contractual`, MODELO.md
-    §5c), así que todo lo que cuelga del arranque se recalcula contra ella en la
-    misma transacción —el ancla `inicio_dias` de las actividades que arrancan
-    "N días después del arranque" incluida—. Sin recalcular, la obra diría
-    `iniciada` con un Gantt todavía pintado contra el día en que se dio de alta.
+    §5c), así que si no es el planeado, en la misma transacción el programa se recorre
+    completo: lo que cuenta sus días desde el arranque y también las fechas capturadas
+    (`domain.programacion.cascada.recorrer_obra`). Las de una asignada o de una que ya
+    empezó se quedan, y se dice cuáles son para que alguien proponga su reprogramación (P-4).
     """
 
     def __init__(
@@ -945,32 +965,23 @@ class IniciarObra(_ConCronograma):
         actividades: RepositorioActividades,
         obras: RepositorioObras,
         programas: RepositorioProgramas,
+        ediciones: RepositorioEdicionesDePrograma,
         uow: UnidadDeTrabajo,
     ) -> None:
         super().__init__(actividades=actividades, obras=obras, programas=programas)
+        self._ediciones = ediciones
         self._uow = uow
 
-    async def ejecutar(self, cmd: ComandoIniciarObra) -> Obra:
-        fila = await self._obras.obtener(cmd.obra_id)
-        if fila is None:
-            raise ObraNoEncontrada(f"Obra {cmd.obra_id} no encontrada en tu alcance.")
+    async def simular(self, cmd: ComandoIniciarObra) -> JuntaDeArranque:
+        """Cómo quedaría el programa si la junta fuera ese día, sin escribir nada."""
+        junta, _ = await self._planear(cmd)
+        return junta
 
-        obra = reconstruir_obra(fila)
-        fecha = cmd.fecha or date.today()
-        obra.iniciar(fecha)  # pendiente → iniciada; cualquier otra cosa es 409
-
-        programa = await self._programas.programa_vigente(cmd.obra_id)
-        filas = await self._actividades.programacion_de_obra(cmd.obra_id)
-        resultados = (
-            calcular_cpm(
-                nodos_cpm([_a_actividad(f) for f in filas]),
-                fecha,
-                fecha_corte=date.today(),
-                calendario=_calendario_de(programa),
-            )
-            if filas
-            else None
-        )
+    async def ejecutar(self, cmd: ComandoIniciarObra) -> JuntaDeArranque:
+        # Dos juntas a la vez recorrerían el programa dos veces: la segunda espera y es 409.
+        await self._obras.bloquear(cmd.obra_id)
+        junta, resultados = await self._planear(cmd)
+        obra = junta.obra
 
         async with self._uow:
             try:
@@ -982,12 +993,56 @@ class IniciarObra(_ConCronograma):
                 raise ObraNoEncontrada(
                     f"Obra {cmd.obra_id} ya no está en tu alcance."
                 ) from exc
-            if resultados is not None:
-                await self._actividades.guardar_resultado_cpm(
-                    cmd.obra_id, _a_guardable(resultados)
-                )
+            await _escribir_cascada(
+                junta.programa.cambios,
+                obra_id=cmd.obra_id,
+                filas=list(junta.actividades.values()),
+                cmd=cmd,
+                tipo="estructura",
+                origen={"junta_de_arranque": str(obra.fecha_inicio)},
+                actividades=self._actividades,
+                ediciones=self._ediciones,
+            )
+            await self._actividades.guardar_resultado_cpm(
+                cmd.obra_id, _a_guardable(resultados)
+            )
             await self._uow.commit()
-        return obra
+        return junta
+
+    async def _planear(
+        self, cmd: ComandoIniciarObra
+    ) -> tuple[JuntaDeArranque, dict[str, ResultadoCPM]]:
+        obra = reconstruir_obra(await self._obra(cmd.obra_id))
+        anterior, fecha = obra.fecha_inicio, cmd.fecha or date.today()
+        obra.iniciar(fecha)  # pendiente → iniciada; cualquier otra cosa es 409
+
+        calendario = _calendario_de(await self._programas.programa_vigente(cmd.obra_id))
+        filas = await self._actividades.programacion_de_obra(cmd.obra_id)
+        actividades = [_a_actividad(f) for f in filas]
+        recorrida = (
+            ObraRecorrida()
+            if anterior is None
+            else recorrer_obra(
+                actividades,
+                arranque=anterior,
+                nuevo=fecha,
+                calendario=calendario,
+                asignadas=_asignadas(filas),
+            )
+        )
+        resultados = calcular_cpm(
+            nodos_cpm([replace(a, **recorrida.cambios.get(a.id, {})) for a in actividades]),
+            fecha,
+            fecha_corte=date.today(),
+            calendario=calendario,
+        )
+        junta = JuntaDeArranque(
+            obra=obra,
+            arranque_anterior=anterior,
+            programa=recorrida,
+            actividades={str(f["id"]): f for f in filas},
+        )
+        return junta, resultados
 
 
 class InstanciarProgramaObra(_ConCronograma):
@@ -1603,7 +1658,7 @@ async def _escribir_cascada(
     *,
     obra_id: UUID,
     filas: Sequence[dict],
-    cmd: ComandoEditarProgramacion | ComandoQuitarArranquesFijos,
+    cmd: ComandoEditarProgramacion | ComandoQuitarArranquesFijos | ComandoIniciarObra,
     tipo: str,
     origen: Mapping[str, object] | None = None,
     actividades: RepositorioActividades,

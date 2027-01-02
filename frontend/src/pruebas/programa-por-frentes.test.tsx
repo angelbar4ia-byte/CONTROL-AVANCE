@@ -394,5 +394,9 @@ describe('cambiar el frente de una actividad', () => {
       'día 11 de la obra',
       'no',
     ]);
+    expect([null, '2031-03-10'].map((v) => valorDeBitacora('junta_de_arranque', v))).toEqual([
+      '—',
+      '10 mar 31',
+    ]);
   });
 });

@@ -7,6 +7,6 @@
  */
 
 /**
- * Día de la junta de arranque; sin él, hoy. Es el arranque del cronograma: todo lo que cuelga de él se recalcula contra esta fecha.
+ * Día de la junta de arranque; sin él, hoy. Es el arranque del cronograma: si no es el planeado, el programa se recorre completo.
  */
 export type IniciarObraPeticionFecha = string | null;

@@ -15,9 +15,11 @@
  *   - `GET /obras` · `GET /frentes` → todos, cada uno con su alcance (§4)
  */
 
-import type { ObraRespuesta } from '@/api/generado/modelo';
+import type { ObraRespuesta, ProgramaRecorridoRespuesta } from '@/api/generado/modelo';
 import type { Rol } from '@/shell/navegacion';
+import { fmtEntero, fmtFecha } from '@/lib/formato';
 import type { TonoBadge } from '@/lib/tonos';
+import { cuantasActividades } from '@/programacion/reglas';
 
 const TONO_ESTATUS_OBRA: Record<string, TonoBadge> = {
   pendiente: 'outline',
@@ -88,6 +90,28 @@ export function puedeDeclararJuntaDeArranque(
   obra: Pick<ObraRespuesta, 'estatus'>,
 ): boolean {
   return puedeAdministrarObras(rol) && obra.estatus === 'pendiente';
+}
+
+/** Qué le hace la junta al programa de la obra; `declarada` = ya se lo hizo. */
+export function queLeHaceLaJunta(
+  r: Pick<ProgramaRecorridoRespuesta, 'arranque_anterior' | 'dias' | 'recorridas'>,
+  declarada = false,
+): string {
+  if (r.arranque_anterior === null)
+    return 'La obra no tiene fecha de inicio: su programa cuenta desde la junta y las fechas capturadas se quedan como están.';
+  if (r.dias === 0) return 'El programa queda igual.';
+  const n = Math.abs(r.dias);
+  const cuantos = `${fmtEntero(n)} ${n === 1 ? 'día hábil' : 'días hábiles'}`;
+  const [recorre, adelanta, cambia, cambian] = declarada
+    ? ['se recorrió', 'se adelantó', 'cambió', 'cambiaron']
+    : ['se recorre', 'se adelanta', 'cambia', 'cambian'];
+  return [
+    `El arranque planeado ${declarada ? 'era' : 'es'} el ${fmtFecha(r.arranque_anterior)}:`,
+    `el programa ${r.dias > 0 ? `${recorre} ${cuantos} más tarde` : `${adelanta} ${cuantos}`}`,
+    r.recorridas === 0
+      ? `y ninguna actividad ${cambia} de fecha.`
+      : `y ${r.recorridas === 1 ? cambia : cambian} de fecha ${cuantasActividades(r.recorridas)}.`,
+  ].join(' ');
 }
 
 export function puedeEditarObra(rol: Rol, obra: Pick<ObraRespuesta, 'estatus'>): boolean {

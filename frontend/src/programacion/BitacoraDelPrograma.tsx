@@ -22,7 +22,10 @@ const ROTULO_CAMPO: Readonly<Record<string, string>> = {
   fecha_inicio: 'Inicio',
   fecha_termino: 'Término',
   reprogramacion_id: 'Por una reprogramación',
+  junta_de_arranque: 'Junta de arranque',
 };
+
+const SON_FECHAS = ['fecha_inicio', 'fecha_termino', 'junta_de_arranque'];
 
 const ROTULO_TIPO: Readonly<Record<string, string>> = {
   estructura: 'Estructura',
@@ -47,7 +50,7 @@ export function valorDeBitacora(
       ? 'no'
       : `día ${Math.floor(Number(valor)) + 1} de la obra`;
   if (valor === null || valor === undefined || valor === '') return '—';
-  if (campo === 'fecha_inicio' || campo === 'fecha_termino') return fmtFecha(String(valor));
+  if (SON_FECHAS.includes(campo)) return fmtFecha(String(valor));
   if (Array.isArray(valor)) return valor.length === 0 ? 'ninguna' : `${valor.length}`;
   return String(valor);
 }

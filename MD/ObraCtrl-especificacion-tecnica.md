@@ -208,6 +208,7 @@ Se implementan **una sola vez** y cambian comportamiento por **rol** y **alcance
 - Al **mover una fecha, cambiar la duración o los vínculos o quitar el arranque fijo**, las que dependen de la actividad la siguen: las libres se recorren los días hábiles que las empuja el cambio; las asignadas a un contratista, las iniciadas y las de arranque fijo se quedan y solo se avisan. Antes de guardar se dice cuáles son.
 - Con otros **vínculos**, la propia actividad sigue a sus predecesoras nuevas, con las mismas excepciones: se atrasa si la empujan más allá de donde está y se adelanta si empezaba justo cuando la dejaban las anteriores. Si le sobra lugar o se queda sin predecesoras, conserva el inicio capturado. El inicio que se capture en la misma edición manda.
 - Con otra duración (o con otras interrupciones), el término capturado pasa a ser el inicio más lo que ocupa la actividad, salvo que se capture otro. El de una actividad asignada no cambia: espera su reprogramación.
+- La **junta de arranque** pone la obra en `iniciada` y su fecha es el arranque del programa. Si no es el día planeado, el programa se recorre con la obra esos días hábiles, más tarde o más temprano, también las fechas capturadas. Las asignadas y las iniciadas conservan la que tengan capturada, y antes de declararla se dice cuáles son: lo que va detrás de ellas se recorre cuando se reprograman. Si una queda antes de la junta, la ruta la espera en el día que le tocaría. En una obra sin inicio planeado no hay desde dónde recorrer: las fechas capturadas se quedan como están.
 
 **Incidencias**
 - Ciclo: abierta → programada → en_atención → cierre_solicitado → cerrada / rechazada.
@@ -602,6 +603,7 @@ El backend es un **monolito modular**: cada módulo es un **bounded context** co
 - `GET/POST /proyectos` · `GET/POST /clusters` · `GET/POST /prototipos` — (C, SI)
 - `GET /obras` · `GET /obras/{id}` — todos (por alcance) · `POST /obras` · `PATCH /obras/{id}` — (C)
 - `POST /obras/{id}/generar` — genera actividades desde prototipo + programa base (C) → *Workflow A*
+- `POST /obras/{id}/iniciar` — la junta de arranque, y `/previa` para ver antes qué se recorre (C)
 - `POST /obras/bulk` — alta masiva (C) · `GET /frentes` — todos
 
 **Catálogos · APU**

@@ -613,9 +613,9 @@ export default function Programacion() {
         />
       )}
 
-      {aSoltar !== null && obra !== null && (
+      {aSoltar !== null && (
         <QuitarArranquesFijos
-          obra={obra}
+          obraId={obraId}
           alcance={aSoltar}
           actividades={filas}
           onCerrar={() => setASoltar(null)}

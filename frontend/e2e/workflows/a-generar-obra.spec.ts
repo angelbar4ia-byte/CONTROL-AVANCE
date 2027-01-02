@@ -58,6 +58,7 @@ test.describe('§11.3 A · Generación de obra desde prototipo', () => {
     //    tarjeta desaparece.
     await expect(panel.getByRole('heading', { name: 'Junta de arranque' })).toBeVisible();
     await panel.getByLabel('Fecha de la junta').fill('2031-03-03');
+    await expect(panel).toContainText('La obra no tiene fecha de inicio');
     await panel.getByRole('button', { name: 'Declarar junta de arranque' }).click();
     await expect(panel.getByText('Iniciada', { exact: true })).toBeVisible();
     await expect(panel.getByText(/03 mar 31/i)).toBeVisible();

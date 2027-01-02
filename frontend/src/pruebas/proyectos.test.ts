@@ -38,6 +38,7 @@ import {
   puedeConfigurarEstructura,
   puedeDeclararJuntaDeArranque,
   puedeEditarObra,
+  queLeHaceLaJunta,
   tonoEstatusObra,
 } from '@/proyectos/reglas';
 
@@ -113,6 +114,30 @@ describe('la junta de arranque (D-537)', () => {
       const ya = obra('o1', 'c1', 'FRESNO 01', { estatus });
       expect(puedeDeclararJuntaDeArranque('control_obra', ya)).toBe(false);
     }
+  });
+
+  it.each([
+    [5, 12, 'se recorre 5 días hábiles más tarde y cambian de fecha 12 actividades.'],
+    [1, 1, 'se recorre 1 día hábil más tarde y cambia de fecha 1 actividad.'],
+    [-3, 0, 'se adelanta 3 días hábiles y ninguna actividad cambia de fecha.'],
+  ])('dice qué le hace al programa: %i días', (dias, recorridas, dice) => {
+    const r = { arranque_anterior: '2031-03-03', dias, recorridas };
+    expect(queLeHaceLaJunta(r)).toBe(`El arranque planeado es el 03 mar 31: el programa ${dice}`);
+  });
+
+  it('ya declarada, lo dice en pasado', () => {
+    const r = { arranque_anterior: '2031-03-03', dias: -1, recorridas: 2 };
+    expect(queLeHaceLaJunta(r, true)).toBe(
+      'El arranque planeado era el 03 mar 31: el programa se adelantó 1 día hábil y cambiaron de fecha 2 actividades.',
+    );
+  });
+
+  it('sin moverse, o sin inicio desde dónde contar, también lo dice', () => {
+    const sinMover = { arranque_anterior: '2031-03-03', dias: 0, recorridas: 0 };
+    expect(queLeHaceLaJunta(sinMover)).toBe('El programa queda igual.');
+    expect(queLeHaceLaJunta({ ...sinMover, arranque_anterior: null })).toContain(
+      'las fechas capturadas se quedan como están',
+    );
   });
 });
 

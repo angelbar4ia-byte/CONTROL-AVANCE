@@ -32,7 +32,7 @@ from obractrl.adapters.api.casos_uso import (
     PrepararObraNuevaDep,
     RevertirGeneracionDeObraDep,
 )
-from obractrl.adapters.api.dependencias import SesionRLS, exigir_rol
+from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
 from obractrl.adapters.api.idempotencia import Idempotencia
 from obractrl.adapters.repos.obras_sql import RepositorioObrasSQL
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import (
@@ -45,7 +45,10 @@ from obractrl.application.casos_uso.gestionar_obra import (
     ComandoCrearObra,
     ComandoCrearObrasEnLote,
 )
-from obractrl.application.casos_uso.gestionar_programacion import ComandoIniciarObra
+from obractrl.application.casos_uso.gestionar_programacion import (
+    ComandoIniciarObra,
+    JuntaDeArranque,
+)
 from obractrl.domain.obras.reglas import Obra
 from obractrl.domain.shared.diccionario import EstatusObra, ModoPago, Rol
 
@@ -115,7 +118,7 @@ class IniciarObraPeticion(BaseModel):
         default=None,
         description=(
             "Día de la junta de arranque; sin él, hoy. Es el arranque del "
-            "cronograma: todo lo que cuelga de él se recalcula contra esta fecha."
+            "cronograma: si no es el planeado, el programa se recorre completo."
         ),
     )
 
@@ -173,6 +176,82 @@ class ObraCreadaRespuesta(ObraRespuesta):
     motivo_sin_generar: str | None = Field(
         default=None, description="Por qué no se generaron (la obra se creó igual): sin árbol, o falta un costo vigente."
     )
+
+
+class FechaConservadaRespuesta(BaseModel):
+    """Una actividad que no sigue a la obra: su fecha cambia con una reprogramación."""
+
+    actividad_id: UUID
+    descripcion: str | None
+    nivel_descripcion: str | None
+    etapa_descripcion: str | None
+    contratista: str | None
+    motivo: str = Field(description="`asignada` a un contratista · `iniciada`: ya empezó.")
+    fecha_inicio: date | None = Field(
+        description="La capturada, que se queda. Vacía = solo tiene capturado el término."
+    )
+    fecha_termino: date | None
+    inicio_con_la_obra: date | None = Field(
+        description="La que le tocaría si siguiera a la obra."
+    )
+    termino_con_la_obra: date | None
+    antes_de_la_junta: bool = Field(description="Empezaría antes de que arranque la obra.")
+
+
+class ProgramaRecorridoRespuesta(BaseModel):
+    """Qué le hace la junta de arranque al programa de la obra."""
+
+    arranque_anterior: date | None = Field(
+        description=(
+            "El que tenía la obra. Vacío = no tenía, y sin él no hay desde dónde recorrer "
+            "las fechas capturadas: se quedan como están."
+        )
+    )
+    dias: int = Field(
+        description="Días laborables que se recorre el programa; negativo si se adelanta."
+    )
+    recorridas: int = Field(description="Cuántas actividades cambian de fecha.")
+    conservan: list[FechaConservadaRespuesta]
+    esperan: int = Field(
+        description=(
+            "Cuántas van detrás de una que conserva su fecha y no se mueven: se recorren "
+            "cuando esa se reprograme."
+        )
+    )
+
+    @classmethod
+    def desde_dominio(cls, junta: JuntaDeArranque) -> ProgramaRecorridoRespuesta:
+        conservan = []
+        for c in junta.programa.conservan:
+            fila = junta.actividades[c.actividad_id]
+            conservan.append(
+                FechaConservadaRespuesta(
+                    actividad_id=UUID(c.actividad_id),
+                    descripcion=fila["descripcion"],
+                    nivel_descripcion=fila["nivel_descripcion"],
+                    etapa_descripcion=fila["etapa_descripcion"],
+                    contratista=fila["contratista_nombre"],
+                    motivo=c.motivo.value,
+                    fecha_inicio=c.fecha_inicio,
+                    fecha_termino=c.fecha_termino,
+                    inicio_con_la_obra=c.inicio_con_la_obra,
+                    termino_con_la_obra=c.termino_con_la_obra,
+                    antes_de_la_junta=c.antes_del_arranque,
+                )
+            )
+        return cls(
+            arranque_anterior=junta.arranque_anterior,
+            dias=junta.programa.dias,
+            recorridas=len(junta.programa.recorridas),
+            conservan=conservan,
+            esperan=len(junta.programa.esperan),
+        )
+
+
+class ObraIniciadaRespuesta(ObraRespuesta):
+    """La obra ya iniciada y cómo se recorrió su programa."""
+
+    programa: ProgramaRecorridoRespuesta
 
 
 class ObraGeneradaRespuesta(BaseModel):
@@ -394,26 +473,62 @@ async def generar_obra(
     )
 
 
+_DE_LA_JUNTA: dict[int | str, dict[str, Any]] = {
+    **_NO_ENCONTRADA,
+    409: {"description": "Solo una obra `pendiente` se inicia."},
+    422: {"description": "La fecha de la junta es posterior al fin de la obra."},
+}
+
+
+def _comando_de_la_junta(
+    obra_id: UUID, peticion: IniciarObraPeticion, ctx: ContextoActual
+) -> ComandoIniciarObra:
+    return ComandoIniciarObra(
+        obra_id=obra_id, rol=Rol(ctx.rol), usuario_id=ctx.usuario_id, fecha=peticion.fecha
+    )
+
+
 @router.post(
     "/obras/{obra_id}/iniciar",
-    response_model=ObraRespuesta,
+    response_model=ObraIniciadaRespuesta,
     summary="Junta de arranque: marcar la obra como iniciada",
     dependencies=[CREADOR_DE_OBRA, Idempotencia],
-    responses={
-        **_NO_ENCONTRADA,
-        409: {"description": "Solo una obra `pendiente` se inicia."},
-        422: {"description": "La fecha de la junta es posterior al fin de la obra."},
-    },
+    responses=_DE_LA_JUNTA,
 )
 async def iniciar_obra(
     obra_id: UUID,
     peticion: IniciarObraPeticion,
     caso_uso: IniciarObraDep,
-) -> ObraRespuesta:
+    ctx: ContextoActual,
+) -> ObraIniciadaRespuesta:
     """Control de obra declara la junta de arranque (`marcar_obra_iniciada`,
-    D-537): la obra pasa a `iniciada` y el cronograma se recalcula contra la
-    fecha de la junta, que es la que dispara las fechas contractuales."""
-    obra = await caso_uso.ejecutar(
-        ComandoIniciarObra(obra_id=obra_id, fecha=peticion.fecha)
+    D-537): la obra pasa a `iniciada` y su programa arranca ese día, que es el que
+    dispara las fechas contractuales.
+
+    Si no es el planeado, el programa se recorre completo, con sus fechas capturadas.
+    Las de las asignadas a un contratista y las que ya empezaron se quedan: cambian con
+    una reprogramación. Cada cambio queda en la bitácora del programa."""
+    junta = await caso_uso.ejecutar(_comando_de_la_junta(obra_id, peticion, ctx))
+    return ObraIniciadaRespuesta(
+        **ObraRespuesta.desde_dominio(obra_id, junta.obra).model_dump(),
+        programa=ProgramaRecorridoRespuesta.desde_dominio(junta),
     )
-    return ObraRespuesta.desde_dominio(obra_id, obra)
+
+
+@router.post(
+    "/obras/{obra_id}/iniciar/previa",
+    response_model=ProgramaRecorridoRespuesta,
+    summary="Cómo quedaría el programa si la junta de arranque fuera ese día",
+    dependencies=[CREADOR_DE_OBRA],
+    responses=_DE_LA_JUNTA,
+)
+async def previa_de_la_junta_de_arranque(
+    obra_id: UUID,
+    peticion: IniciarObraPeticion,
+    caso_uso: IniciarObraDep,
+    ctx: ContextoActual,
+) -> ProgramaRecorridoRespuesta:
+    """El mismo cálculo que `iniciar`, sin escribir nada."""
+    return ProgramaRecorridoRespuesta.desde_dominio(
+        await caso_uso.simular(_comando_de_la_junta(obra_id, peticion, ctx))
+    )

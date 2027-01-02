@@ -11,6 +11,6 @@ import type { IniciarObraPeticionFecha } from "./iniciarObraPeticionFecha";
  * La junta de arranque (WORKFLOWS.md §8.1, D-537).
  */
 export interface IniciarObraPeticion {
-  /** Día de la junta de arranque; sin él, hoy. Es el arranque del cronograma: todo lo que cuelga de él se recalcula contra esta fecha. */
+  /** Día de la junta de arranque; sin él, hoy. Es el arranque del cronograma: si no es el planeado, el programa se recorre completo. */
   fecha?: IniciarObraPeticionFecha;
 }

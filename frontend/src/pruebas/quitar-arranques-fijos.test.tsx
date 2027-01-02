@@ -226,19 +226,7 @@ describe('quitar varios arranques fijos', () => {
     abrirTodaLaObra();
     expect(await screen.findByText('Por ahora no se le puede quitar a ninguna.')).toBeTruthy();
     expect(screen.getByLabelText('Lo conservan').textContent).toContain('junta de arranque');
-    expect(screen.queryByText('La obra no ha arrancado')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Quitar a \d/ })).toBeNull();
-  });
-
-  it.each([
-    ['pendiente', true],
-    ['iniciada', false],
-  ])('con la obra %s, avisa que su día ya no se recorre con la junta: %s', async (estatus, avisa) => {
-    obra = { ...obra, estatus };
-    await abrir();
-    abrirTodaLaObra();
-    await screen.findByRole('button', { name: /^Quitar a \d/ });
-    expect(screen.queryByText('La obra no ha arrancado') !== null).toBe(avisa);
   });
 
   it('un error no cierra la ventana, y el segundo intento es el mismo pedido', async () => {

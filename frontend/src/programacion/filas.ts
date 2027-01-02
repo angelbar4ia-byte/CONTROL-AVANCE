@@ -81,7 +81,7 @@ export interface FilaGantt {
  * En qué parte de la obra va: su nivel y su etapa. Un frente repite el mismo concepto en cada
  * nivel, y sin esto los castillos de planta baja y los de planta alta se leen iguales.
  */
-export function lugarDe(fila: FilaGantt): string {
+export function lugarDe(fila: Pick<FilaGantt, 'nivel' | 'etapa'>): string {
   return [fila.nivel, fila.etapa].filter(Boolean).join(' · ');
 }
 

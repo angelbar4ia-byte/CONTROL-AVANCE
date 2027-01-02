@@ -8022,7 +8022,7 @@
           "obras"
         ],
         "summary": "Junta de arranque: marcar la obra como iniciada",
-        "description": "Control de obra declara la junta de arranque (`marcar_obra_iniciada`,\nD-537): la obra pasa a `iniciada` y el cronograma se recalcula contra la\nfecha de la junta, que es la que dispara las fechas contractuales.",
+        "description": "Control de obra declara la junta de arranque (`marcar_obra_iniciada`,\nD-537): la obra pasa a `iniciada` y su programa arranca ese día, que es el que\ndispara las fechas contractuales.\n\nSi no es el planeado, el programa se recorre completo, con sus fechas capturadas.\nLas de las asignadas a un contratista y las que ya empezaron se quedan: cambian con\nuna reprogramación. Cada cambio queda en la bitácora del programa.",
         "operationId": "iniciar_obra_api_v1_obras__obra_id__iniciar_post",
         "security": [
           {
@@ -8075,7 +8075,65 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ObraRespuesta"
+                  "$ref": "#/components/schemas/ObraIniciadaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra no existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "Solo una obra `pendiente` se inicia."
+          },
+          "422": {
+            "description": "La fecha de la junta es posterior al fin de la obra."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/iniciar/previa": {
+      "post": {
+        "tags": [
+          "obras"
+        ],
+        "summary": "Cómo quedaría el programa si la junta de arranque fuera ese día",
+        "description": "El mismo cálculo que `iniciar`, sin escribir nada.",
+        "operationId": "previa_de_la_junta_de_arranque_api_v1_obras__obra_id__iniciar_previa_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IniciarObraPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramaRecorridoRespuesta"
                 }
               }
             }
@@ -80461,6 +80519,135 @@
         ],
         "title": "FamiliasDeInsumosRespuesta"
       },
+      "FechaConservadaRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "nivel_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Descripcion"
+          },
+          "etapa_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Descripcion"
+          },
+          "contratista": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contratista"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo",
+            "description": "`asignada` a un contratista · `iniciada`: ya empezó."
+          },
+          "fecha_inicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Inicio",
+            "description": "La capturada, que se queda. Vacía = solo tiene capturado el término."
+          },
+          "fecha_termino": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Termino"
+          },
+          "inicio_con_la_obra": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inicio Con La Obra",
+            "description": "La que le tocaría si siguiera a la obra."
+          },
+          "termino_con_la_obra": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termino Con La Obra"
+          },
+          "antes_de_la_junta": {
+            "type": "boolean",
+            "title": "Antes De La Junta",
+            "description": "Empezaría antes de que arranque la obra."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "descripcion",
+          "nivel_descripcion",
+          "etapa_descripcion",
+          "contratista",
+          "motivo",
+          "fecha_inicio",
+          "fecha_termino",
+          "inicio_con_la_obra",
+          "termino_con_la_obra",
+          "antes_de_la_junta"
+        ],
+        "title": "FechaConservadaRespuesta",
+        "description": "Una actividad que no sigue a la obra: su fecha cambia con una reprogramación."
+      },
       "FiguraDeAcabado": {
         "properties": {
           "numero": {
@@ -84917,7 +85104,7 @@
               }
             ],
             "title": "Fecha",
-            "description": "Día de la junta de arranque; sin él, hoy. Es el arranque del cronograma: todo lo que cuelga de él se recalcula contra esta fecha."
+            "description": "Día de la junta de arranque; sin él, hoy. Es el arranque del cronograma: si no es el planeado, el programa se recorre completo."
           }
         },
         "type": "object",
@@ -97388,6 +97575,117 @@
         "title": "ObraGeneradaRespuesta",
         "description": "Resultado del workflow A: qué se creó y sobre qué programa (§11.3 A)."
       },
+      "ObraIniciadaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "cluster_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Cluster Id"
+          },
+          "prototipo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prototipo Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "residente_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residente Id"
+          },
+          "estatus": {
+            "type": "string",
+            "title": "Estatus"
+          },
+          "fecha_inicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Inicio"
+          },
+          "fecha_fin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Fin"
+          },
+          "avance_pct": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Avance Pct"
+          },
+          "m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M2"
+          },
+          "es_urba": {
+            "type": "boolean",
+            "title": "Es Urba"
+          },
+          "programa": {
+            "$ref": "#/components/schemas/ProgramaRecorridoRespuesta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "cluster_id",
+          "prototipo_id",
+          "clave",
+          "residente_id",
+          "estatus",
+          "fecha_inicio",
+          "fecha_fin",
+          "avance_pct",
+          "m2",
+          "es_urba",
+          "programa"
+        ],
+        "title": "ObraIniciadaRespuesta",
+        "description": "La obra ya iniciada y cómo se recorrió su programa."
+      },
       "ObraNuevaPeticion": {
         "properties": {
           "cluster_id": {
@@ -104684,6 +104982,55 @@
           "en_toda_la_obra"
         ],
         "title": "ProgramaParaLaObraRespuesta"
+      },
+      "ProgramaRecorridoRespuesta": {
+        "properties": {
+          "arranque_anterior": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranque Anterior",
+            "description": "El que tenía la obra. Vacío = no tenía, y sin él no hay desde dónde recorrer las fechas capturadas: se quedan como están."
+          },
+          "dias": {
+            "type": "integer",
+            "title": "Dias",
+            "description": "Días laborables que se recorre el programa; negativo si se adelanta."
+          },
+          "recorridas": {
+            "type": "integer",
+            "title": "Recorridas",
+            "description": "Cuántas actividades cambian de fecha."
+          },
+          "conservan": {
+            "items": {
+              "$ref": "#/components/schemas/FechaConservadaRespuesta"
+            },
+            "type": "array",
+            "title": "Conservan"
+          },
+          "esperan": {
+            "type": "integer",
+            "title": "Esperan",
+            "description": "Cuántas van detrás de una que conserva su fecha y no se mueven: se recorren cuando esa se reprograme."
+          }
+        },
+        "type": "object",
+        "required": [
+          "arranque_anterior",
+          "dias",
+          "recorridas",
+          "conservan",
+          "esperan"
+        ],
+        "title": "ProgramaRecorridoRespuesta",
+        "description": "Qué le hace la junta de arranque al programa de la obra."
       },
       "ProgramacionActividadPeticion": {
         "properties": {

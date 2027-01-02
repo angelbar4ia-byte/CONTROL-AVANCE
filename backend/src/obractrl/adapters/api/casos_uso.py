@@ -3176,6 +3176,7 @@ def obtener_iniciar_obra(sesion: SesionRLS) -> IniciarObra:
         actividades=RepositorioActividadesSQL(sesion),
         obras=RepositorioObrasSQL(sesion),
         programas=RepositorioProgramasSQL(sesion),
+        ediciones=RepositorioEdicionesDeProgramaSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
     )
 

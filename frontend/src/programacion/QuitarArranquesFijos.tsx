@@ -16,7 +16,6 @@ import {
 } from '@/api/generado/programacion/programacion';
 import type {
   ArranquesQuitadosRespuesta,
-  ObraRespuesta,
   QuitarArranquesFijosPeticion,
   SucesoraDeEdicionRespuesta,
 } from '@/api/generado/modelo';
@@ -25,6 +24,7 @@ import { useClavesPorRecurso } from '@/lib/idempotencia';
 import { Modal } from '@/lib/Modal';
 import { CambioDeFechas, PorQueNoSeMueve } from './DependientesAfectadas';
 import { lugarDe, type FilaGantt } from './filas';
+import { PorMotivo } from './PorMotivo';
 import { cuantasActividades } from './reglas';
 
 /** A quiénes: `peticion` vacía es toda la obra. */
@@ -34,31 +34,24 @@ export interface AlcanceDeArranques {
 }
 
 interface Props {
-  readonly obra: Pick<ObraRespuesta, 'id' | 'estatus' | 'fecha_inicio'>;
+  readonly obraId: string;
   readonly alcance: AlcanceDeArranques;
   readonly actividades: readonly FilaGantt[];
   readonly onCerrar: () => void;
   readonly onQuitados: (resultado: ArranquesQuitadosRespuesta) => void;
 }
 
-const LO_CONSERVAN: Record<string, { readonly titulo: string; readonly explica?: string }> = {
-  asignada: {
-    titulo: 'Asignadas a un contratista',
-    explica: 'Sus fechas cambian con una reprogramación.',
-  },
-  iniciada: { titulo: 'Ya empezaron' },
-  sin_fecha_de_arranque: {
-    titulo: 'La obra no tiene fecha de arranque',
-    explica:
-      'Sin arranque fijo se irían antes de su día. La fecha se pone al declarar la junta de arranque.',
-  },
-};
-
-export function QuitarArranquesFijos({ obra, alcance, actividades, onCerrar, onQuitados }: Props) {
+export function QuitarArranquesFijos({
+  obraId,
+  alcance,
+  actividades,
+  onCerrar,
+  onQuitados,
+}: Props) {
   const idempotente = useClavesPorRecurso();
   const previa = useQuery<ArranquesQuitadosRespuesta, ErrorApi>({
-    queryKey: [`/api/v1/obras/${obra.id}/programa/arranques-fijos/previa`, alcance.peticion],
-    queryFn: ({ signal }) => calcular(obra.id, alcance.peticion, undefined, signal),
+    queryKey: [`/api/v1/obras/${obraId}/programa/arranques-fijos/previa`, alcance.peticion],
+    queryFn: ({ signal }) => calcular(obraId, alcance.peticion, undefined, signal),
     // El programa pudo cambiar desde la última vez que se abrió.
     staleTime: 0,
     gcTime: 0,
@@ -89,17 +82,7 @@ export function QuitarArranquesFijos({ obra, alcance, actividades, onCerrar, onQ
             Calculando qué se mueve…
           </div>
         )}
-        {previa.data && (
-          <Resultado r={previa.data} nombreDe={nombreDe}>
-            {nSueltas > 0 && obra.estatus === 'pendiente' && obra.fecha_inicio !== null && (
-              <div className="text-sm" role="note">
-                <span className="badge badge--warn">La obra no ha arrancado</span> Si la junta de
-                arranque se declara otro día, las que conservan su día ya no se recorren con la
-                obra. Si esa fecha puede cambiar, hazlo después de la junta.
-              </div>
-            )}
-          </Resultado>
-        )}
+        {previa.data && <Resultado r={previa.data} nombreDe={nombreDe} />}
       </div>
       <div className="sheet__footer">
         <button type="button" className="btn btn--ghost" onClick={onCerrar}>
@@ -110,7 +93,7 @@ export function QuitarArranquesFijos({ obra, alcance, actividades, onCerrar, onQ
             type="button"
             className="btn btn--accent"
             disabled={quitar.isPending}
-            onClick={() => quitar.mutate({ obraId: obra.id, data: alcance.peticion })}
+            onClick={() => quitar.mutate({ obraId, data: alcance.peticion })}
           >
             {quitar.isPending ? 'Quitando…' : `Quitar a ${cuantasActividades(nSueltas)}`}
           </button>
@@ -123,18 +106,12 @@ export function QuitarArranquesFijos({ obra, alcance, actividades, onCerrar, onQ
 function Resultado({
   r,
   nombreDe,
-  children,
 }: {
   readonly r: ArranquesQuitadosRespuesta;
   readonly nombreDe: (actividadId: string) => string;
-  /** Lo que hay que saber antes de la lista. */
-  readonly children?: ReactNode;
 }) {
   const seMueven = r.afectadas.filter((s) => !s.motivo);
   const noSeMueven = r.afectadas.filter((s) => s.motivo);
-  const porMotivo = new Map<string, string[]>();
-  for (const { motivo, actividad_id } of r.conservan)
-    porMotivo.set(motivo, [...(porMotivo.get(motivo) ?? []), actividad_id]);
 
   return (
     <>
@@ -150,23 +127,10 @@ function Resultado({
             : 'Ya ninguna tiene arranque fijo.'}
         </div>
       )}
-      {children}
-      {porMotivo.size > 0 && (
+      {r.conservan.length > 0 && (
         <section className="col gap-8" aria-label="Lo conservan">
           <h3 className="card__title">Lo conservan ({r.conservan.length})</h3>
-          {[...porMotivo].map(([motivo, ids]) => (
-            <details key={motivo} className="text-sm">
-              <summary style={{ cursor: 'pointer' }}>
-                {LO_CONSERVAN[motivo]?.titulo ?? motivo} ({ids.length}).{' '}
-                <span className="text-mute">{LO_CONSERVAN[motivo]?.explica}</span>
-              </summary>
-              <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
-                {ids.map((id) => (
-                  <li key={id}>{nombreDe(id)}</li>
-                ))}
-              </ul>
-            </details>
-          ))}
+          <PorMotivo de={r.conservan}>{(c) => nombreDe(c.actividad_id)}</PorMotivo>
         </section>
       )}
       {noSeMueven.length > 0 && (

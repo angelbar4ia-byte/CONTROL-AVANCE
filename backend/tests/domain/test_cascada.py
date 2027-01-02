@@ -4,7 +4,7 @@ asignadas se quedan donde están y se avisan."""
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -12,9 +12,12 @@ import pytest
 from obractrl.domain.programacion.calendario import SEMANA_NATURAL, CalendarioLaboral
 from obractrl.domain.programacion.cascada import (
     Cascada,
+    FechaConservada,
     MotivoDeQuedarse,
+    ObraRecorrida,
     SucesoraAfectada,
     quitar_arranques_fijos,
+    recorrer_obra,
     recorrer_sucesoras,
     reforzar,
 )
@@ -53,16 +56,20 @@ def mover(actividades, inicio, termino=None, *, calendario=SEMANA_NATURAL, **kw)
         actividad_id="a",
         fecha_inicio=inicio,
         fecha_termino=termino,
-        arranque=ARRANQUE,
+        arranque=kw.pop("arranque", ARRANQUE),
         calendario=calendario,
         **kw,
     )
 
 
-def inicios(actividades, cascada, calendario=SEMANA_NATURAL) -> dict[str, date]:  # type: ignore[no-untyped-def]
+def con_cambios(actividades, resultado):  # type: ignore[no-untyped-def]
+    return [replace(a, **resultado.cambios.get(a.id, {})) for a in actividades]
+
+
+def inicios(actividades, resultado, calendario=SEMANA_NATURAL, arranque=ARRANQUE) -> dict[str, date]:  # type: ignore[no-untyped-def]
     """La ruta crítica después de escribir los cambios."""
-    escritas = [replace(a, **cascada.cambios.get(a.id, {})) for a in actividades]
-    ruta = calcular_cpm(nodos_cpm(escritas), ARRANQUE, calendario=calendario)
+    nodos = nodos_cpm(con_cambios(actividades, resultado))
+    ruta = calcular_cpm(nodos, arranque, calendario=calendario)
     return {ref: r.inicio_temprano for ref, r in ruta.items()}
 
 
@@ -947,3 +954,199 @@ def test_sin_arranques_fijos_que_quitar_no_cambia_nada() -> None:
     obra = [act("a", 5), act("b", 5, "a", fecha_inicio=dia(20)), act("c", 5, inicio_dias=Decimal(3))]
     r = soltar_varias(obra, "a", "b", "no es de la obra")
     assert (r.sueltas, r.conservan, r.cascada) == ((), {}, Cascada(cambios={}))
+
+
+# --- La junta de arranque mueve la obra completa -----------------------------------
+
+
+def arrancar(actividades, el: date, **kw) -> ObraRecorrida:  # type: ignore[no-untyped-def]
+    return recorrer_obra(
+        actividades,
+        arranque=ARRANQUE,
+        nuevo=el,
+        calendario=kw.pop("calendario", SEMANA_NATURAL),
+        **kw,
+    )
+
+
+@pytest.mark.parametrize("dias", [7, -5])
+def test_al_mover_el_arranque_todo_el_programa_lo_sigue(dias: int) -> None:
+    junta = ARRANQUE + timedelta(days=dias)
+    obra = [
+        act("a", 5),
+        act("b", 5, "a", fecha_inicio=dia(9), fecha_termino=dia(14)),
+        act("c", 5, "b"),
+        act("d", 5, "c", fecha_termino=dia(25)),
+        act("fija", 5, inicio_dias=Decimal(10)),
+        act("fija con fecha", 5, fecha_inicio=dia(20), inicio_dias=Decimal(18)),
+    ]
+    r = arrancar(obra, junta)
+    # Solo se escribe lo capturado: lo demás cuenta sus días desde el arranque.
+    assert r == ObraRecorrida(
+        dias=dias,
+        cambios={
+            "b": {
+                "fecha_inicio": dia(9) + timedelta(days=dias),
+                "fecha_termino": dia(14) + timedelta(days=dias),
+            },
+            "d": {"fecha_termino": dia(25) + timedelta(days=dias)},
+            "fija con fecha": {"fecha_inicio": dia(20) + timedelta(days=dias)},
+        },
+        recorridas=tuple(a.id for a in obra),
+    )
+    de_antes = inicios(obra, Cascada(cambios={}))
+    assert inicios(obra, r, arranque=junta) == {
+        ref: inicio + timedelta(days=dias) for ref, inicio in de_antes.items()
+    }
+
+
+def test_la_obra_se_recorre_en_dias_laborables() -> None:
+    obra = [act("a", 3, fecha_inicio=dia(5), fecha_termino=dia(10))]  # jueves a martes
+    r = arrancar(obra, dia(4), calendario=LUNES_A_VIERNES)
+    assert (r.dias, r.cambios) == (
+        2,
+        {"a": {"fecha_inicio": dia(9), "fecha_termino": dia(12)}},
+    )
+    # El sábado no se trabaja: arrancar ese día es arrancar el lunes.
+    assert arrancar(obra, dia(7), calendario=LUNES_A_VIERNES).cambios == {
+        "a": {"fecha_inicio": dia(12), "fecha_termino": dia(17)}
+    }
+
+
+def test_si_arranca_el_dia_planeado_no_cambia_nada() -> None:
+    obra = [act("a", 5, fecha_inicio=dia(4)), act("b", 5, "a", fecha_inicio=dia(20))]
+    assert arrancar(obra, ARRANQUE, asignadas=frozenset({"b"})) == ObraRecorrida()
+    assert arrancar(obra, date(2026, 2, 28), calendario=LUNES_A_VIERNES) == ObraRecorrida()
+
+
+def test_las_asignadas_y_las_iniciadas_conservan_su_fecha_capturada() -> None:
+    obra = [
+        act("a", 5),
+        act("asignada", 5, "a", fecha_inicio=dia(20), fecha_termino=dia(25)),
+        act("sigue", 5, "asignada", fecha_inicio=dia(25), fecha_termino=dia(30)),
+        act("fija", 5, "asignada", fecha_inicio=dia(25), inicio_dias=Decimal(23)),
+        act("iniciada", 5, fecha_inicio=dia(18), avance_pct=Decimal(10)),
+        act("sin fecha", 5, "a"),
+    ]
+    r = arrancar(obra, dia(9), asignadas=frozenset({"asignada", "sin fecha"}))
+    assert r.conservan == (
+        FechaConservada(
+            "asignada", MotivoDeQuedarse.ASIGNADA, dia(20), dia(25), dia(27), date(2026, 4, 1)
+        ),
+        FechaConservada(
+            "iniciada", MotivoDeQuedarse.INICIADA, dia(18), None, dia(25), None
+        ),
+    )
+    # La que sigue a la asignada la espera. La de arranque fijo cuenta desde el de la obra, y la
+    # asignada sin fecha capturada va con ella.
+    assert r.cambios == {"fija": {"fecha_inicio": date(2026, 4, 1)}}
+    assert (r.esperan, r.recorridas) == (("sigue",), ("a", "fija", "sin fecha"))
+    assert inicios(obra, r, arranque=dia(9)) == {
+        "a": dia(9),
+        "asignada": dia(20),
+        "sigue": dia(25),
+        "fija": date(2026, 4, 1),
+        "iniciada": dia(18),
+        "sin fecha": dia(14),
+    }
+
+
+def test_la_que_se_queda_no_la_empuja_la_ruta_critica() -> None:
+    obra = [
+        act("a", 5),
+        act("asignada", 5, "a", fecha_inicio=dia(10), fecha_termino=dia(15)),
+        act("sigue", 5, "asignada"),
+    ]
+    r = arrancar(obra, dia(9), asignadas=frozenset({"asignada"}))
+    # a termina ahora el 14, encima de ella: el ancla cuenta desde la junta.
+    assert r.cambios == {"asignada": {"inicio_dias": Decimal(1)}}
+    assert inicios(obra, r, arranque=dia(9)) == {
+        "a": dia(9),
+        "asignada": dia(10),
+        "sigue": dia(15),
+    }
+
+
+@pytest.mark.parametrize(
+    ("de", "a_", "se_queda_en"),
+    [
+        (dia(20), dia(25), dia(20)),
+        # La junta quedó después de su fecha: la ruta la espera en la que le tocaría.
+        (dia(4), dia(9), dia(11)),
+    ],
+)
+def test_reprogramar_despues_a_la_que_se_quedo_completa_el_recorrido(
+    de: date, a_: date, se_queda_en: date
+) -> None:
+    obra = [
+        act("a", 5, fecha_inicio=de, fecha_termino=a_),
+        act("b", 5, "a", fecha_inicio=a_ + timedelta(days=3)),
+        act("c", 5, "b"),
+    ]
+    junta, asignadas = dia(9), frozenset({"a"})
+    r = arrancar(obra, junta, asignadas=asignadas)
+    assert inicios(obra, r, arranque=junta)["a"] == se_queda_en
+
+    [quieta] = r.conservan
+    assert quieta.antes_del_arranque is (de < junta)
+    asi_quedo = con_cambios(obra, r)
+    paso = mover(
+        asi_quedo,
+        quieta.inicio_con_la_obra,
+        quieta.termino_con_la_obra,
+        arranque=junta,
+        asignadas=asignadas,
+    )
+    assert con_cambios(asi_quedo, paso)[1].fecha_inicio == a_ + timedelta(days=3 + 7)
+    de_antes = inicios(obra, Cascada(cambios={}))
+    assert inicios(asi_quedo, paso, arranque=junta) == {
+        ref: inicio + timedelta(days=7) for ref, inicio in de_antes.items()
+    }
+
+
+def test_nada_libre_queda_antes_de_la_junta() -> None:
+    """Estaba encimada de la asignada: esperarla sería empezar antes que la obra."""
+    obra = [
+        act("asignada", 5, fecha_inicio=dia(20), fecha_termino=dia(25)),
+        act("encimada", 5, "asignada", fecha_inicio=dia(4), fecha_termino=dia(9)),
+    ]
+    r = arrancar(obra, dia(9), asignadas=frozenset({"asignada"}))
+    assert r.cambios == {"encimada": {"fecha_inicio": dia(9), "fecha_termino": dia(14)}}
+
+
+def test_nada_libre_se_adelanta_mas_que_la_obra() -> None:
+    """Su fecha era de antes del arranque; con la obra adelantada vuelve a decir un día."""
+    obra = [
+        act("iniciada", 5, fecha_inicio=dia(1), inicio_dias=Decimal(20), avance_pct=Decimal(5)),
+        act("b", 5, "iniciada", fecha_inicio=dia(27), fecha_termino=date(2026, 4, 1)),
+    ]
+    r = arrancar(obra, date(2026, 2, 27))
+    assert r.cambios == {"b": {"fecha_inicio": dia(24), "fecha_termino": dia(29)}}
+
+
+def test_alargar_una_con_fecha_de_antes_del_arranque_no_la_saca_de_su_lugar() -> None:
+    febrero = date(2026, 2, 2)
+    obra = [
+        act("p", 10),
+        act("a", 5, "p", fecha_inicio=febrero),
+        act("b", 5, "a", fecha_inicio=dia(17)),
+    ]
+    r = mover(obra, febrero, febrero + timedelta(days=7))
+    assert r.cambios == {
+        "a": {"fecha_termino": febrero + timedelta(days=7), "duracion_dias": Decimal(7)},
+        "b": {"fecha_inicio": dia(19)},
+    }
+    assert inicios(obra, r) == {"p": dia(2), "a": dia(12), "b": dia(19)}
+
+
+def test_otros_vinculos_que_mandan_al_mismo_dia_no_avisan_de_una_fecha_de_antes() -> None:
+    obra = [act("p", 5), act("q", 5), act("a", 5, "p", fecha_inicio=date(2026, 2, 2))]
+    r = mover(
+        obra,
+        date(2026, 2, 2),
+        asignadas=frozenset({"a"}),
+        editada=replace(obra[2], dependencias=(Dependencia("q"),)),
+        trae_inicio=False,
+        trae_termino=False,
+    )
+    assert r == Cascada(cambios={})

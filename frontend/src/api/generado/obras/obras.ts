@@ -35,7 +35,9 @@ import type {
   ListarObrasApiV1ObrasGetParams,
   ObraCreadaRespuesta,
   ObraGeneradaRespuesta,
+  ObraIniciadaRespuesta,
   ObraRespuesta,
+  ProgramaRecorridoRespuesta,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -1200,8 +1202,12 @@ export const useGenerarObraApiV1ObrasObraIdGenerarPost = <
 };
 /**
  * Control de obra declara la junta de arranque (`marcar_obra_iniciada`,
-D-537): la obra pasa a `iniciada` y el cronograma se recalcula contra la
-fecha de la junta, que es la que dispara las fechas contractuales.
+D-537): la obra pasa a `iniciada` y su programa arranca ese día, que es el que
+dispara las fechas contractuales.
+
+Si no es el planeado, el programa se recorre completo, con sus fechas capturadas.
+Las de las asignadas a un contratista y las que ya empezaron se quedan: cambian con
+una reprogramación. Cada cambio queda en la bitácora del programa.
  * @summary Junta de arranque: marcar la obra como iniciada
  */
 export const iniciarObraApiV1ObrasObraIdIniciarPost = (
@@ -1210,7 +1216,7 @@ export const iniciarObraApiV1ObrasObraIdIniciarPost = (
   options?: SecondParameter<typeof peticion>,
   signal?: AbortSignal,
 ) => {
-  return peticion<ObraRespuesta>(
+  return peticion<ObraIniciadaRespuesta>(
     {
       url: `/api/v1/obras/${obraId}/iniciar`,
       method: "POST",
@@ -1292,6 +1298,133 @@ export const useIniciarObraApiV1ObrasObraIdIniciarPost = <
 > => {
   const mutationOptions =
     getIniciarObraApiV1ObrasObraIdIniciarPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * El mismo cálculo que `iniciar`, sin escribir nada.
+ * @summary Cómo quedaría el programa si la junta de arranque fuera ese día
+ */
+export const previaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost = (
+  obraId: string,
+  iniciarObraPeticion: IniciarObraPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<ProgramaRecorridoRespuesta>(
+    {
+      url: `/api/v1/obras/${obraId}/iniciar/previa`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: iniciarObraPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getPreviaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof previaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost
+        >
+      >,
+      TError,
+      { obraId: string; data: IniciarObraPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof previaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost
+      >
+    >,
+    TError,
+    { obraId: string; data: IniciarObraPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "previaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof previaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost
+        >
+      >,
+      { obraId: string; data: IniciarObraPeticion }
+    > = (props) => {
+      const { obraId, data } = props ?? {};
+
+      return previaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost(
+        obraId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type PreviaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof previaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost
+      >
+    >
+  >;
+export type PreviaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPostMutationBody =
+  IniciarObraPeticion;
+export type PreviaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPostMutationError =
+  void;
+
+/**
+ * @summary Cómo quedaría el programa si la junta de arranque fuera ese día
+ */
+export const usePreviaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof previaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost
+        >
+      >,
+      TError,
+      { obraId: string; data: IniciarObraPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<
+      typeof previaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPost
+    >
+  >,
+  TError,
+  { obraId: string; data: IniciarObraPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getPreviaDeLaJuntaDeArranqueApiV1ObrasObraIdIniciarPreviaPostMutationOptions(
+      options,
+    );
 
   return useMutation(mutationOptions, queryClient);
 };
